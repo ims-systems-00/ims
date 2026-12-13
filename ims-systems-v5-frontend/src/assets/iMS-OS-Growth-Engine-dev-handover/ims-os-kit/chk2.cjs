@@ -1,0 +1,10 @@
+const { chromium } = require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:1000}});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push('console: '+m.text())});
+await p.goto('file://'+process.cwd()+'/index.html');await p.waitForTimeout(1200);console.log('board',await p.textContent('#passn'));
+await p.screenshot({path:'shots/h1.jpg',type:'jpeg',quality:70});
+await p.evaluate(()=>document.querySelector('#documents').scrollIntoView());await p.waitForTimeout(300);await p.screenshot({path:'shots/h2.jpg',type:'jpeg',quality:70});
+await p.evaluate(()=>document.querySelector('#screens').scrollIntoView());await p.waitForTimeout(300);
+const sp=await p.$('#scorepage');const box=await p.evaluateHandle(e=>e.shadowRoot.querySelector('input[type=checkbox]'),sp);await box.asElement().click();await p.waitForTimeout(300);await p.screenshot({path:'shots/h3.jpg',type:'jpeg',quality:70});
+await p.evaluate(()=>document.querySelector('#starthere').scrollIntoView());await p.waitForTimeout(300);await p.screenshot({path:'shots/h4.jpg',type:'jpeg',quality:70});
+await p.setViewportSize({width:400,height:900});await p.waitForTimeout(400);console.log('sw',await p.evaluate(()=>{scrollTo(300,0);return scrollX}));
+console.log(errs.join('\n')||'no errors');await b.close()})();

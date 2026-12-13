@@ -26,6 +26,7 @@ export function TenderSettingsPanel({
   const [minConfidence, setMinConfidence] = useState(0.55);
   const [certWarnDays, setCertWarnDays] = useState(60);
   const [learn, setLearn] = useState(true);
+  const [v2, setV2] = useState(false);
   const [submissionCc, setSubmissionCc] = useState("");
   const [fromEmail, setFromEmail] = useState("");
 
@@ -38,6 +39,7 @@ export function TenderSettingsPanel({
     setMinConfidence(s.minConfidence);
     setCertWarnDays(s.certWarnDays);
     setLearn(s.learn);
+    setV2(Boolean(s.v2));
     setSubmissionCc(s.submissionCc ?? "");
     setFromEmail(s.fromEmail ?? "");
   }, [settingsQuery.data]);
@@ -70,6 +72,7 @@ export function TenderSettingsPanel({
         minConfidence,
         certWarnDays,
         learn,
+        v2,
         submissionCc,
         fromEmail,
       });
@@ -134,6 +137,22 @@ export function TenderSettingsPanel({
           />
           Learn accepted answers into the library
         </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={v2}
+            disabled={!canEdit || updateMutation.isPending}
+            onChange={(e) => setV2(e.target.checked)}
+          />
+          <span>
+            Use Tender v2
+            <span className="block text-xs text-muted-foreground">
+              Director sign-off before export or send, gaps as owned tasks, and ALICE on the whole bid.
+              Open any bid with ?classic=1 to see the classic screen.
+            </span>
+          </span>
+        </label>
       </FormSection>
 
       <FormSection title="Approvers & evidence">
@@ -145,6 +164,12 @@ export function TenderSettingsPanel({
             placeholder={"approver@example.com"}
             onChange={(e) => setApproversText(e.target.value)}
           />
+          {!approversText.trim() ? (
+            <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+              No approvers set: anyone who can edit tenders can approve answers
+              and submit to buyers.
+            </p>
+          ) : null}
         </FormField>
         <FormField label="Certificate warn days">
           <input

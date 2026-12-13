@@ -23,6 +23,11 @@ const invitationSchema = new Schema(
     organisationName: { type: String, default: "", trim: true },
     tokenHash: { type: String, required: true, unique: true, index: true },
     expiresAt: { type: Date, required: true },
+    /**
+     * Temporary organisation access end date granted with the invite
+     * (External roles only). Copied onto the membership on acceptance.
+     */
+    accessExpiresAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

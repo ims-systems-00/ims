@@ -4,7 +4,6 @@ import { AppSheet } from "@/shared/components/app-sheet";
 import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
-import { notify } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { loadPublicEnv } from "@/shared/lib/env";
 import { useSessionProfileUserId } from "@/security";
@@ -18,7 +17,9 @@ import { useCurrentOrganisationQuery } from "@/modules/organisation/hooks/use-or
 import { useUsersQuery } from "@/modules/users/hooks/use-users";
 import { signalSetupEvent } from "@/modules/setup-guide";
 import { useCreateFileNodesMutation } from "../hooks/use-document-management";
-import { fromDateInputValue } from "../lib/format";
+import { formatDocumentDateLong, fromDateInputValue } from "../lib/format";
+import { listOf, plural } from "../lib/outcomes";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { uploadDocumentFormSchema } from "../schemas";
 import {
   COMPLIANCE_TOOLKIT_TO_DOCUMENT_TOOL,
@@ -27,10 +28,16 @@ import {
   DOCUMENT_COMPLIANCE_TOOL_LABELS,
   DOCUMENT_PURPOSE_LABELS,
   DOCUMENT_PURPOSES,
+  purposeRequiresApproval,
   type DocumentApplicableModule,
   type DocumentComplianceTool,
   type DocumentPurpose,
 } from "../types";
+import { EvidenceTypeSelect } from "./evidence-type-select";
+import {
+  evidenceChoiceToValue,
+  type EvidenceTypeChoice,
+} from "../lib/evidence";
 import { FileTypeIcon } from "./file-type-icon";
 import { OwnerMultiSelect } from "./owner-multi-select";
 
@@ -60,6 +67,7 @@ export function UploadDocumentSheet({
   const defaultOwnerId = useSessionProfileUserId() ?? "";
   const createMutation = useCreateFileNodesMutation(repositoryId);
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
+  const action = useSheetAction();
   const isAuth0Mode =
     loadPublicEnv().VITE_SECURITY_PROVIDER === "auth0-openfga";
   const orgQuery = useCurrentOrganisationQuery(isAuth0Mode);
@@ -72,8 +80,12 @@ export function UploadDocumentSheet({
   >([]);
   const [owners, setOwners] = useState<string[]>([]);
   const [reviewDate, setReviewDate] = useState("");
+  const [evidenceChoice, setEvidenceChoice] = useState<EvidenceTypeChoice>("");
   const [requireAuthorisation, setRequireAuthorisation] = useState(false);
   const [authoriserId, setAuthoriserId] = useState("");
+  // Policies, procedures, processes and legal documents always need one.
+  const approvalRequired = purposeRequiresApproval(purpose);
+  const authorisationOn = requireAuthorisation || approvalRequired;
   const [uploading, setUploading] = useState(false);
   const [formError, setFormError] = useState<string | undefined>();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -128,6 +140,7 @@ export function UploadDocumentSheet({
     setComplianceTools([]);
     setOwners(defaultOwnerId ? [defaultOwnerId] : []);
     setReviewDate("");
+    setEvidenceChoice("");
     setRequireAuthorisation(false);
     setAuthoriserId("");
     setFormError(undefined);
@@ -183,7 +196,7 @@ export function UploadDocumentSheet({
       complianceTools: complianceSelected ? complianceTools : [],
       owners: owners.length > 0 ? owners : [defaultOwnerId],
       reviewDate: reviewDate.trim() ? reviewDate : null,
-      requireAuthorisation,
+      requireAuthorisation: authorisationOn,
       authoriserId,
     });
     if (!parsed.success) {
@@ -194,6 +207,11 @@ export function UploadDocumentSheet({
       setFormError("Select at least one file");
       return;
     }
+    if (!evidenceChoice) {
+      setFormError("Choose what this document proves");
+      return;
+    }
+    const evidenceType = evidenceChoiceToValue(evidenceChoice);
 
     const reviewIso =
       parsed.data.reviewDate && parsed.data.reviewDate.trim()
@@ -205,48 +223,57 @@ export function UploadDocumentSheet({
     }
 
     setUploading(true);
-    try {
-      const payloads = [];
-      for (const file of files) {
-        const storageInfo = await uploadFileViaHandler(file, "general");
-        payloads.push({
-          storageInfo: { ...storageInfo, Size: file.size },
-          purpose: parsed.data.purpose,
-          applicableModules: parsed.data.applicableModules,
-          complianceTools: parsed.data.complianceTools,
-          owners: parsed.data.owners,
-          reviewDate: reviewIso,
-          authorisation: parsed.data.requireAuthorisation
-            ? [parsed.data.authoriserId]
-            : [],
-        });
-      }
-
-      const result = await createMutation.mutateAsync({
-        parentNodeId,
-        data: payloads,
-      });
-
-      if (result.created.length > 0) {
-        signalSetupEvent("docs.document.created");
-        notify.success(
-          result.created.length === 1
-            ? "Document uploaded"
-            : `${result.created.length} documents uploaded`
-        );
-      }
-      if (result.skipped.length > 0) {
-        notify.error(
-          `Skipped existing names: ${result.skipped.join(", ")}`
-        );
-      }
-      reset();
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to upload document");
-    } finally {
-      setUploading(false);
-    }
+    const approverId = parsed.data.requireAuthorisation ? parsed.data.authoriserId : "";
+    await action.run("document.upload", {
+      save: async () => {
+        const payloads = [];
+        for (const file of files) {
+          const storageInfo = await uploadFileViaHandler(file, "general");
+          payloads.push({
+            storageInfo: { ...storageInfo, Size: file.size },
+            purpose: parsed.data.purpose,
+            applicableModules: parsed.data.applicableModules,
+            complianceTools: parsed.data.complianceTools,
+            owners: parsed.data.owners,
+            reviewDate: reviewIso,
+            evidenceType,
+            authorisation: approverId ? [approverId] : [],
+          });
+        }
+        return createMutation.mutateAsync({ parentNodeId, data: payloads });
+      },
+      // Nothing new, or every file waiting for its approver: say so.
+      as: (saved) =>
+        saved.created.length === 0
+          ? "document.upload.none"
+          : saved.created.every((node) => node.status === "Pending")
+            ? "document.upload.approval"
+            : undefined,
+      record: {
+        approver: approverId
+          ? (userOptions.find((u) => u.id === approverId)?.label ?? "")
+          : "",
+        review: reviewIso ? formatDocumentDateLong(reviewIso) : "",
+      },
+      fromSaved: (saved) => ({
+        what:
+          saved.created.length === 1
+            ? saved.created[0]!.name
+            : plural(saved.created.length, "document"),
+        skipped: listOf(saved.skipped),
+      }),
+      subtitle: (saved) =>
+        saved.created.length === 1 ? saved.created[0]!.reference : undefined,
+      close: () => {
+        reset();
+        onOpenChange(false);
+      },
+      afterOutcome: (saved) => {
+        if (saved.created.length > 0) signalSetupEvent("docs.document.created");
+      },
+      errorMessage: "Unable to upload document",
+    });
+    setUploading(false);
   }
 
   const pending = uploading || createMutation.isPending;
@@ -294,7 +321,8 @@ export function UploadDocumentSheet({
           error={
             formError &&
             !formError.toLowerCase().includes("authoris") &&
-            !formError.toLowerCase().includes("compliance standard")
+            !formError.toLowerCase().includes("compliance standard") &&
+            !formError.toLowerCase().includes("proves")
               ? formError
               : undefined
           }
@@ -376,6 +404,31 @@ export function UploadDocumentSheet({
               </option>
             ))}
           </select>
+        </FormField>
+
+        <FormField
+          label="What does this document prove?"
+          htmlFor="doc-evidence-type"
+          required
+          description={
+            fileCount > 1
+              ? "Applies to every file in this upload. Typed documents count towards your Relyable rating."
+              : "Typed documents count towards your Relyable rating. Most procedures and forms are not evidence."
+          }
+          error={
+            formError?.toLowerCase().includes("proves") ? formError : undefined
+          }
+        >
+          <EvidenceTypeSelect
+            id="doc-evidence-type"
+            value={evidenceChoice}
+            allowLater
+            disabled={pending}
+            onChange={(next) => {
+              setEvidenceChoice(next);
+              setFormError(undefined);
+            }}
+          />
         </FormField>
 
         <FormField
@@ -474,8 +527,10 @@ export function UploadDocumentSheet({
             <input
               type="checkbox"
               className="mt-0.5 size-3.5 accent-primary"
-              checked={requireAuthorisation}
+              checked={authorisationOn}
+              aria-disabled={approvalRequired}
               onChange={(event) => {
+                if (approvalRequired) return;
                 const checked = event.target.checked;
                 setRequireAuthorisation(checked);
                 if (!checked) setAuthoriserId("");
@@ -485,12 +540,14 @@ export function UploadDocumentSheet({
             <span>
               <span className="block font-medium">Require authorisation</span>
               <span className="mt-0.5 block text-[0.75rem] text-muted-foreground">
-                Choose who must approve before the document can be published.
+                {approvalRequired
+                  ? "Required: policies, procedures, processes and legal documents are only published once approved."
+                  : "Choose who must approve before the document can be published."}
               </span>
             </span>
           </label>
 
-          {requireAuthorisation ? (
+          {authorisationOn ? (
             <FormField
               label="Send authorisation to"
               htmlFor="doc-authoriser"

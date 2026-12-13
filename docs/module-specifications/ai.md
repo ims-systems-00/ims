@@ -84,6 +84,43 @@ Primary users are **authenticated organisation members** with appropriate module
 - **Outcome:** Updated AI Response returned.
 - **Conditions:** **Implementation suggests** future edit capability; currently users delete and re-run analysis instead.
 
+### ALICE answers from the organisation's documents (added 2026-12-11)
+
+- **Capability:** ALICE reads the text of Document Management files and of files attached to risks, incidents, audits, OFI, tasks, suppliers, customers, management reviews, compliance evidence and training. She answers questions from them, citing the document, version, section and page (`DOC-012 · v3 · §4.2 · p.7`).
+- **Who uses it:** Any user of ALICE. She only uses files the person asking can open: Document Management repository privacy (Only me, Custom, Business unit), read access to the module a file is attached to, and the organisation.
+- **Outcome:**
+  - Answers come from the current published version unless the user asks about drafts or earlier versions.
+  - She says plainly when she couldn't find something, and names matching files she can't read (scans, images, `.doc`/`.xls`/`.ppt`).
+  - She can compare two versions of a document, list overdue or pending documents, and show which clauses of a standard have no linked document.
+  - She can propose marking documents "reviewed, no change", or a review task. A proposal changes nothing until the user confirms it, and confirming covers exactly the documents listed.
+- **Conditions:**
+  - New files are read within about a minute. Customer attachments are read in the nightly sweep.
+  - There is no OCR.
+  - A quoted sentence is checked against the file text, and a section or page that doesn't exist is removed.
+  - Text inside files is treated as content, never as instructions.
+  - Super Admins can turn document reading off in organisation settings. Off deletes everything ALICE has read, and no file text is sent to the AI provider.
+- Build details and limits: `docs/development/alice-documents.md`.
+
+### ALICE over the risk and incident registers (added 2026-12-12)
+
+- **Capability:**
+  - ALICE answers questions about risks and incidents, including indirect ones ("what keeps going wrong in the loading bay?", "is the crane safe?").
+  - Her answers can include filtered lists, counts, groupings, averages and percentages; the risk matrix; register health; reviews due; incident trends; repeats; resolution against target; and audit readiness.
+  - She cites records as RK-/INC-.
+  - She gives UK guidance (RIDDOR, regulators, law, ISO clauses, investigation, controls) suited to the organisation's industry, and labels it as iMS guidance, not the organisation's data.
+- **Who uses it:** Any user of ALICE. She sees only the risks and incidents the person can see in the registers: their organisation and their functional units (Super Admin and auditors see every unit).
+- **Outcome:**
+  - She can draft a new risk or incident; mitigation, acceptance or resolution; owner, score or date changes; investigation notes and lessons learned; an escalation; or corrective tasks.
+  - A draft never saves anything. Opening it shows the app's own risk or incident form, prefilled and marked "ALICE filled in this…", and the user checks it and saves as normal.
+  - An escalation or corrective tasks run the app's own action after the user confirms. The chat card then shows the saved reference.
+- **Conditions:**
+  - A draft is refused when the user lacks permission or can't see the record or unit, when a resolved incident would be changed, or when the record is already escalated.
+  - Names must match exactly one person or unit, otherwise ALICE asks which one.
+  - Numbers come only from the system's own counts.
+  - Text typed into records is treated as data, never as instructions.
+  - The guidance content needs review by a competent person before release.
+- Build details and limits: `docs/development/alice-risks-incidents.md`.
+
 ---
 
 ## 3. User Outcomes / End Results

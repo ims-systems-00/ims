@@ -1,6 +1,8 @@
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
+  BellRing,
   Download,
   Eye,
   Plus,
@@ -9,7 +11,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
-import { EmptyState } from "@/shared/components/empty-state";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
 import { RowActionsMenu } from "@/shared/components/row-actions-menu";
 import { SearchInput } from "@/shared/components/search-input";
@@ -29,6 +31,8 @@ import { RiskStatsCards } from "../components/risk-stats-cards";
 import {
   useDeleteRiskMutation,
   useDownloadRisksReportMutation,
+  useEscalateRiskMutation,
+  useNudgeRiskMutation,
   useRiskStatsQuery,
   useRisksQuery,
 } from "../hooks/use-risks";
@@ -42,6 +46,7 @@ import { formatDate } from "@/shared/lib/format-date";
 import { useSetupSignal } from "@/modules/setup-guide";
 import { PageLoader } from "@/shared/components/ims-loader";
 import { ModuleComplianceStrip } from "@/modules/live-compliance";
+import { riskDataIssues } from "../lib/risk-data-issues";
 
 type PendingDelete = { id: string; label: string };
 
@@ -83,6 +88,15 @@ export function RisksListPage() {
     return () => window.clearTimeout(handle);
   }, [searchInput]);
 
+  // `?<id>&edit=1` (from an ALICE draft) opens straight into the edit form.
+  useEffect(() => {
+    if (searchParams.get("edit") !== "1" || !searchParams.get("risk")) return;
+    setEditMode(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete("edit");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   const createOpen = searchParams.get("create") === "1";
   const riskId = searchParams.get("risk");
   const sheetOpen = createOpen || Boolean(riskId);
@@ -115,6 +129,34 @@ export function RisksListPage() {
   const unitsQuery = useFunctionalUnitsQuery({ page: 1, pageSize: 100 });
   const deleteMutation = useDeleteRiskMutation();
   const reportMutation = useDownloadRisksReportMutation();
+  const nudgeMutation = useNudgeRiskMutation();
+  const escalateMutation = useEscalateRiskMutation();
+  const action = useSheetAction();
+  const rowActionPending = nudgeMutation.isPending || escalateMutation.isPending;
+
+  function rowRecord(id: string) {
+    return listQuery.data?.items.find((item) => item.id === id);
+  }
+
+  async function handleNudge(id: string) {
+    const row = rowRecord(id);
+    await action.run("risk.nudge", {
+      save: () => nudgeMutation.mutateAsync(id),
+      record: { ref: row?.reference },
+      subtitle: row?.title,
+      errorMessage: "Unable to nudge owner",
+    });
+  }
+
+  async function handleEscalate(id: string) {
+    const row = rowRecord(id);
+    await action.run("risk.escalate", {
+      save: () => escalateMutation.mutateAsync(id),
+      record: { ref: row?.reference },
+      subtitle: row?.title,
+      errorMessage: "Unable to escalate risk",
+    });
+  }
 
   const hasFilters = Boolean(
     search || status || type || businessUnitId || categoryIds.length > 0
@@ -157,16 +199,20 @@ export function RisksListPage() {
 
   async function confirmDelete() {
     if (!pendingDelete) return;
-    const { id } = pendingDelete;
-    try {
-      await deleteMutation.mutateAsync(id);
-      setPendingDelete(null);
-      notify.success("Risk deleted successfully");
-      if (riskId === id) closeSheet();
-    } catch (error) {
-      setPendingDelete(null);
-      notify.fromError(error, "Unable to delete risk");
-    }
+    const { id, label } = pendingDelete;
+    const row = rowRecord(id);
+    const result = await action.run("risk.delete", {
+      save: () => deleteMutation.mutateAsync(id),
+      confirmed: true,
+      record: { ref: row?.reference },
+      subtitle: row?.title ?? label,
+      close: () => {
+        setPendingDelete(null);
+        if (riskId === id) closeSheet();
+      },
+      errorMessage: "Unable to delete risk",
+    });
+    if (result.status === "error") setPendingDelete(null);
   }
 
   async function handleExport() {
@@ -230,6 +276,16 @@ export function RisksListPage() {
         />
       ) : (
         <>
+      {riskDataIssues(statsQuery.data).length ? (
+        <div className="ims-alert ims-alert-info" role="status">
+          <p className="font-medium">Your risk register needs attention</p>
+          <ul className="mt-1 list-disc pl-5">
+            {riskDataIssues(statsQuery.data).map((issue) => (
+              <li key={issue}>{issue}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {statsQuery.isSuccess ? (
         <RiskStatsCards
           stats={statsQuery.data}
@@ -319,35 +375,13 @@ export function RisksListPage() {
       {listQuery.isError ? <ErrorState error={listQuery.error} /> : null}
 
       {listQuery.isSuccess && listQuery.data.total === 0 ? (
-        <EmptyState
-          icon={<ShieldAlert />}
-          title={
-            hasFilters
-              ? "No risks match your filters"
-              : "No risks in the register yet"
-          }
-          description={
-            hasFilters
-              ? "Try clearing filters or adjusting your search."
-              : "Raise a risk to start tracking organisational exposure."
-          }
-          action={
-            hasFilters ? (
-              <Button type="button" size="sm" variant="outline" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                data-tour="risks.create"
-                onClick={openCreate}
-              >
-                <Plus />
-                Raise risk
-              </Button>
-            )
-          }
+        <ModuleEmptyState
+          module="risks"
+          state={hasFilters ? "no-results" : "first-use"}
+          query={search || undefined}
+          onPrimary={openCreate}
+          primaryTourId="risks.create"
+          onClearFilters={clearFilters}
         />
       ) : null}
 
@@ -372,6 +406,7 @@ export function RisksListPage() {
               {listQuery.data.items.map((risk) => (
                 <EntityTableRow
                   key={risk.id}
+                  celebrateId={risk.id}
                   onOpen={() => openRisk(risk.id)}
                 >
                   <td className="font-mono text-xs text-muted-foreground">
@@ -405,6 +440,27 @@ export function RisksListPage() {
                           label: "Details",
                           icon: <Eye />,
                           onSelect: () => openRisk(risk.id),
+                        },
+                        {
+                          id: "nudge",
+                          label: "Nudge",
+                          icon: <BellRing />,
+                          // Same rules as the detail sheet: needs an owner, and
+                          // waits out the cooldown after the last nudge.
+                          disabled:
+                            rowActionPending ||
+                            !risk.ownerId ||
+                            (risk.nextNudgeAt != null &&
+                              new Date(risk.nextNudgeAt).getTime() > Date.now()),
+                          onSelect: () => void handleNudge(risk.id),
+                        },
+                        {
+                          id: "escalate",
+                          label: "Escalate",
+                          icon: <ShieldAlert />,
+                          disabled:
+                            rowActionPending || Boolean(risk.escalated?.status),
+                          onSelect: () => void handleEscalate(risk.id),
                         },
                         {
                           id: "delete",
@@ -467,9 +523,6 @@ export function RisksListPage() {
           if (!open) closeSheet();
         }}
         onModeChange={handleModeChange}
-        onCreated={() => notify.success("Risk raised successfully")}
-        onDeleted={() => notify.success("Risk deleted successfully")}
-        onActionMessage={(message) => notify.success(message)}
       />
 
       <ConfirmDialog

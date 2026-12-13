@@ -3,6 +3,7 @@ import { Copy, Download, Loader2, Share2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { FormField } from "@/shared/components/form-field";
 import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import {
   downloadAslAuditorPack,
   downloadAslAuditorPackFile,
@@ -17,6 +18,7 @@ export function AslAuditorPanel() {
   const [expiresInDays, setExpiresInDays] = useState(30);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const shareMutation = useShareAslMutation();
+  const action = useSheetAction();
 
   useEffect(() => {
     let cancelled = false;
@@ -38,14 +40,27 @@ export function AslAuditorPanel() {
   }, []);
 
   async function handleShare() {
-    try {
-      const result = await shareMutation.mutateAsync(expiresInDays);
-      setShareUrl(result.url);
-      await navigator.clipboard.writeText(result.url);
-      notify.success("Share link copied to clipboard");
-    } catch (error) {
-      notify.fromError(error, "Unable to create share link");
-    }
+    await action.run("supplier.share", {
+      save: async () => {
+        const result = await shareMutation.mutateAsync(expiresInDays);
+        setShareUrl(result.url);
+        // A blocked clipboard is not a failed share: the link still shows below.
+        const copied = await navigator.clipboard
+          ?.writeText(result.url)
+          .then(() => true)
+          .catch(() => false);
+        return { ...result, copied: Boolean(copied) };
+      },
+      fromSaved: (result) => ({
+        copied: result.copied,
+        expires: new Date(result.expiresAt).toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }),
+      }),
+      errorMessage: "Unable to create share link",
+    });
   }
 
   return (

@@ -2,6 +2,8 @@ import { Check, ListTodo, Sparkles, X } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/lib/utils";
 import type { AiChatProposal } from "../types-chat";
+import { AliceRegisterProposalCard } from "./alice-register-proposal-card";
+import { AliceReviewProposalCard } from "./alice-review-proposal-card";
 
 type AliceProposalCardProps = {
   proposal: AiChatProposal;
@@ -12,8 +14,31 @@ type AliceProposalCardProps = {
 
 /**
  * Confirm/dismiss card for propose_create_task / propose_create_ofi.
+ * Document reviews have their own card, which saves and verifies itself.
  */
-export function AliceProposalCard({
+export function AliceProposalCard(props: AliceProposalCardProps) {
+  if (props.proposal.action === "mark_documents_reviewed") {
+    return (
+      <AliceReviewProposalCard
+        proposal={props.proposal}
+        onDismiss={props.onDismiss}
+        className={props.className}
+      />
+    );
+  }
+  if (props.proposal.action === "register_draft") {
+    return (
+      <AliceRegisterProposalCard
+        proposal={props.proposal}
+        onDismiss={props.onDismiss}
+        className={props.className}
+      />
+    );
+  }
+  return <AliceRecordProposalCard {...props} />;
+}
+
+function AliceRecordProposalCard({
   proposal,
   onConfirm,
   onDismiss,

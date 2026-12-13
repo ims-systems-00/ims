@@ -9,6 +9,12 @@ export const CALENDAR_EVENT_REFERENCES = [
   "incident",
   "task",
   "leave",
+  // L28: projected live from their modules.
+  "risk",
+  "asset",
+  "training",
+  "document",
+  "ofi",
 ] as const;
 export type CalendarEventReference =
   (typeof CALENDAR_EVENT_REFERENCES)[number];
@@ -37,6 +43,9 @@ export type CalendarEvent = {
   color: CalendarEventColor;
   systemEventId: string | null;
   eventReference: CalendarEventReference | null;
+  /** L28: read live from a module, not stored; opens `href`. */
+  projected?: boolean;
+  href?: string;
   attendeeIds: string[];
   groupIds: string[];
   createdBy: string;
@@ -96,4 +105,9 @@ export const EVENT_REFERENCE_LABELS: Record<CalendarEventReference, string> = {
   incident: "Incident",
   task: "Task",
   leave: "Leave",
+  risk: "Risk",
+  asset: "Inventory",
+  training: "Training",
+  document: "Document",
+  ofi: "OFI",
 };

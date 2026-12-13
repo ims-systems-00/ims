@@ -1,0 +1,301 @@
+/*
+ * Living dashboard look (reference: src/assets/ims-os-living-dashboard.html).
+ * Tokens are scoped to .live-dash, so the navbar, sidebar and every other page
+ * keep the application theme. Colour presets other than "ims-os" keep their
+ * own brand colour (and their own dark surfaces).
+ */
+
+.live-dash {
+  /* Keeps absolutely positioned children (sr-only text) inside the scroll area. */
+  position: relative;
+
+  --radius-md-token: 0.75rem;
+  --radius-lg-token: 0.875rem;
+  --radius-xl-token: 1.375rem;
+  --ld-ease: cubic-bezier(0.2, 0.9, 0.25, 1);
+
+  --foreground: #0f1a3a;
+  --surface: #fff;
+  --surface-elevated: #fff;
+  --surface-muted: #f3f6fd;
+  --muted: #f3f6fd;
+  --muted-foreground: #57627e;
+  --border: #e1e6f3;
+  --border-subtle: #e9eef8;
+  --input: #d8def0;
+  --success: #0b7f58;
+  --destructive: #c23b37;
+
+  /* Marks: checked for colour-vision separation on this surface. */
+  --ld-c1: #4d6bff;
+  --ld-c2: #0e9f6e;
+  --ld-c3: #8b5cf6;
+  --ld-c4: #c27c0e;
+  --ld-c5: #0c8fb8;
+  --ld-c6: #e0559b;
+  --ld-c7: #7e879c;
+  --ld-accent: var(--primary);
+  --ld-good: #0e9f6e;
+  --ld-warn: #c27c0e;
+  --ld-bad: #d14b47;
+  --ld-track: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --ld-card-shadow: 0 1px 2px rgb(26 19 48 / 0.04), 0 10px 30px rgb(20 40 120 / 0.06);
+
+  color: var(--foreground);
+}
+
+html[data-theme="ims-os"] .live-dash {
+  --primary: #3e5be0;
+  --primary-foreground: #fff;
+  --secondary: #dfe6ff;
+  --accent: #edf1ff;
+  --accent-foreground: #2f46b8;
+  --ring: #4d6bff;
+  --info: #3e5be0;
+  --ld-accent: #4d6bff;
+}
+
+html.dark .live-dash {
+  --success: #7fe0b0;
+  --success-foreground: #06302d;
+  --warning: #f0be62;
+  --warning-foreground: #f0be62;
+  --destructive: #f28a85;
+  --destructive-foreground: #2a0c0a;
+  --info: #9db0ff;
+  --info-foreground: #0f1a3a;
+  --ld-c1: #6f87ff;
+  --ld-c2: #1fa574;
+  --ld-c3: #9d78f5;
+  --ld-c4: #c98a22;
+  --ld-c5: #1f9fc4;
+  --ld-c6: #e0559b;
+  --ld-c7: #95a0b8;
+  --ld-good: #7fe0b0;
+  --ld-warn: #f0be62;
+  --ld-bad: #f28a85;
+  --ld-track: rgb(255 255 255 / 0.08);
+  --ld-card-shadow: none;
+
+  /* The base light values above must not leak into a preset's dark surfaces. */
+  --foreground: #eaeef7;
+  --surface: color-mix(in srgb, var(--background) 93%, #fff);
+  --surface-elevated: color-mix(in srgb, var(--background) 90%, #fff);
+  --surface-muted: color-mix(in srgb, var(--background) 88%, #fff);
+  --muted: var(--surface-muted);
+  --muted-foreground: #a3adc4;
+  --border: color-mix(in srgb, var(--background) 80%, #fff);
+  --border-subtle: color-mix(in srgb, var(--background) 85%, #fff);
+  --input: var(--border);
+}
+
+html.dark[data-theme="ims-os"] .live-dash {
+  --primary: #7c93ff;
+  --primary-foreground: #0f1a3a;
+  --secondary: #1d2950;
+  --accent: #1d2950;
+  --accent-foreground: #eaeef7;
+  --ring: #7c93ff;
+  --surface: #141d3a;
+  --surface-elevated: #16203d;
+  --surface-muted: #18223f;
+  --border: #2c3a60;
+  --border-subtle: #24304f;
+  --ld-accent: #7c93ff;
+}
+
+/* Page wash: on the scroll area, so it also covers the gutters. */
+main:has(> .ims-page > .live-dash) {
+  background: radial-gradient(900px 500px at 70% -10%, #e2e9ff, transparent) #f4f6fb;
+}
+html:not([data-theme="ims-os"]) main:has(> .ims-page > .live-dash) {
+  background: radial-gradient(
+      900px 500px at 70% -10%,
+      color-mix(in srgb, var(--primary) 14%, transparent),
+      transparent
+    )
+    var(--background);
+}
+html.dark[data-theme="ims-os"] main:has(> .ims-page > .live-dash) {
+  background: radial-gradient(900px 500px at 70% -10%, #16224a, transparent) #0b1020;
+}
+
+/* ── Cards and type ─────────────────────────────────────────────── */
+.ld-card {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 1.375rem;
+  background: var(--surface);
+  box-shadow: var(--ld-card-shadow);
+}
+.dark .ld-card:not(.ld-pulse, .ld-human) {
+  background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 82%, #000));
+}
+a.ld-card {
+  transition: border-color 0.2s, transform 0.3s var(--ld-ease);
+}
+a.ld-card:hover {
+  border-color: var(--ld-accent);
+  transform: translateY(-2px);
+}
+
+.ld-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.03em;
+  color: var(--primary);
+}
+.ld-mini {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.ld-value {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.ld-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.ld-rows > li + li {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ld-live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ld-good);
+  animation: ld-pulse 1.6s infinite;
+}
+.ld-live-dot.is-idle {
+  background: var(--ld-c7);
+  animation: none;
+}
+@keyframes ld-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ld-good) 60%, transparent); }
+  70% { box-shadow: 0 0 0 8px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.ld-human {
+  border-color: color-mix(in srgb, var(--ld-warn) 38%, var(--border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ld-warn) 9%, var(--surface)), var(--surface));
+}
+
+/* ── Marks ──────────────────────────────────────────────────────── */
+.ld-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--ld-track);
+}
+.ld-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  transform-origin: left;
+  animation: ld-grow 1.2s var(--ld-ease) both;
+  transition: width 0.8s var(--ld-ease);
+}
+@keyframes ld-grow {
+  from { transform: scaleX(0); }
+}
+
+.ld-ring-arc {
+  transition: stroke-dashoffset 1.2s var(--ld-ease);
+  animation: ld-sweep 1.4s var(--ld-ease) both;
+}
+@keyframes ld-sweep {
+  from { stroke-dashoffset: 100; }
+}
+
+/* Organisational pulse: the whole card takes the state's tone. */
+.ld-pulse {
+  --tone: var(--ld-c7);
+  overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 9%, var(--surface)), var(--surface) 60%);
+}
+.ld-pulse[data-tone="success"] { --tone: var(--ld-good); }
+.ld-pulse[data-tone="info"] { --tone: var(--ld-c1); }
+.ld-pulse[data-tone="warning"] { --tone: var(--ld-warn); }
+.ld-pulse[data-tone="destructive"] { --tone: var(--ld-bad); }
+.ld-ecg {
+  overflow: hidden;
+  color: var(--tone);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.ld-ecg > svg {
+  display: block;
+  width: 200%;
+  animation: ld-ecg 5.4s linear infinite;
+}
+@keyframes ld-ecg {
+  to { transform: translateX(-50%); }
+}
+
+/* Risk heat map */
+.ld-heat {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 5px;
+}
+.ld-heat th {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.ld-heat col:first-child { width: 1.25rem; }
+.ld-heat tbody td {
+  height: 2.6rem;
+  border-radius: 7px;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #201500;
+  transition: transform 0.3s var(--ld-ease);
+}
+.ld-heat tbody td:hover { transform: scale(1.08); }
+.ld-heat tbody td[data-band="low"] { background: #3fb27f; }
+.ld-heat tbody td[data-band="medium"] { background: #f0b03a; }
+.ld-heat tbody td[data-band="high"] { background: #f0736c; }
+.ld-heat tbody td[data-empty] { opacity: 0.26; }
+
+@media (min-width: 80rem) {
+  .ld-heat tbody td { height: 3.6rem; }
+}
+
+/* Evidence stream */
+.ld-stream {
+  max-height: 20rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.ld-stream > li { animation: ld-slide 0.6s var(--ld-ease) both; }
+@keyframes ld-slide {
+  from { opacity: 0; transform: translateY(-10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dash *,
+  .live-dash *::before {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
@@ -12,7 +12,7 @@ import {
 } from "@/shared/components/ui/dialog";
 import { Input } from "@/shared/components/ui/input";
 import { notify } from "@/shared/lib/toast";
-import { readFileAsBase64 } from "../api/tender";
+import { prepareTenderFile, TENDER_READABLE_FILES } from "../api/tender";
 import {
   useCreateTenderQuestionnaireMutation,
   useParseTenderUploadMutation,
@@ -23,13 +23,18 @@ type TenderImportDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: (id: string) => void;
+  /** What is being added: a buyer questionnaire (default) or a tender pack (Growth › Tenders). */
+  kind?: "questionnaire" | "tender";
 };
 
 export function TenderImportDialog({
   open,
   onOpenChange,
   onCreated,
+  kind = "questionnaire",
 }: TenderImportDialogProps) {
+  const fid = useId();
+  const isTender = kind === "tender";
   const parseMutation = useParseTenderUploadMutation();
   const createMutation = useCreateTenderQuestionnaireMutation();
 
@@ -38,6 +43,7 @@ export function TenderImportDialog({
   const [buyer, setBuyer] = useState("");
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
+  const [email, setEmail] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParseUploadResult | null>(null);
   const [draft, setDraft] = useState(true);
@@ -50,6 +56,7 @@ export function TenderImportDialog({
     setBuyer("");
     setTitle("");
     setDue("");
+    setEmail("");
     setFileName(null);
     setParsed(null);
     setDraft(true);
@@ -58,22 +65,21 @@ export function TenderImportDialog({
   async function handleFile(file: File | null) {
     if (!file) return;
     setFileName(file.name);
+    setParsed(null);
     setMode("file");
     try {
-      const data = await readFileAsBase64(file);
-      const result = await parseMutation.mutateAsync({
-        name: file.name,
-        data,
-      });
-      setParsed(result);
-      const questionCount = Array.isArray(result.questions)
-        ? result.questions.length
-        : 0;
-      notify.success(
-        questionCount
-          ? `Parsed ${questionCount} question(s)`
-          : "File analysed"
+      const result = await parseMutation.mutateAsync(
+        await prepareTenderFile(file)
       );
+      const questionCount = result.parsed.questions.length;
+      setParsed(result);
+      if (questionCount) {
+        notify.success(`Parsed ${questionCount} question(s)`);
+      } else {
+        notify.error(
+          "No questions were recognised. Check the file has a question column or numbered questions."
+        );
+      }
     } catch (error) {
       notify.fromError(error, "Unable to parse file");
       setParsed(null);
@@ -94,7 +100,9 @@ export function TenderImportDialog({
             buyer: buyer.trim() || undefined,
             title: title.trim() || undefined,
             due: due || null,
+            submissionEmail: email.trim() || undefined,
             source: "text",
+            kind,
             allowEmpty: false,
           },
           draft,
@@ -104,39 +112,34 @@ export function TenderImportDialog({
           notify.error("Upload and parse a file first");
           return;
         }
-        const questions = Array.isArray(parsed.questions)
-          ? (parsed.questions as unknown as Record<string, unknown>[])
-          : [];
+        const questions = parsed.parsed
+          .questions as unknown as Record<string, unknown>[];
+        if (!questions.length) {
+          notify.error("No questions were recognised in this file");
+          return;
+        }
         body = {
           parsed: {
             questions,
-            header:
-              typeof parsed.header === "number" ? parsed.header : undefined,
-            answerCol:
-              typeof parsed.answerCol === "number"
-                ? parsed.answerCol
-                : undefined,
+            header: parsed.parsed.header,
+            answerCol: parsed.parsed.answerCol,
           },
           meta: {
             buyer: buyer.trim() || undefined,
             title: title.trim() || undefined,
             due: due || null,
-            source: fileName?.endsWith(".csv")
-              ? "csv"
-              : fileName?.endsWith(".docx")
-                ? "docx"
-                : fileName?.endsWith(".xlsx") || fileName?.endsWith(".xls")
-                  ? "xlsx"
-                  : "text",
+            submissionEmail: email.trim() || undefined,
+            source: parsed.source,
             fileName,
-            allowEmpty: questions.length === 0,
+            kind,
+            allowEmpty: false,
           },
           draft,
         };
       }
 
       const created = await createMutation.mutateAsync(body);
-      notify.success("Questionnaire created");
+      notify.success(isTender ? "Tender pack added" : "Questionnaire created");
       reset();
       onOpenChange(false);
       onCreated(created.id);
@@ -155,7 +158,7 @@ export function TenderImportDialog({
     >
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Import questionnaire</DialogTitle>
+          <DialogTitle>{isTender ? "Add a tender pack" : "Import questionnaire"}</DialogTitle>
           <DialogDescription>
             Paste text or upload xlsx / docx / csv. Optionally draft answers
             after create.
@@ -183,10 +186,11 @@ export function TenderImportDialog({
           </div>
 
           {mode === "file" ? (
-            <FormField label="File">
+            <FormField label="File" htmlFor={`${fid}-file`}>
               <input
+                id={`${fid}-file`}
                 type="file"
-                accept=".xlsx,.xls,.docx,.csv,.txt,.pdf"
+                accept={TENDER_READABLE_FILES}
                 className="ims-field text-sm"
                 disabled={pending}
                 onChange={(e) =>
@@ -197,14 +201,15 @@ export function TenderImportDialog({
                 <p className="mt-1 text-xs text-muted-foreground">
                   {fileName}
                   {parsed
-                    ? ` · ${Array.isArray(parsed.questions) ? parsed.questions.length : 0} questions`
+                    ? ` · ${parsed.parsed.questions.length} questions`
                     : ""}
                 </p>
               ) : null}
             </FormField>
           ) : (
-            <FormField label="Questionnaire text">
+            <FormField label={isTender ? "Questions from the pack" : "Questionnaire text"} htmlFor={`${fid}-text`}>
               <textarea
+                id={`${fid}-text`}
                 className="ims-field min-h-[160px] font-mono text-xs"
                 value={text}
                 disabled={pending}
@@ -215,23 +220,35 @@ export function TenderImportDialog({
           )}
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <FormField label="Buyer">
+            <FormField label="Buyer" htmlFor={`${fid}-buyer`}>
               <Input
+                id={`${fid}-buyer`}
                 value={buyer}
                 disabled={pending}
                 onChange={(e) => setBuyer(e.target.value)}
               />
             </FormField>
-            <FormField label="Title">
+            <FormField label="Title" htmlFor={`${fid}-title`}>
               <Input
+                id={`${fid}-title`}
                 value={title}
                 disabled={pending}
                 onChange={(e) => setTitle(e.target.value)}
               />
             </FormField>
           </div>
-          <FormField label="Due date">
+          <FormField label="Email address to send it back to" htmlFor={`${fid}-email`}>
             <Input
+              id={`${fid}-email`}
+              type="email"
+              value={email}
+              disabled={pending}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </FormField>
+          <FormField label="Due date" htmlFor={`${fid}-due`}>
+            <Input
+              id={`${fid}-due`}
               type="date"
               value={due}
               disabled={pending}

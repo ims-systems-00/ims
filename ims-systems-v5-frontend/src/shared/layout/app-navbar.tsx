@@ -1,117 +1,150 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CircleHelp, Menu } from "lucide-react";
-import aliceIcon from "@/assets/images/Type=Icon Dark BG.png";
+import { CircleHelp, Menu, Palette } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
-import { cn } from "@/shared/lib/utils";
-import { useAliceChatStore } from "@/modules/ai";
+import { DropdownMenuItem } from "@/shared/components/ui/dropdown-menu";
+import { useNavSummaryQuery } from "@/modules/nav-summary";
 import { useSetupGuideStore } from "@/modules/setup-guide";
-import { GlobalSearch } from "./global-search";
-import type { BreadcrumbItem } from "@/shared/navigation";
 import { NotificationBell } from "@/modules/notifications";
 import { ActionCentreButton } from "@/modules/live-compliance";
+import { RelyableNavChip, useRelyableDashboardQuery } from "@/modules/relyable";
+import { TimeMachineButton, useTimeMachineStore } from "@/modules/time-machine";
+import { UserAvatar } from "@/modules/users/components/user-avatar";
+import type { BreadcrumbItem } from "@/shared/navigation";
 import { AppearanceToggle } from "./appearance-toggle";
+import { CommandBar } from "./command-bar";
+import { DeckLiveChip } from "./deck-live-chip";
 import { OrganisationSwitcher } from "./organisation-switcher";
 import { ThemeSelector } from "./theme-selector";
+import { isTyping } from "./use-sidebar-preferences";
 import { UserMenu } from "./user-menu";
+import "./command-deck.css";
 
 type AppNavbarProps = {
   breadcrumbs: BreadcrumbItem[];
+  /** The page has scrolled: shrink the deck. */
+  condensed?: boolean;
   onMenuClick: () => void;
 };
 
-export function AppNavbar({ breadcrumbs, onMenuClick }: AppNavbarProps) {
-  const openSidebar = useAliceChatStore((state) => state.openSidebar);
+/** T opens the time machine, L returns to live. */
+function useTimeMachineShortcuts(available: boolean): void {
+  useEffect(() => {
+    if (!available) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.repeat || event.defaultPrevented) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="menu"]')) return;
+      const { toggle, setDay, day } = useTimeMachineStore.getState();
+      const key = event.key.toLowerCase();
+      if (key === "t") toggle();
+      else if (key === "l" && day) setDay(null);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [available]);
+}
+
+/** Top bar ("Command Deck"). Design: src/assets/ims-os-topbar.html */
+export function AppNavbar({ breadcrumbs, condensed = false, onMenuClick }: AppNavbarProps) {
   const openSetupGuide = useSetupGuideStore((state) => state.openChecklist);
+  const past = useTimeMachineStore((s) => s.day !== null);
+  const [themeOpen, setThemeOpen] = useState(false);
+  useTimeMachineShortcuts(Boolean(useRelyableDashboardQuery().data));
+
+  const today = useNavSummaryQuery().data?.items.find((item) => item.id === "tasks")?.progress;
+  const percent = today?.total ? Math.floor((today.done / today.total) * 100) : 0;
 
   return (
-    <header className="sticky top-0 z-30 flex h-[var(--navbar-height)] shrink-0 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur-sm md:px-6">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="md:hidden"
-        aria-label="Open navigation"
-        onClick={onMenuClick}
+    <div className="deck-wrap">
+      <header
+        className="deck"
+        data-condensed={condensed ? "true" : "false"}
+        data-past={past ? "true" : "false"}
       >
-        <Menu className="size-4" />
-      </Button>
-
-      <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-        <ol className="flex flex-wrap items-center gap-1.5 text-[0.8125rem]">
-          {breadcrumbs.map((crumb, index) => {
-            const isLast = index === breadcrumbs.length - 1;
-            return (
-              <li
-                key={`${crumb.label}-${index}`}
-                className="flex items-center gap-1.5"
-              >
-                {index > 0 ? (
-                  <span className="text-muted-foreground/50" aria-hidden>
-                    /
-                  </span>
-                ) : null}
-                {crumb.href && !isLast ? (
-                  <Link
-                    to={crumb.href}
-                    className="truncate text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {crumb.label}
-                  </Link>
-                ) : (
-                  <span
-                    className={cn(
-                      "truncate",
-                      isLast
-                        ? "font-medium text-foreground"
-                        : "text-muted-foreground"
+        <div className="deck-ctx">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="md:hidden"
+            aria-label="Open navigation"
+            onClick={onMenuClick}
+          >
+            <Menu />
+          </Button>
+          <nav aria-label="Breadcrumb" className="min-w-0">
+            <ol className="deck-crumbs">
+              {breadcrumbs.map((crumb, index) => {
+                const isLast = index === breadcrumbs.length - 1;
+                return (
+                  <li key={`${crumb.label}-${index}`}>
+                    {crumb.href && !isLast ? (
+                      <Link to={crumb.href}>{crumb.label}</Link>
+                    ) : (
+                      <span aria-current={isLast ? "page" : undefined}>{crumb.label}</span>
                     )}
-                    aria-current={isLast ? "page" : undefined}
-                  >
-                    {crumb.label}
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+          <DeckLiveChip />
+        </div>
 
-      <div className="flex items-center gap-1 sm:gap-1.5">
-        <button
-          type="button"
-          className="inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full ring-offset-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label="Open Alice page assistant"
-          title="Alice AI — this page"
-          onClick={() => openSidebar()}
-        >
-          <img
-            src={aliceIcon}
-            alt=""
-            className="size-8 object-cover"
-            width={32}
-            height={32}
+        <CommandBar />
+
+        <div className="deck-right">
+          <OrganisationSwitcher />
+          <TimeMachineButton />
+          <RelyableNavChip />
+          <span className="deck-sep" aria-hidden />
+          <ActionCentreButton />
+          <NotificationBell />
+          <AppearanceToggle />
+          <UserMenu
+            extraItems={
+              <>
+                <DropdownMenuItem onSelect={() => setThemeOpen(true)}>
+                  <Palette />
+                  Appearance and accent
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openSetupGuide()}>
+                  <CircleHelp />
+                  Setup guide
+                </DropdownMenuItem>
+              </>
+            }
+            renderTrigger={({ name, imageUrl }) => (
+              <button
+                type="button"
+                className="deck-me"
+                aria-label={
+                  today?.total
+                    ? `Open account menu, ${today.done} of ${today.total} tasks done today`
+                    : "Open account menu"
+                }
+              >
+                <svg viewBox="0 0 42 42" aria-hidden>
+                  <circle className="deck-me-track" cx="21" cy="21" r="19" />
+                  {percent > 0 ? (
+                    <circle
+                      className="deck-me-arc"
+                      cx="21"
+                      cy="21"
+                      r="19"
+                      pathLength={100}
+                      strokeDasharray={`${percent} 100`}
+                    />
+                  ) : null}
+                </svg>
+                <UserAvatar name={name} imageUrl={imageUrl} className="size-8 rounded-full" />
+              </button>
+            )}
           />
-        </button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Open setup guide"
-          title="Setup Guide"
-          onClick={() => {
-            openSetupGuide();
-          }}
-        >
-          <CircleHelp className="size-4" />
-        </Button>
-        <GlobalSearch />
-        <OrganisationSwitcher />
-        <AppearanceToggle />
-        <ThemeSelector />
-        <ActionCentreButton />
-        <NotificationBell />
-        <UserMenu />
-      </div>
-    </header>
+          <ThemeSelector open={themeOpen} onOpenChange={setThemeOpen} />
+        </div>
+      </header>
+    </div>
   );
 }

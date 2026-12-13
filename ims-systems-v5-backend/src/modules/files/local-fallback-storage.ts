@@ -2,6 +2,27 @@ import {
   LocalObjectStorageAdapter,
 } from "./local-object-storage";
 import type { ObjectStoragePort } from "./ports";
+import type { ByteRange, OpenedObject } from "./byte-range";
+
+async function openVia(
+  target: ObjectStoragePort,
+  input: { bucket: string; key: string; range?: ByteRange }
+): Promise<OpenedObject> {
+  if (!target.openObject) {
+    throw new Error(`Streaming reads are not supported for bucket ${input.bucket}`);
+  }
+  return target.openObject(input);
+}
+
+async function writeVia(
+  target: ObjectStoragePort,
+  input: { bucket: string; key: string; body: Buffer; contentType?: string }
+): Promise<void> {
+  if (!target.writeObject) {
+    throw new Error(`Server-side writes are not supported for bucket ${input.bucket}`);
+  }
+  await target.writeObject(input);
+}
 
 /** Default V4 per-org private bucket suffix used by migrated documents. */
 export const DEFAULT_LEGACY_BUCKET_SUFFIXES = [
@@ -81,6 +102,23 @@ export class S3WithLocalFallbackStorage implements ObjectStoragePort {
     await this.forBucket(input.bucket).deleteObject(input);
   }
 
+  async openObject(input: {
+    bucket: string;
+    key: string;
+    range?: ByteRange;
+  }): Promise<OpenedObject> {
+    return openVia(this.forBucket(input.bucket), input);
+  }
+
+  async writeObject(input: {
+    bucket: string;
+    key: string;
+    body: Buffer;
+    contentType?: string;
+  }): Promise<void> {
+    await writeVia(this.forBucket(input.bucket), input);
+  }
+
   async readObject(input: { bucket: string; key: string }): Promise<Buffer> {
     if (this.prefersLocal(input.bucket)) {
       return this.local.readObject(input);
@@ -145,6 +183,23 @@ export class LocalWithLegacyS3FallbackStorage implements ObjectStoragePort {
 
   async deleteObject(input: { bucket: string; key: string }): Promise<void> {
     await this.forBucket(input.bucket).deleteObject(input);
+  }
+
+  async openObject(input: {
+    bucket: string;
+    key: string;
+    range?: ByteRange;
+  }): Promise<OpenedObject> {
+    return openVia(this.forBucket(input.bucket), input);
+  }
+
+  async writeObject(input: {
+    bucket: string;
+    key: string;
+    body: Buffer;
+    contentType?: string;
+  }): Promise<void> {
+    await writeVia(this.forBucket(input.bucket), input);
   }
 
   async readObject(input: { bucket: string; key: string }): Promise<Buffer> {

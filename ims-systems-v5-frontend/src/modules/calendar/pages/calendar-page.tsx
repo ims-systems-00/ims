@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { EmptyState } from "@/shared/components/empty-state";
 import { Button } from "@/shared/components/ui/button";
 import { PageHeader } from "@/shared/layout/page-header";
@@ -47,6 +47,7 @@ function defaultSlotRange(day: Date): { start: string; end: string } {
  */
 export function CalendarPage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const rawView = params.get("view");
   const view: CalendarView = isCalendarView(rawView) ? rawView : "month";
@@ -112,6 +113,11 @@ export function CalendarPage() {
   }
 
   function openEvent(event: CalendarEvent) {
+    // L28: a projected item is the module's own record: open it there.
+    if (event.projected && event.href) {
+      navigate(event.href);
+      return;
+    }
     patchParams({
       event: event.id,
       create: null,

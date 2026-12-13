@@ -7,6 +7,7 @@ export { RepositoryDetailPage } from "./pages/repository-detail-page";
 export { DocumentDetailPage } from "./pages/document-detail-page";
 export { DocumentPurposePage } from "./pages/document-purpose-page";
 export { DocumentModuleSourcePage } from "./pages/document-module-source-page";
+export { CertificatesPage } from "./pages/certificates-page";
 export { SignatureRequestsPage } from "./pages/signature-requests-page";
 export { PublicSignPage } from "./pages/public-sign-page";
 export {
@@ -23,7 +24,9 @@ export {
   useDocumentRepositoryQuery,
   useRepoNodesQuery,
   useCreateDocumentRepositoryMutation,
+  useReviewDocumentsMutation,
 } from "./hooks/use-document-management";
+export type { ReviewManyDocument, ReviewManyResult } from "./hooks/use-document-management";
 export type {
   DocumentRepository,
   DocumentTreeNode,

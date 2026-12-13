@@ -125,9 +125,11 @@ export function AnalyticalAssistantSheet({
     setReport(sections);
     setStreaming(true);
 
+    let currentIndex = 0;
     try {
       for (let index = 0; index < sections.length; index += 1) {
         if (controller.signal.aborted) break;
+        currentIndex = index;
         setActiveSectionIndex(index);
         const section = sections[index]!;
         const full = await streamGptResponse(
@@ -159,6 +161,12 @@ export function AnalyticalAssistantSheet({
       }
     } catch (error) {
       if (!controller.signal.aborted) {
+        // A half-written section must not count as ready to save.
+        setReport((prev) =>
+          prev.map((item, i) =>
+            i === currentIndex ? { ...item, response: "" } : item
+          )
+        );
         notify.fromError(error, "Unable to complete analysis");
       }
     } finally {
@@ -379,7 +387,6 @@ export function AnalyticalAssistantSheet({
         createBusinessUnitId={context?.businessUnitId}
         createDefaults={{ description: taskDescription }}
         onCreated={() => {
-          notify.success("Task created from Alice suggestion");
           setTaskOpen(false);
         }}
       />

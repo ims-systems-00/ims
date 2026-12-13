@@ -42,6 +42,7 @@ export function TrainingOverviewPanel({
     );
   }
 
+  const setUp = data.roles > 0 && data.competencies > 0;
   const cards = [
     {
       label: "Active people",
@@ -52,10 +53,10 @@ export function TrainingOverviewPanel({
     },
     {
       label: "Fully compliant",
-      value: data.compliantPeople,
+      value: setUp ? data.compliantPeople : "Not set up",
       icon: CheckCircle2,
-      tone: "ok" as const,
-      onClick: () => onJumpView("matrix"),
+      tone: setUp ? ("ok" as const) : ("warn" as const),
+      onClick: () => onJumpView(setUp ? "matrix" : "roles"),
     },
     {
       label: "Missing",

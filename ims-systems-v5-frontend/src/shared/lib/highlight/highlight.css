@@ -1,0 +1,30 @@
+/* N2: tiles that an action moved. */
+@keyframes ims-changed-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--ims-hl) 0%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--ims-hl) 25%, transparent); }
+}
+.ims-changed {
+  outline: 2px solid var(--ims-hl);
+  outline-offset: 2px;
+  animation: ims-changed-pulse 1.2s ease-in-out 2;
+}
+.ims-changed-good { --ims-hl: #15803d; }
+.ims-changed-bad { --ims-hl: #b91c1c; }
+.ims-changed-neutral { --ims-hl: #4f46e5; }
+.ims-delta {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.5rem;
+  border-radius: 9999px;
+  padding: 0.0625rem 0.4375rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--ims-hl, #4f46e5);
+}
+.ims-delta-good { background: #15803d; }
+.ims-delta-bad { background: #b91c1c; }
+.ims-delta-neutral { background: #4f46e5; }
+@media (prefers-reduced-motion: reduce) {
+  .ims-changed { animation: none; }
+}

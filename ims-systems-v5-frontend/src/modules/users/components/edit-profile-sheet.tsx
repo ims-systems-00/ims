@@ -14,7 +14,7 @@ type EditProfileSheetProps = {
 };
 
 /**
- * Self-service profile edit — first and last name only (Users spec).
+ * Self-service profile edit — first name, last name and phone number.
  */
 export function EditProfileSheet({
   open,
@@ -23,6 +23,7 @@ export function EditProfileSheet({
 }: EditProfileSheetProps) {
   const [firstName, setFirstName] = useState(user.firstName);
   const [lastName, setLastName] = useState(user.lastName);
+  const [phone, setPhone] = useState(user.phone ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const mutation = useUpdateUserProfileMutation(user.id);
 
@@ -30,12 +31,17 @@ export function EditProfileSheet({
     if (!open) return;
     setFirstName(user.firstName);
     setLastName(user.lastName);
+    setPhone(user.phone ?? "");
     setErrors({});
-  }, [open, user.firstName, user.lastName]);
+  }, [open, user.firstName, user.lastName, user.phone]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    const parsed = editProfileFormSchema.safeParse({ firstName, lastName });
+    const parsed = editProfileFormSchema.safeParse({
+      firstName,
+      lastName,
+      phone,
+    });
     if (!parsed.success) {
       const next: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
@@ -60,7 +66,7 @@ export function EditProfileSheet({
       open={open}
       onOpenChange={onOpenChange}
       title="Edit profile"
-      description="Update the name shown across the organisation directory."
+      description="Update the name and phone number shown across the organisation directory."
       footer={
         <>
           <Button
@@ -114,6 +120,23 @@ export function EditProfileSheet({
             disabled={mutation.isPending}
             autoComplete="family-name"
             onChange={(event) => setLastName(event.target.value)}
+          />
+        </FormField>
+        <FormField
+          label="Phone number"
+          htmlFor="edit-profile-phone"
+          error={errors.phone}
+        >
+          <input
+            id="edit-profile-phone"
+            type="tel"
+            inputMode="tel"
+            className="ims-field"
+            value={phone}
+            placeholder="+44 20 7946 0000"
+            disabled={mutation.isPending}
+            autoComplete="tel"
+            onChange={(event) => setPhone(event.target.value)}
           />
         </FormField>
       </form>

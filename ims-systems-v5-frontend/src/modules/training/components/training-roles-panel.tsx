@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { EmptyState } from "@/shared/components/empty-state";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -68,9 +68,9 @@ export function TrainingRolesPanel({ canEdit = true }: TrainingRolesPanelProps) 
       </div>
 
       {roles.length === 0 ? (
-        <EmptyState
-          title="No roles"
-          description="Create roles and assign mandatory competencies."
+        <ModuleEmptyState
+          module="training"
+          onPrimary={canEdit ? openCreate : undefined}
         />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border-subtle">

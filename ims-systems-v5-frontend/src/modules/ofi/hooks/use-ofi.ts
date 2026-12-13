@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { registerMetricSource } from "@/shared/lib/metrics";
+import type { OfiStats } from "../types";
 import {
   addOfiActivity,
   createOfi,
@@ -38,10 +40,26 @@ async function invalidateOfiQueries(
   }
 }
 
-export function useOfisQuery(params: ListOfisParams) {
+
+// N2: the numbers on this module's tiles, for "Open 30 → 31" after an action.
+registerMetricSource("ofi", {
+  queryKey: ofiKeys.stats(),
+  fetch: () => getOfiStats(),
+  read: (data) => {
+    const s = data as OfiStats;
+    return { total: s.total, pending: s.pending, inProgress: s.inProgress, implemented: s.implemented };
+  },
+  labels: { total: "Total", pending: "Pending", inProgress: "In progress", implemented: "Implemented" },
+});
+
+export function useOfisQuery(
+  params: ListOfisParams,
+  options: { enabled?: boolean } = {}
+) {
   return useQuery({
     queryKey: ofiKeys.list(params),
     queryFn: () => listOfis(params),
+    enabled: options.enabled ?? true,
   });
 }
 

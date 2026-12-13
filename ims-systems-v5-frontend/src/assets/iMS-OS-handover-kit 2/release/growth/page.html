@@ -1,0 +1,399 @@
+<title>iMS OS Growth Engine</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, shown to customers: a product they want to own
+   IDEA compliance as a revenue line: evidence flows into bids, bids into won contracts
+   PICTURE the compliance-to-revenue river on Won work, plus a live bid being built by ALICE
+   COLOUR iMS OS navy #002d72 shell on #f4f6fb; won = green #0f9d6b, in play = amber #e7a33e, missed = coral; one violet accent for ALICE
+   TYPE Inter, heavy weights for money, regular for UI
+   LAYOUT sidebar 296 + main; Won work: hero number left, river right; phones stack */
+:root{--navy:#002d72;--ink:#0e1a3d;--mute:#5d6785;--line:#e5e9f2;--bg:#f4f6fb;--won:#0f9d6b;--play:#e7a33e;--lost:#9aa3b8;--miss:#e2574c;--alice:#5b4cf0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{display:flex;gap:16px;height:100%;padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
+/* sidebar */
+.side{width:296px;flex:none;background:var(--navy);background-image:linear-gradient(180deg,rgba(255,255,255,.07),transparent 42%);border-radius:28px;color:#fff;padding:16px 12px;display:flex;flex-direction:column;overflow:hidden}
+.brand{display:flex;gap:10px;align-items:center;padding:2px 8px 14px}.logo{width:38px;height:38px;border-radius:12px;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:800;font-size:13px}.brand b{display:block}.brand small{opacity:.7;font-size:12.5px}
+.nav{flex:1;overflow:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:2px}
+.nv{display:flex;align-items:center;gap:11px;min-height:46px;padding:6px 10px;border-radius:14px;color:#fff;text-decoration:none;border:0;background:none;text-align:left;width:100%}
+.nv:hover{background:rgba(255,255,255,.08)}.nv.on{background:rgba(255,255,255,.16)}
+.nv .ic{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.09);display:grid;place-items:center;flex:none}
+.nv .tx{flex:1;display:flex;flex-direction:column}.nv b{font-size:14px;font-weight:600}.nv small{font-size:12px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd{min-width:22px;height:22px;border-radius:11px;display:grid;place-items:center;font-weight:700;font-size:11.5px;padding:0 6px}.bd.g{background:#34d399;color:#053b2a}.bd.r{background:#ff5a6a}
+.grp{margin:8px 0 4px;padding:10px 6px 6px;border-radius:18px;background:linear-gradient(160deg,rgba(91,76,240,.35),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.16)}
+.grp .gh{display:flex;align-items:center;justify-content:space-between;padding:0 8px 6px;font-weight:700;font-size:12.5px;letter-spacing:.02em;color:#d9d5ff}.grp .gh span{font-weight:600;color:#fff;background:rgba(255,255,255,.14);border-radius:999px;padding:1px 8px;font-size:11px}
+.grp .nv{min-height:40px}.grp .nv .ic{width:26px;height:26px;border-radius:8px}
+.alice{margin-top:8px;display:flex;gap:10px;align-items:center;padding:12px;border-radius:20px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14)}.ad{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#8b7dff,#3f8cff);display:grid;place-items:center;font-weight:800;flex:none}
+/* main */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{display:flex;align-items:center;gap:10px;height:44px;margin-bottom:8px}.top .sp{flex:1}
+.sample{font-size:12px;font-weight:600;color:#6b5a00;background:#fff4c8;border:1px solid #f1df8c;border-radius:999px;padding:4px 10px}
+.live{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px;color:#11663d;background:#e9f7ef;border:1px solid #c8ebd6;padding:5px 11px;border-radius:999px}.live i{width:8px;height:8px;border-radius:50%;background:#16a34a}
+.me{width:38px;height:38px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.view{flex:1;overflow:auto;padding:2px 2px 40px}
+.ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}.ph h1{margin:0;font-size:30px;letter-spacing:-.02em;line-height:1.1}.ph p{margin:6px 0 0;color:var(--mute)}
+.card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:20px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 15px;font-weight:600;font-size:13.5px;white-space:nowrap}.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}.btn.al{background:var(--alice);border-color:var(--alice);color:#fff}.btn.sm{padding:6px 11px;font-size:12.5px;border-radius:10px}
+/* Won work */
+.hero{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:center;padding:24px 24px 18px}
+.kick{color:var(--mute);font-weight:600;font-size:13px}.money{font-size:76px;font-weight:800;letter-spacing:-.045em;line-height:1;margin:8px 0 10px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.money small{font-size:30px;letter-spacing:-.02em;color:var(--mute);font-weight:700;margin-left:4px}
+.heroline{font-size:15px;color:#334166}.heroline b{color:var(--ink)}.pill{display:inline-flex;align-items:center;gap:6px;margin-top:14px;background:#e6f6ee;color:#0b6b48;font-weight:700;font-size:13px;border-radius:999px;padding:5px 12px}
+.river svg{width:100%;height:auto;display:block}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
+.tile{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px 18px}.tile .tl{color:var(--mute);font-size:13px;font-weight:500}.tile b{display:block;font-size:30px;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums}.tile small{color:var(--mute);font-size:12.5px}
+.tile.miss{background:linear-gradient(160deg,#fff5f3,#fff);border-color:#f7d3ce}.tile.miss b{color:var(--miss)}.tile.miss .btn{margin-top:8px}
+.next{display:grid;grid-template-columns:1fr 1fr;gap:16px}.list{list-style:none;margin:0;padding:0}.list li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.list li:first-child{border-top:0}.list li>div{flex:1}.list p{margin:0;font-weight:600}.list small{color:var(--mute)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.card h2{margin:0 0 10px;font-size:16px}
+/* Opportunities */
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-weight:600;font-size:12.5px}.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.opp{display:grid;grid-template-columns:76px 1fr auto;gap:18px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:22px;padding:16px 20px;margin-bottom:12px}
+.opp.new{animation:slide .9s cubic-bezier(.2,.8,.2,1) both;border-color:#c9c2ff;box-shadow:0 0 0 4px rgba(91,76,240,.08)}
+@keyframes slide{from{opacity:0;transform:translateY(-18px)}}
+.ring{position:relative;width:70px;height:70px}.ring svg{transform:rotate(-90deg)}.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:17px;font-weight:800;letter-spacing:-.02em}
+.opp h3{margin:0;font-size:16px}.opp .meta{color:var(--mute);font-size:13px;margin:2px 0 8px}.opp .meta b{color:var(--ink)}
+.ev{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;border-radius:8px;padding:3px 8px;margin:0 6px 6px 0}.ev.ok{background:#e6f6ee;color:#0b6b48}.ev.gap{background:#fdecea;color:#a3271c}
+.newtag{font-size:11px;font-weight:800;color:var(--alice);background:#eeebff;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:2px}
+/* Bid */
+.bidgrid{display:grid;grid-template-columns:1fr 360px;gap:16px}
+.alicebar{display:flex;align-items:center;gap:12px;background:linear-gradient(120deg,#efeaff,#f7f6ff);border:1px solid #ddd6ff;border-radius:16px;padding:12px 16px;margin-bottom:14px;font-weight:600;color:#3b2fb8}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid #cfc8ff;border-top-color:var(--alice);animation:sp 0.8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.req{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--line)}.req:first-child{border-top:0}
+.st{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;margin-top:1px;background:#eef1f8}
+.req.done .st{background:var(--won);color:#fff}.req.work .st{background:none}.req.need .st{background:#fff1d6;color:#9a5b00;font-weight:800;font-size:12px}
+.req p{margin:0;font-weight:600}.req small{color:var(--mute)}.req .src{display:inline-block;margin-top:5px;font-size:12px;font-weight:600;color:#2440a8;background:#e8efff;border-radius:7px;padding:2px 8px;opacity:0;transition:opacity .4s}.req.done .src{opacity:1}
+.bigring{position:relative;width:200px;height:200px;margin:4px auto 6px}.bigring svg{transform:rotate(-90deg)}.bigring .c{position:absolute;inset:0;display:grid;place-items:center;text-align:center}.bigring b{font-size:46px;font-weight:800;letter-spacing:-.03em;display:block;line-height:1}.bigring span{color:var(--mute);font-size:13px}
+.req button.src{border:0;cursor:pointer;font-family:inherit}.req button.src:hover{background:#d6e2ff}.req button.src:focus-visible{outline:2px solid var(--alice);outline-offset:2px}
+.citeline{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#f4f6fb;color:var(--mute);font-size:13.5px;display:flex;gap:8px;align-items:center}.citeline.on{background:#e6f6ee;color:#0b6b48}.citeline svg{width:16px;height:16px;flex:none}
+.recheck{font-size:13px;font-weight:600;color:var(--mute);margin:-4px 0 10px;display:flex;gap:8px;align-items:center;min-height:18px}.recheck.on{color:#0b6b48}.recheck svg{width:15px;height:15px}
+.proofd{position:fixed;top:16px;right:16px;bottom:16px;width:min(420px,calc(100% - 32px));background:#fff;border-radius:20px;box-shadow:0 30px 80px rgba(14,26,61,.3);padding:22px;z-index:55;overflow:auto;animation:tin .3s}
+.proofd h2{margin:4px 0 12px;font-size:19px}.proofd h3{font-size:14px;margin:18px 0 8px}.proofd .x{position:absolute;right:14px;top:12px;border:0;background:#f1f3f9;width:32px;height:32px;border-radius:50%;font-size:20px;cursor:pointer}
+.proofd .checks{list-style:none;padding:0;margin:0;display:grid;gap:8px}.proofd .checks li{display:flex;gap:10px;align-items:flex-start;font-size:14px}.proofd .checks li>svg,.proofd .checks li>:first-child{width:18px;height:18px;flex:none;color:var(--won)}.proofd .checks li.warn>:first-child,.proofd .checks li.bad>:first-child{color:#b45309;font-weight:800}
+.proofd .buyer{border:1px solid var(--line);border-radius:14px;overflow:hidden}.proofd .bbar{display:flex;gap:6px;align-items:center;background:#f1f3f9;padding:7px 10px}.proofd .bbar i{width:8px;height:8px;border-radius:50%;background:#cfd5e3}.proofd .bbar span{font-size:11.5px;color:var(--mute);margin-left:6px}
+.proofd .bp{padding:12px 14px;display:grid;gap:4px}.proofd .bp b{font-size:15px}.proofd .bp .ok{color:#0b6b48;font-weight:700;font-size:13px}
+.verdict{text-align:center;margin:6px 0 14px}.verdict .v{display:inline-block;font-weight:800;font-size:15px;color:#0b6b48;background:#e6f6ee;border-radius:999px;padding:6px 16px;opacity:0;transform:scale(.9);transition:.4s}.verdict .v.on{opacity:1;transform:none}
+.kv{display:grid;grid-template-columns:1fr auto;gap:8px 12px;font-size:13.5px;margin:10px 0 14px}.kv span{color:var(--mute)}.kv b{font-variant-numeric:tabular-nums}
+.exports{display:flex;flex-direction:column;gap:8px;margin-top:12px}.file{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:600;animation:slide .5s both}.file i{width:30px;height:34px;border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:800;color:#fff}.file .w{background:#2b579a}.file .p{background:#d24726}.file em{margin-left:auto;font-style:normal;color:var(--won);font-weight:700;font-size:12.5px}
+/* Questionnaires */
+.drop{border:2px dashed #c9d2e8;border-radius:22px;padding:26px;text-align:center;color:var(--mute);background:#fbfcff;margin-bottom:16px;transition:.3s}.drop.active{border-color:var(--alice);background:#f6f4ff}
+.fchip{display:inline-flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 14px;font-weight:600;color:var(--ink);box-shadow:0 8px 20px rgba(14,26,61,.08)}.fchip i{width:26px;height:30px;border-radius:5px;background:#1d6f42;color:#fff;font-style:normal;font-size:9px;font-weight:800;display:grid;place-items:center}
+.prog{height:10px;border-radius:5px;background:#eef1f8;overflow:hidden;margin:14px auto 6px;max-width:520px}.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--alice),#3f8cff);transition:width .2s linear}
+.qstats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12.5px;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13.5px}tr:last-child td{border-bottom:0}
+.srcc{font-size:12px;font-weight:600;border-radius:7px;padding:2px 8px;white-space:nowrap}.srcc.e{background:#e6f6ee;color:#0b6b48}.srcc.r{background:#e8efff;color:#2440a8}.srcc.n{background:#fff1d6;color:#9a5b00}
+/* Trust profile */
+.tgrid{display:grid;grid-template-columns:1fr 330px;gap:16px}
+.browser{background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 20px 50px rgba(14,26,61,.10)}
+.bbar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#f1f3f9;border-bottom:1px solid var(--line)}.bbar i{width:10px;height:10px;border-radius:50%;background:#d5dae6}.bbar span{flex:1;background:#fff;border-radius:8px;padding:4px 10px;font-size:12.5px;color:var(--mute);margin-left:8px}
+.tp{padding:26px 28px}.tph{display:flex;align-items:center;gap:18px;margin-bottom:18px}.tlogo{width:56px;height:56px;border-radius:16px;background:#e7ecf7;display:grid;place-items:center;font-weight:800;color:var(--navy);font-size:18px}
+.tph h2{margin:0;font-size:24px;letter-spacing:-.02em}.ver{display:inline-flex;align-items:center;gap:6px;color:#0b6b48;font-weight:700;font-size:13px}
+.rate{margin-left:auto;text-align:center}.rate b{display:block;font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1}.rate span{font-size:12px;color:var(--mute)}
+.certs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 18px}.cert{border:1px solid var(--line);border-radius:14px;padding:12px}.cert b{display:block;font-size:14px}.cert small{color:var(--mute)}.cert .ok{color:var(--won);font-weight:700;font-size:12px}
+.views li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.views li:first-child{border-top:0}.views time{margin-left:auto;color:var(--mute);font-size:12.5px}
+.link{display:flex;gap:8px;margin:10px 0 4px}.link input{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:13px Inter,system-ui,sans-serif;color:var(--ink)}
+/* win */
+.toast{position:fixed;right:24px;bottom:24px;width:380px;background:#fff;border:1px solid var(--line);border-left:6px solid var(--won);border-radius:18px;box-shadow:0 22px 50px rgba(14,26,61,.22);padding:16px 18px;z-index:40;animation:tin .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes tin{from{opacity:0;transform:translateY(20px) scale(.97)}}.toast b{display:block;font-size:16px}.toast p{margin:4px 0 0;color:#334166}.toast .amt{font-size:26px;font-weight:800;color:var(--won);letter-spacing:-.02em}
+.flash{animation:fl 2.4s ease-out}@keyframes fl{0%,30%{box-shadow:0 0 0 4px rgba(15,157,107,.35);background:#effaf5}100%{box-shadow:none}}
+.burst{position:fixed;pointer-events:none;z-index:45;width:8px;height:8px;border-radius:2px}
+.endcard{position:fixed;inset:0;background:var(--navy);color:#fff;display:grid;place-items:center;z-index:100;text-align:center;opacity:0;pointer-events:none;transition:opacity .8s}.endcard.on{opacity:1;pointer-events:auto}
+.endcard h1{font-size:64px;letter-spacing:-.035em;line-height:1.05;margin:0 0 14px;font-weight:800}.endcard p{font-size:20px;opacity:.85;margin:0}.endcard .lg{display:inline-flex;gap:12px;align-items:center;margin-bottom:28px;font-weight:700;font-size:18px}.endcard .lg span{width:44px;height:44px;border-radius:14px;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:800}
+.ogl{color:var(--mute);font-size:12px;margin:10px 2px}.why{color:var(--mute);font-size:12.5px;margin-top:2px}.newtag.pipe{color:#8a5200;background:#fff3dc}
+.seg2{display:flex;background:#eef1f8;border-radius:12px;padding:3px}.seg2 button{border:0;background:none;padding:7px 14px;border-radius:9px;font-weight:600;font-size:13px}.seg2 .on{background:#fff;box-shadow:0 1px 2px rgba(14,26,61,.12)}
+.tc-top{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:16px}.ready{display:flex;gap:22px;align-items:center}.ring.big2{width:120px;height:120px;flex:none}.ring.big2 b{font-size:28px}
+.muted{color:var(--mute);margin:2px 0 8px}.miss{list-style:none;margin:6px 0 0;padding:0}.miss li{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-weight:500}.miss li:first-child{border-top:0}.miss .lnk{margin-left:auto}
+.lnk{border:0;background:none;color:#2b4fd1;font-weight:600;cursor:pointer;padding:0}
+.st-chip{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}.st-chip.ok{background:#e6f6ee;color:#0b6b48}.st-chip.warn{background:#fff3dc;color:#8a5200}.st-chip.bad{background:#fdecea;color:#a3271c}.st-chip.mute{background:#eef1f8;color:#41507a}
+.dropz{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;border:2px dashed #c9d2e8;cursor:pointer;transition:.2s}.dropz.over,.dropz:hover{border-color:var(--alice);background:#f7f5ff}.dz-ic{width:44px;height:44px;border-radius:14px;background:#eeebff;color:var(--alice);display:grid;place-items:center}
+.grp-h{font-size:13px;color:var(--mute);margin:16px 0 4px;font-weight:600}.grp-h:first-child{margin-top:0}
+.docrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.dicon{width:34px;height:40px;border-radius:7px;background:#eef1f8;color:#41507a;display:grid;place-items:center;font-size:10px;font-weight:800;flex:none}
+.dmain{flex:1;display:flex;flex-direction:column}.dmain small{color:var(--mute)}
+.sw{position:relative;width:38px;height:22px;flex:none}.sw input{opacity:0;width:0;height:0}.sw span{position:absolute;inset:0;background:#d5dae6;border-radius:11px;transition:.2s;cursor:pointer}.sw span:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}.sw input:checked+span{background:var(--won)}.sw input:checked+span:before{transform:translateX(16px)}.sw input:focus-visible+span{outline:2px solid var(--alice)}
+.modal{position:fixed;inset:0;background:rgba(14,26,61,.4);display:grid;place-items:center;z-index:60;padding:16px}.mbox{background:#fff;border-radius:22px;padding:22px;width:min(520px,100%);box-shadow:0 30px 80px rgba(14,26,61,.35);animation:tin .25s}
+.mbox h2{margin:0 0 12px;font-size:19px}.fline{display:flex;align-items:center;gap:10px;font-weight:600;margin:0 0 14px;flex-wrap:wrap}
+.fld{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}.fld>span{font-weight:600;font-size:13px}.fld input,.fld select{border:1px solid #d6dcea;border-radius:11px;padding:9px 11px;font:14px Inter,system-ui,sans-serif}.fld small{color:var(--mute);font-size:12px}.ferr{color:#a3271c!important;font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.chk{display:flex;gap:8px;align-items:center;font-size:13.5px;margin:4px 0 6px}.row{display:flex;gap:8px}.row.end{justify-content:flex-end}.perr{color:#a3271c;font-weight:600;font-size:13px;margin:0 0 8px}
+.toast p{margin:3px 0 0;color:#334166;font-size:13.5px}
+@media (max-width:900px){.tc-top{grid-template-columns:1fr}.two{grid-template-columns:1fr}}
+@media (max-width:900px){body{overflow:auto}.app{flex-direction:column;height:auto}.side{width:100%;max-height:none}.hero,.bidgrid,.tgrid,.next{grid-template-columns:1fr}.tiles,.qstats{grid-template-columns:1fr 1fr}.money{font-size:56px}.certs{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<div class="app">
+<aside class="side" aria-label="iMS OS">
+  <div class="brand"><span class="logo">OS</span><div><b>iMS OS</b><small>Blue Manufacturing</small></div></div>
+  <nav class="nav" id="nav"></nav>
+  <div class="alice"><span class="ad">A</span><div><b style="display:block;font-size:14px">Ask ALICE</b><small style="opacity:.7">“Which tenders should we bid for?”</small></div></div>
+</aside>
+<div class="main">
+  <div class="top"><span class="sample">Concept · sample data</span><div class="sp"></div><span class="live"><i></i>Live</span><span class="me">NZ</span></div>
+  <div class="view" id="view"></div>
+</div></div>
+<div class="endcard" id="end"><div><div class="lg"><span>OS</span>iMS OS</div><h1>Compliance that<br>wins work.</h1><p>The iMS OS Growth Engine</p></div></div>
+<script>
+/*__BUNDLE__*/
+const SAMPLE = "__SAMPLE__";
+const { fromPackage, OGL_ATTRIBUTION } = NS_ocds, { match: matchOpp, renewals } = NS_match, TDOC = NS_docs;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ico = d => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const I = { home: 'M3 12l9-8 9 8M5 10v10h14V10', doc: 'M6 2h9l5 5v15H6zM14 2v6h6', shield: 'M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z', trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM17 5h3v2a3 3 0 01-3 3M7 5H4v2a3 3 0 003 3',
+  radar: 'M12 12l6-6M12 3a9 9 0 109 9M12 7a5 5 0 105 5', bid: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5', form: 'M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9', badge: 'M12 2l3 3h4v4l3 3-3 3v4h-4l-3 3-3-3H5v-4l-3-3 3-3V5h4z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', cap: 'M2 8l10-5 10 5-10 5zM6 10v5c3 2 9 2 12 0v-5', alert: 'M12 3l10 18H2zM12 10v5', check: 'M5 12l5 5L20 7' };
+const S = { view: 'won', won: 14, inplay: 9, lost: 8, total: 1.84, bids: 31, ready: 0 };
+const NAV = [['home', 'Live Dashboard', '7 overdue'], ['doc', 'Documents', '2 reviews overdue'], ['shield', 'Compliance', 'ISO 9001 50%']];
+const GROWTH = [['won', 'trophy', 'Won work', () => `£${S.total.toFixed(2)}m this year`], ['opps', 'radar', 'Opportunities', () => `${OPPV().filter(x => x.m.action === 'bid').length} ready to bid · ${OPPV().filter(x => x.m.action === 'close-gap').length} need a document`, () => OPPV().filter(x => x.m.action === 'bid').length], ['bid', 'bid', 'Tenders', () => 'Severn Trent due 13 Dec'], ['quest', 'form', 'Buyer questionnaires', () => '1 waiting'], ['trust', 'badge', 'Trust Centre', () => `${TDOC.readiness(DOCS, NOW).score}% tender-ready`]];
+const REST = [['box', 'Inventory', '2 checks overdue'], ['cap', 'Training', '4 expired'], ['alert', 'Risks', '1 high']];
+function nav() {
+  $('#nav').innerHTML = NAV.map(([i, l, s]) => `<button class="nv">${`<span class="ic">${ico(I[i])}</span>`}<span class="tx"><b>${l}</b><small>${s}</small></span></button>`).join('')
+    + `<div class="grp" role="group" aria-label="Growth"><div class="gh">GROWTH <span>New</span></div>${GROWTH.map(([v, i, l, s, b]) => `<button class="nv ${S.view === v ? 'on' : ''}" data-v="${v}"><span class="ic">${ico(I[i])}</span><span class="tx"><b>${l}</b><small>${esc(s())}</small></span>${b && (typeof b === 'function' ? b() : b) ? `<span class="bd g">${typeof b === 'function' ? b() : b}</span>` : ''}</button>`).join('')}</div>`
+    + REST.map(([i, l, s]) => `<button class="nv"><span class="ic">${ico(I[i])}</span><span class="tx"><b>${l}</b><small>${s}</small></span></button>`).join('');
+}
+// ---------- the compliance-to-revenue river ----------
+const EVID = [['ISO 9001', 9], ['ISO 45001', 7], ['Insurance', 5], ['H&S policy', 4], ['LOLER inspections', 3], ['Training records', 3]];
+function riverPaths(won, inplay, lost) {
+  const k = 6.6, gap = 8, x1 = 132, xm = 336, x2 = 560, total = won + inplay + lost, H = 286;
+  let ly = (H - (EVID.reduce((a, [, w]) => a + w, 0) * k + gap * (EVID.length - 1))) / 2, my = (H - total * k) / 2; const out = [];
+  const band = (xa, ya, xb, yb, h) => `M${xa} ${ya}C${(xa + xb) / 2} ${ya},${(xa + xb) / 2} ${yb},${xb} ${yb}L${xb} ${yb + h}C${(xa + xb) / 2} ${yb + h},${(xa + xb) / 2} ${ya + h},${xa} ${ya + h}Z`;
+  let mcur = my;
+  EVID.forEach(([n, w], i) => { const h = w * k; out.push({ kind: 'left', i, n, y: ly, h, d: band(x1 + 8, ly, xm, mcur, h) }); ly += h + gap; mcur += h; });
+  out.push({ kind: 'mid', y: my, h: total * k });
+  let ry = (H - (total * k + 2 * 18)) / 2, m2 = my;
+  [['won', won, 'var(--won)'], ['inplay', inplay, 'var(--play)'], ['lost', lost, 'var(--lost)']].forEach(([id, v, c]) => { const h = v * k; out.push({ kind: 'right', id, v, c, y: ry, h, d: band(xm + 14, m2, x2, ry, h) }); ry += h + 18; m2 += h; });
+  return out;
+}
+function riverSVG() {
+  const p = riverPaths(S.won, S.inplay, S.lost);
+  const lab = { won: () => `Won · ${S.won} contracts`, inplay: () => `In play · ${S.inplay} bids`, lost: () => `Not won · ${S.lost}` };
+  return `<svg viewBox="0 0 720 286" role="img" aria-label="Evidence flows into ${S.bids} bids and ${S.won} won contracts"><defs><clipPath id="rv"><rect id="rvr" x="0" y="0" width="0" height="286"/></clipPath>
+    <linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#002d72" stop-opacity=".12"/><stop offset="1" stop-color="#5b4cf0" stop-opacity=".22"/></linearGradient></defs>
+    <g clip-path="url(#rv)">${p.filter(x => x.kind === 'left').map(x => `<path class="fl" style="d:path('${x.d}')" fill="url(#lg)"/>`).join('')}
+    ${p.filter(x => x.kind === 'right').map(x => `<path class="fr" data-id="${x.id}" style="d:path('${x.d}');transition:d 1.2s cubic-bezier(.2,.8,.2,1)" fill="${x.c}" fill-opacity=".28"/>`).join('')}</g>
+    ${p.filter(x => x.kind === 'left').map(x => `<rect x="132" y="${x.y}" width="8" height="${x.h}" rx="3" fill="#002d72"/><text x="122" y="${x.y + x.h / 2 + 4}" text-anchor="end" font-size="12.5" font-weight="600" fill="#0e1a3d">${esc(x.n)}</text>`).join('')}
+    ${p.filter(x => x.kind === 'mid').map(x => `<rect x="336" y="${x.y}" width="14" height="${x.h}" rx="4" fill="#5b4cf0"/><text x="343" y="${x.y - 10}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#3b2fb8">${S.bids} bids</text>`).join('')}
+    ${p.filter(x => x.kind === 'right').map(x => `<rect class="rr" data-id="${x.id}" x="560" width="10" rx="3" fill="${x.c}" style="y:${x.y}px;height:${x.h}px;transition:all 1.2s cubic-bezier(.2,.8,.2,1)"/><text class="rt" data-id="${x.id}" x="580" font-size="13" font-weight="700" fill="#0e1a3d" style="transform:translateY(${x.y + x.h / 2 + 4}px);transition:transform 1.2s cubic-bezier(.2,.8,.2,1)">${lab[x.id]()}</text>`).join('')}
+  </svg>`;
+}
+function growRiver(ms = 1700) { const r = document.getElementById('rvr'); if (!r) return; const t0 = performance.now(); const f = t => { const p = Math.max(0, Math.min(1, (t - t0) / ms)), e = 1 - Math.pow(1 - p, 3); r.setAttribute('width', 720 * e); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
+function updateRiver() {
+  const p = riverPaths(S.won, S.inplay, S.lost); const lab = { won: `Won · ${S.won} contracts`, inplay: `In play · ${S.inplay} bids`, lost: `Not won · ${S.lost}` };
+  for (const x of p.filter(x => x.kind === 'right')) { const fp = document.querySelector(`.fr[data-id="${x.id}"]`), rr = document.querySelector(`.rr[data-id="${x.id}"]`), rt = document.querySelector(`.rt[data-id="${x.id}"]`);
+    if (fp) fp.style.d = `path('${x.d}')`; if (rr) { rr.style.y = x.y + 'px'; rr.style.height = x.h + 'px'; } if (rt) { rt.style.transform = `translateY(${x.y + x.h / 2 + 4}px)`; rt.textContent = lab[x.id]; } }
+}
+const ringSVG = (pct, size, stroke, color) => { const r = (size - stroke) / 2, c = 2 * Math.PI * r; return `<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#eef1f8" stroke-width="${stroke}"/><circle class="arc" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct / 100)}" style="transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)"/></svg>`; };
+// ---------- views ----------
+const V = {
+  won: () => `<div class="ph"><div><h1>Won work</h1><p>What your compliance has won you, live from every bid and questionnaire</p></div><button class="btn">Export board report</button></div>
+    <section class="card hero"><div><div class="kick">Won through iMS OS this year</div><div class="money" id="money">£${S.total.toFixed(2)}<small>m</small></div>
+      <div class="heroline"><b id="contracts">${S.won} contracts</b> from ${S.bids} bids · <b id="rate">${Math.round(S.won / S.bids * 100)}% win rate</b>, up from 22% before iMS OS</div><span class="pill">${ico(I.check)} iMS OS has paid for itself 31 times this year</span></div>
+      <div class="river">${riverSVG()}</div></section>
+    <div class="tiles"><div class="tile"><span class="tl">Hours per bid</span><b>3.2</b><small>was 19 before ALICE</small></div><div class="tile"><span class="tl">In play</span><b>£2.6m</b><small>9 bids awaiting a decision</small></div><div class="tile"><span class="tl">Questionnaires answered</span><b>23</b><small>private buyers this year</small></div>
+      <div class="tile miss"><span class="tl">Missed because of one certificate</span><b>£2.1m</b><small>6 tenders required ISO 14001</small><br><button class="btn sm">Close the gap with a partner</button></div></div>
+    <div class="next"><section class="card"><h2>Do next</h2><ul class="list">
+      <li><span class="dot" style="background:var(--alice)"></span><div><p>Severn Trent ITT · 94% ready</p><small>Due 13 Dec · £420k · 3 answers need you</small></div><button class="btn sm pri" data-go="bid">Open bid</button></li>
+      <li><span class="dot" style="background:var(--won)"></span><div><p>7 new tenders you qualify for</p><small>Matched this morning against your live evidence</small></div><button class="btn sm" data-go="opps">See matches</button></li>
+      <li><span class="dot" style="background:var(--play)"></span><div><p>Ashworth Steel sent a supplier questionnaire</p><small>120 questions · answer from evidence</small></div><button class="btn sm" data-go="quest">Answer</button></li></ul></section>
+    <section class="card"><h2>What won it</h2><ul class="list">
+      <li><span class="dot" style="background:var(--navy)"></span><div><p>ISO 9001 certificate</p><small>Required in 11 of 14 wins</small></div><b>£1.42m</b></li>
+      <li><span class="dot" style="background:var(--navy)"></span><div><p>LOLER inspection records</p><small>Scored full marks in 5 lifting bids</small></div><b>£0.96m</b></li>
+      <li><span class="dot" style="background:var(--navy)"></span><div><p>Social value answers</p><small>Reused from your library 9 times</small></div><b>£0.71m</b></li></ul></section></div>`,
+  opps: () => { const list = OPPV(), ren = renewals(ALL, ORGCTX(), NOW);
+    return `<div class="ph"><div><h1>Opportunities</h1><p>Public tenders from Find a Tender and Contracts Finder, matched to your Trust Centre documents · forward anything else to <b>bids@blue-manufacturing.ims-os.com</b></p></div><button class="btn" data-v="profile">Match settings</button></div>
+    <div class="chips"><button class="chip on">Best match</button><button class="chip">Ready to bid</button><button class="chip">Need a document</button><button class="chip">Pipeline</button></div>
+    <div id="opplist">${list.map(x => oppCard(x)).join('')}</div>
+    ${ren.length ? `<section class="card" style="margin-top:6px"><h2>Contracts ending in the next 12 months</h2><ul class="list">${ren.map(r => `<li><span class="dot" style="background:var(--play)"></span><div><p>${esc(r.title)}</p><small>${esc(r.buyer)} · held by ${esc(r.incumbent)} · ${r.value ? money(r.value) : ''} · ends ${fmtD(r.endsOn)}</small></div><button class="btn sm">Watch for the re-tender</button></li>`).join('')}</ul></section>` : ''}
+    <p class="ogl">${esc(OGL_ATTRIBUTION)} Sample notices in the official OCDS format.</p>`; },
+  bid: () => `<div class="ph"><div><h1>Severn Trent Water</h1><p>ITT · Lifting equipment maintenance 2027–2030 · £420k · due 13 Dec 2026</p></div><button class="btn">Open the buyer’s pack</button></div>
+    <div class="alicebar" id="alicebar"><span class="spin"></span><span id="alicetext">ALICE is ready to read the pack</span></div>
+    <div class="bidgrid"><section class="card"><h2>Requirements, matched to your evidence</h2><div id="reqs">${REQS.map((r, i) => `<div class="req" data-i="${i}"><span class="st"></span><div><p>${esc(r[0])}</p><small>${esc(r[1])}</small><br>${REC[i] ? `<button class="src" data-proof="${i}" type="button"><b>[${i + 1}]</b> ${esc(r[2])}</button>` : `<span class="src">${esc(r[2])}</span>`}</div></div>`).join('')}</div>
+      <p class="citeline" id="citeline">Every answer will link each claim to the record behind it.</p></section>
+    <aside class="card"><div class="bigring">${ringSVG(0, 200, 16, 'var(--alice)')}<div class="c"><div><b id="readyn">0%</b><span>ready to submit</span></div></div></div>
+      <div class="verdict"><span class="v" id="verdict">Bid · strong fit</span></div>
+      <div class="kv"><span>Answers drafted</span><b id="drafted">0 of 41</b><span>Need you</span><b id="needyou">—</b><span>Evidence attached</span><b id="evn">0 documents</b><span>Word limit checks</span><b id="wl">—</b></div>
+      <div class="recheck" id="recheck"></div><button class="btn al" id="signoff" style="width:100%" disabled>Sign off and export</button><div class="exports" id="exports"></div></aside></div>`,
+  quest: () => `<div class="ph"><div><h1>Buyer questionnaires</h1><p>Supplier onboarding and assurance forms from private buyers, answered from the same evidence</p></div><button class="btn">Answer library</button></div>
+    <div class="drop" id="drop"><div id="dropin"><b style="color:var(--ink)">Drop a questionnaire here</b><br>Excel, Word, PDF, or paste a portal link</div></div>
+    <div id="qresult" hidden><div class="qstats"><div class="tile"><span class="tl">Questions</span><b>120</b></div><div class="tile"><span class="tl">Answered from evidence</span><b style="color:var(--won)">108</b></div><div class="tile"><span class="tl">Reused from last time</span><b style="color:#2440a8">9</b></div><div class="tile"><span class="tl">Need you</span><b style="color:#9a5b00">3</b></div></div>
+    <section class="card"><table><thead><tr><th>Question</th><th>Answer</th><th>Source</th></tr></thead><tbody>
+      <tr><td>Do you hold ISO 9001 certification?</td><td>Yes, certificate 41872, valid to 14 Mar 2028</td><td><span class="srcc e">Certificate</span></td></tr>
+      <tr><td>Public liability insurance level</td><td>£10m with Aviva, expires 30 Jun 2027</td><td><span class="srcc e">Insurance</span></td></tr>
+      <tr><td>Describe your approach to lifting operations</td><td>LOLER thorough examinations every 6 months, competent person …</td><td><span class="srcc e">Inspections + SOP</span></td></tr>
+      <tr><td>Modern slavery statement</td><td>Published 2 Apr 2026, signed by the MD</td><td><span class="srcc r">Reused · Severn Trent</span></td></tr>
+      <tr><td>Carbon reduction plan (PPN 06/21)</td><td>—</td><td><span class="srcc n">Needs you</span></td></tr></tbody></table></section></div>`,
+  trust: () => { const r = TDOC.readiness(DOCS, NOW), tab = S.trustTab || 'docs';
+    const rows = Object.entries(TDOC.GROUPS).map(([g, gl]) => { const items = DOCS.filter(d => !d.archived && TDOC.TYPE[d.type]?.group === g); if (!items.length) return '';
+      return `<h3 class="grp-h">${esc(gl)}</h3>${items.map(d => { const t = TDOC.TYPE[d.type], st = TDOC.status(d, NOW), days = d.validTo ? Math.ceil((new Date(d.validTo) - NOW) / 864e5) : null;
+        const chip = { valid: ['ok', d.validTo ? `Valid to ${fmtD(d.validTo)}` : 'Current'], expiring: ['warn', `Expires in ${days} days`], expired: ['bad', `Expired ${fmtD(d.validTo)}`], 'review-due': ['bad', 'Review overdue'], 'review-soon': ['warn', 'Review due soon'] }[st];
+        return `<div class="docrow" data-doc="${d.id}"><span class="dicon">${d.fileName?.match(/\.(\w+)$/)?.[1]?.toUpperCase().slice(0, 4) || 'PDF'}</span><div class="dmain"><b>${esc(t.label)}</b><small>${[d.issuer, d.amount ? money(d.amount) + ' cover' : null, d.fileName].filter(Boolean).map(esc).join(' · ')}</small></div>
+          <span class="st-chip ${chip[0]}">${esc(chip[1])}</span><label class="sw" title="Show on your public trust page"><input type="checkbox" data-share="${d.type}" ${(SHARE[d.type] ?? t.share) ? 'checked' : ''}><span></span></label><button class="btn sm" data-replace="${d.type}">${st === 'valid' ? 'Replace' : 'Upload new'}</button></div>`; }).join('')}`; }).join('');
+    return `<div class="ph"><div><h1>Trust Centre</h1><p>Your insurance, certificates, policies and company documents in one place. Used in every bid, questionnaire and your public trust page.</p></div>
+      <div class="seg2"><button class="${tab === 'docs' ? 'on' : ''}" data-ttab="docs">Documents</button><button class="${tab === 'public' ? 'on' : ''}" data-ttab="public">Public trust page</button></div></div>
+    ${tab === 'docs' ? `<div class="tc-top"><section class="card ready"><div class="ring big2">${ringSVG(r.score, 120, 11, r.score >= 80 ? 'var(--won)' : r.score >= 60 ? 'var(--play)' : 'var(--miss)')}<b id="readyScore">${r.score}%</b></div><div><h2>Tender-ready pack</h2><p class="muted">${r.have.length} of ${r.have.length + r.missing.length} documents buyers usually ask for${r.attention.length ? ` · ${r.attention.length} need attention` : ''}</p>
+        <ul class="miss">${[...r.attention.slice(0, 2).map(a => `<li><span class="st-chip ${a.status === 'expired' || a.status === 'review-due' ? 'bad' : 'warn'}">${a.status === 'expired' ? 'Expired' : a.status === 'expiring' ? 'Expiring' : 'Review'}</span>${esc(a.label)}<button class="lnk" data-replace="${a.key}">Update</button></li>`), ...r.missing.slice(0, 4).map(m => `<li><span class="st-chip ${m.pack === 'core' ? 'bad' : 'mute'}">${m.pack === 'core' ? 'Missing' : 'Recommended'}</span>${esc(m.label)}<button class="lnk" data-replace="${m.key}">Upload</button></li>`)].join('')}</ul></div></section>
+      <label class="card dropz" id="dropz"><input type="file" id="tfile" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" hidden><span class="dz-ic">${ico('M12 16V4M6 10l6-6 6 6M4 20h16')}</span><b>Drop documents here</b><span class="muted">Insurance certificates, ISO and scheme certificates, policies, accounts. We recognise the type and remind you before anything expires.</span><span class="btn sm pri">Choose files</span></label></div>
+    <section class="card">${rows}</section>` : publicPage()}`; },
+};
+// ---------- engine-driven data ----------
+const NOW = new Date('2026-12-05T09:00:00Z');
+const fmtD = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const money = v => (v >= 1e6 ? `£${+(v / 1e6).toFixed(1)}m` : `£${Math.round(v / 1e3)}k`);
+const ALL = fromPackage(SAMPLE);
+let DOCS = [
+  { id: 'd1', type: 'publicLiability', issuer: 'Aviva', amount: 10e6, validTo: '2027-06-30', fileName: 'Aviva public liability 2026-27.pdf', verifiedAt: '2026-07-01', fileId: 'f' },
+  { id: 'd2', type: 'employersLiability', issuer: 'Aviva', amount: 10e6, validTo: '2027-06-30', fileName: 'Aviva employers liability 2026-27.pdf', fileId: 'f' },
+  { id: 'd3', type: 'iso9001', issuer: 'BSI', validTo: '2028-03-14', fileName: 'BSI ISO 9001 certificate.pdf', verifiedAt: '2026-03-20', fileId: 'f' },
+  { id: 'd4', type: 'iso45001', issuer: 'BSI', validTo: '2026-12-20', fileName: 'BSI ISO 45001 certificate.pdf', fileId: 'f' },
+  { id: 'd5', type: 'cyberEssentials', issuer: 'IASME', validTo: '2026-11-01', fileName: 'Cyber Essentials 2025.pdf', fileId: 'f' },
+  { id: 'd6', type: 'ssip', issuer: 'CHAS', validTo: '2027-01-30', fileName: 'CHAS accreditation.pdf', fileId: 'f' },
+  { id: 'd7', type: 'healthSafetyPolicy', reviewedAt: '2026-04-01', uploadedAt: '2026-04-01', fileName: 'H&S policy v3.pdf', fileId: 'f' },
+  { id: 'd8', type: 'carbonReductionPlan', reviewedAt: '2026-03-01', uploadedAt: '2026-03-01', fileName: 'Carbon reduction plan 2026.pdf', fileId: 'f' },
+  { id: 'd9', type: 'modernSlavery', reviewedAt: '2026-04-02', uploadedAt: '2026-04-02', fileName: 'Modern slavery statement.pdf', fileId: 'f' },
+  { id: 'd10', type: 'socialValue', reviewedAt: '2026-05-01', uploadedAt: '2026-05-01', fileName: 'Social value statement.docx', fileId: 'f' },
+  { id: 'd11', type: 'references', uploadedAt: '2026-09-01', fileName: 'Case studies 2026.pdf', fileId: 'f' }];
+const SHARE = {};
+const PROFILE = { cpv: ['50532', '50531', '71300'], keywords: ['lifting', 'crane', 'hoist', 'LOLER'], regions: ['UKG', 'UKK', 'UKI'], minValue: 50000, maxValue: 4e6 };
+const ORGCTX = () => ({ id: 'blue', profile: PROFILE, evidence: TDOC.toEvidence(DOCS, NOW, { loler: { status: 'valid' } }) });
+let HELD = 'fts:ocds-h6vhtk-04a1b2', NEWID = null;                 // the "new today" match arrives a moment after opening
+const OPPV = () => ALL.filter(o => o.stage !== 'award' && o.id !== HELD).map(o => ({ o, m: matchOpp(o, ORGCTX(), NOW) })).filter(x => x.m.action !== 'closed').sort((a, b) => b.m.score - a.m.score);
+const oppCard = ({ o, m }) => { const ring = m.score >= 80 ? 'var(--won)' : m.score >= 60 ? 'var(--play)' : 'var(--miss)';
+  const btn = m.action === 'bid' ? '<button class="btn sm pri" data-go="bid">Start bid</button>' : m.action === 'close-gap' ? `<button class="btn sm" data-replace="${m.reasons.gaps.find(g => g.mandatory)?.key || m.reasons.gaps[0]?.key}">Upload ${esc(m.reasons.gaps.find(g => g.mandatory)?.label || m.reasons.gaps[0]?.label)}</button>` : m.action === 'prepare' ? '<button class="btn sm">Prepare early</button>' : '';
+  const tag = o.stage === 'pipeline' ? `<span class="newtag pipe">PIPELINE · tender expected ${o.futureNoticeDate ? fmtD(o.futureNoticeDate) : 'soon'}</span>` : o.id === NEWID ? '<span class="newtag">NEW TODAY</span>' : '';
+  return `<div class="opp ${o.id === NEWID ? 'new' : ''}" data-opp="${o.id}"><div class="ring">${ringSVG(m.score, 70, 7, ring)}<b>${m.score}%</b></div>
+  <div><h3>${esc(o.title)}${tag}</h3><div class="meta">${esc(o.buyer.name)} · <b>${o.value ? money(o.value.amount) : 'Value not stated'}</b>${o.deadline ? ` · closes ${fmtD(o.deadline)}` : ''} · ${esc(o.sourceName)}</div>
+  ${m.reasons.have.map(x => `<span class="ev ok">✓ ${esc(x)}</span>`).join('')}${m.reasons.gaps.map(g => `<span class="ev gap" title="${esc(g.reason)}">✗ ${esc(g.reason)}</span>`).join('')}
+  <div class="why">${esc(m.reasons.relevant.join(' · '))}${m.reasons.warnings.length ? ` · ⚠ ${esc(m.reasons.warnings[0])}` : ''}</div></div><div>${btn}</div></div>`; };
+async function newOpp() { const l = $('#opplist'); if (!l || NEWID) return; NEWID = HELD; HELD = null; const x = OPPV().find(v => v.o.id === NEWID); if (x) l.insertAdjacentHTML('afterbegin', oppCard(x)); nav(); }
+const REQS = [['ISO 9001 certification', 'Mandatory · pass/fail', 'Certificate 41872 · valid to Mar 2028'], ['LOLER thorough examinations', 'Method statement, 600 words', 'Inspection register · 42 records'], ['Competent persons', 'Evidence of training', 'Training matrix · 6 engineers in date'],
+  ['Insurance £10m public liability', 'Mandatory', 'Aviva certificate · to Jun 2027'], ['Health and safety management', '800 words', 'H&S policy v3 · ISO 45001'], ['Social value commitments', '10% weighting', 'Library answer · scored 9/10 at WMCA'], ['Carbon reduction plan', 'PPN 06/21', 'Needs you: no plan on file']];
+// The record behind each requirement (what [n] links to). Sample data.
+const REC = [
+  { id: 'cert-9001', label: 'ISO 9001:2015 certificate', module: 'Documents', issuer: 'BSI', validTo: '2028-03-14', verified: true, verifiedBy: 'BSI certificate register', kind: 'certificate', href: 'Documents › Certificates', used: 'Answers 1.1, 2.4' },
+  { id: 'inv-loler', label: 'LOLER inspection register · 42 records', module: 'Inventory and Assets', issuer: null, reviewDate: '2027-01-31', verified: true, kind: 'register', href: 'Inventory › Lifting equipment', used: 'Answers 3.1, 3.2' },
+  { id: 'trn', label: 'Training matrix · 6 engineers in date', module: 'Training (Org Matrix)', issuer: null, verified: true, kind: 'metric', href: 'Training › Org Matrix', used: 'Answers 3.3, 5.2' },
+  { id: 'ins-pl', label: 'Public liability insurance · £10m cover', module: 'Trust Centre', issuer: 'Aviva', validTo: '2027-06-30', verified: true, verifiedBy: 'Broker confirmation', kind: 'insurance', href: 'Trust Centre › Insurance', used: 'Answer 1.6' },
+  { id: 'pol-hs', label: 'Health and safety policy v3', module: 'Documents', issuer: null, reviewDate: '2027-05-01', status: 'Approved', verified: true, kind: 'policy', href: 'Documents › Policies', used: 'Answers 4.1, 4.2' },
+  { id: 'lib-sv', label: 'Approved answer: social value (scored 9/10 at WMCA)', module: 'Tender library', issuer: null, verified: true, kind: 'answer', href: 'Tender › Library', used: 'Answer 6.1' }];
+const BID_DATES = { deadline: '2026-12-13', contractStart: '2027-04-01', now: NOW };
+function proofDrawer(i) {
+  const r = REC[i]; const v = NS_cite.validity(r, BID_DATES); const pub = NS_cite.publicProof(r, NS_cite.recordRev(r), BID_DATES); const tok = NS_cite.recordRev(r) + r.id.length.toString(16);
+  document.querySelector('.proofd')?.remove(); const d = document.createElement('aside'); d.className = 'proofd'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Source record');
+  d.innerHTML = `<button class="x" aria-label="Close">×</button><small class="muted">Source [${i + 1}] · ${esc(r.module)}</small><h2>${esc(r.label)}</h2>
+    <ul class="checks"><li class="${v.usable ? 'ok' : 'bad'}">${v.usable ? ico(I.check) : '!'}<span>${r.validTo ? `Valid to ${fmtD(r.validTo)}: ${v.level === 'warn' ? esc(v.note) : 'valid on the 13 Dec deadline and at contract start'}` : r.reviewDate ? `Reviewed in date · next review ${fmtD(r.reviewDate)}` : 'Live figure from iMS OS'}</span></li>
+    <li class="ok">${ico(I.check)}<span>Unchanged since ALICE drafted the answer</span></li>
+    <li class="${r.verified ? 'ok' : 'warn'}">${r.verified ? ico(I.check) : '!'}<span>${r.verifiedBy ? `Verified: ${esc(r.verifiedBy)}` : r.verified ? 'Recorded in iMS OS, kept up to date' : 'Self-declared'}</span></li></ul>
+    <p class="muted" style="margin:10px 0 4px">Cited in ${esc(r.used)}</p><button class="btn sm" type="button">Open in ${esc(r.href)}</button>
+    ${r.kind === 'answer' ? '' : `<h3>What the buyer sees</h3><div class="buyer"><div class="bbar"><i></i><i></i><i></i><span>trust.ims-os.com/proof/${tok}</span></div><div class="bp"><small>Blue Manufacturing Ltd · evidence check</small><b>${esc(pub.label)}</b>
+      <span>${pub.issuer ? `${esc(pub.issuer)} · ` : ''}${pub.validTo ? `valid to ${fmtD(pub.validTo)}` : 'current'}</span><div class="ok">✓ Current · ✓ Unchanged since the bid${pub.verified ? ' · ✓ Verified' : ''}</div><small class="muted">No files or certificate numbers are shown</small></div></div>`}`;
+  document.body.append(d); d.querySelector('.x').onclick = () => d.remove(); d.querySelector('.x').focus();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-proof]'); if (b) { e.preventDefault(); proofDrawer(+b.dataset.proof); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelector('.proofd')?.remove(); });
+function render() { nav(); $('#view').innerHTML = V[S.view](); $('#view').scrollTop = 0; if (S.view === 'won') growRiver(); if (S.view === 'opps') document.querySelectorAll('.opp .arc').forEach(a => { const o = a.style.strokeDashoffset; a.style.strokeDashoffset = a.getAttribute('stroke-dasharray'); requestAnimationFrame(() => requestAnimationFrame(() => a.style.strokeDashoffset = o)); }); }
+function go(v) { S.view = v; render(); }
+const tween = (from, to, ms, fn) => new Promise(res => { const t0 = performance.now(); const f = t => { const p = Math.max(0, Math.min(1, (t - t0) / ms)), e = 1 - Math.pow(1 - p, 3); fn(from + (to - from) * e); if (p < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function startBid() {
+  if (S.view !== 'bid') go('bid'); const bar = $('#alicetext'); bar.textContent = 'ALICE is reading the pack: 46 pages, 41 questions, 7 requirements';
+  const reqs = [...document.querySelectorAll('.req')]; let pct = 0;
+  for (const [i, r] of reqs.entries()) {
+    r.classList.add('work'); r.querySelector('.st').innerHTML = '<span class="spin" style="width:16px;height:16px"></span>'; await wait(520);
+    r.classList.remove('work');
+    if (i === reqs.length - 1) { r.classList.add('need'); r.querySelector('.st').textContent = '!'; r.querySelector('.src').style.opacity = 1; r.querySelector('.src').style.background = '#fff1d6'; r.querySelector('.src').style.color = '#9a5b00'; }
+    else { r.classList.add('done'); r.querySelector('.st').innerHTML = ico(I.check); }
+    const target = Math.round((i + 1) / reqs.length * 94); const from = pct; pct = target;
+    tween(from, target, 500, v => { $('#readyn').textContent = Math.round(v) + '%'; const a = document.querySelector('.bigring .arc'); const c = +a.getAttribute('stroke-dasharray'); a.style.strokeDashoffset = c * (1 - v / 100); });
+    tween(Math.round(from / 94 * 38), Math.round(target / 94 * 38), 500, v => $('#drafted').textContent = `${Math.round(v)} of 41`);
+    $('#evn').textContent = `${Math.min(14, (i + 1) * 2)} documents`;
+  }
+  await wait(400); $('#needyou').textContent = '3 answers'; $('#wl').textContent = 'All within limits'; $('#verdict').classList.add('on');
+  document.querySelector('.alicebar .spin').style.display = 'none'; bar.textContent = '✓ Drafted from your evidence in 41 seconds. 3 answers need you.'; $('#signoff').disabled = false;
+  $('#citeline').innerHTML = `${ico(I.check)} <b>112 of 112 claims linked to a record</b> from 14 sources. Click any source to see it.`; $('#citeline').classList.add('on');
+}
+async function signOff() { const e = $('#exports'); if (!e || e.children.length || $('#signoff').disabled) return; $('#signoff').disabled = true;
+  $('#recheck').innerHTML = '<span class="spin" style="width:14px;height:14px"></span> Re-checking 14 sources against iMS OS'; await wait(700);
+  $('#recheck').innerHTML = `${ico(I.check)} Re-checked just now: all 14 sources current and unchanged`; $('#recheck').classList.add('on'); $('#signoff').textContent = 'Signed off by Nuraz Zamal';
+  e.innerHTML = `<div class="file"><i class="w">DOC</i>Severn Trent ITT response.docx<em>Buyer’s template</em></div>`; await wait(350);
+  e.insertAdjacentHTML('beforeend', `<div class="file"><i class="p">PDF</i>Severn Trent ITT response.pdf<em>Ready to upload</em></div>`); await wait(350);
+  e.insertAdjacentHTML('beforeend', `<div class="file"><i class="p" style="background:var(--alice)">REF</i>Evidence references.pdf<em>Proof link per source</em></div>`); }
+async function dropQ() {
+  const d = $('#drop'); if (!d || d.dataset.busy) return; d.dataset.busy = '1'; d.classList.add('active'); $('#dropin').innerHTML = `<span class="fchip"><i>XLSX</i>Ashworth Steel · supplier onboarding.xlsx</span><div class="prog"><i id="qp"></i></div><small id="qn">Reading 0 of 120 questions</small>`;
+  await tween(0, 120, 2600, v => { $('#qp').style.width = (v / 120 * 100) + '%'; $('#qn').textContent = `Answering ${Math.round(v)} of 120 questions from your evidence`; });
+  $('#qn').textContent = '✓ 117 of 120 answered in 6 seconds'; d.classList.remove('active'); $('#qresult').hidden = false;
+}
+function burst(x, y) { const cols = ['#0f9d6b', '#5b4cf0', '#002d72', '#e7a33e', '#34d399']; for (let i = 0; i < 26; i++) { const b = document.createElement('i'); b.className = 'burst'; b.style.left = x + 'px'; b.style.top = y + 'px'; b.style.background = cols[i % 5]; document.body.append(b);
+  const a = Math.random() * Math.PI * 2, r = 60 + Math.random() * 120; b.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r - 40}px) rotate(${Math.random() * 360}deg)`, opacity: 0 }], { duration: 1400 + Math.random() * 500, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => b.remove(); } }
+async function win() {
+  if (S.view !== 'won') { go('won'); await wait(1900); }
+  const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `<b>Severn Trent Water · contract won</b><div class="amt">£420,000</div><p>Lifting equipment maintenance 2027–2030. Added to Won work.</p>`; document.body.append(t);
+  const r = t.getBoundingClientRect(); burst(r.left + 40, r.top + 30); await wait(700);
+  const hero = document.querySelector('.hero'); hero.classList.add('flash');
+  tween(S.total, 2.26, 1600, v => $('#money').innerHTML = `£${v.toFixed(2)}<small>m</small>`); S.total = 2.26;
+  S.won = 15; S.inplay = 8; updateRiver(); $('#contracts').textContent = `${S.won} contracts`; $('#rate').textContent = `${Math.round(S.won / S.bids * 100)}% win rate`; nav();
+  setTimeout(() => { hero.classList.remove('flash'); }, 2600); setTimeout(() => t.remove(), 7000);
+}
+function endcard() { $('#end').classList.add('on'); }
+document.addEventListener('click', e => { const g = e.target.closest('[data-go],[data-v]'); if (g) return go(g.dataset.go || g.dataset.v); if (e.target.closest('#signoff')) return signOff(); if (e.target.closest('#drop')) return dropQ(); });
+
+// ---------- Trust Centre: public page, upload flow ----------
+function publicPage() {
+  const p = TDOC.publicView({ name: 'Blue Manufacturing Ltd', slug: 'blue-manufacturing', rating: 742 }, DOCS, { share: SHARE }, NOW);
+  return `<div class="tgrid"><div class="browser"><div class="bbar"><i></i><i></i><i></i><span>trust.ims-os.com/blue-manufacturing</span></div><div class="tp">
+    <div class="tph"><span class="tlogo">BM</span><div><h2>${esc(p.name)}</h2><span class="ver">${ico(I.check)} Kept up to date in iMS OS · updated live</span></div><div class="rate"><b>${p.rating}</b><span>Relyable rating</span></div></div>
+    <div class="certs">${p.items.map(i => `<div class="cert"><small>${esc(i.group)}</small><b>${esc(i.label.replace(/ certificate$/, ''))}</b><small>${i.cover ? `${esc(i.cover)} cover · ` : ''}${i.validTo ? `valid to ${fmtD(i.validTo)}` : 'current'}</small><div class="ok">${i.verified ? '✓ Verified with issuer' : i.status === 'valid' ? '✓ On file' : '⚠ Renewal due'}</div></div>`).join('')}</div>
+    <button class="btn">Request copies of these documents</button></div></div>
+  <aside class="card"><h2>Share</h2><div class="link"><input value="trust.ims-os.com/blue-manufacturing" aria-label="Trust page link" readonly><button class="btn sm pri">Copy</button></div><small class="muted">Added to every bid and questionnaire automatically. Turn any document off in Documents.</small>
+    <h2 style="margin-top:20px">Who's looking</h2><ul class="list views"><li><span class="dot" style="background:var(--alice)"></span>Severn Trent Water<time>3 views today</time></li><li><span class="dot" style="background:var(--navy)"></span>Ashworth Steel<time>Yesterday</time></li></ul>
+    <h2 style="margin-top:20px">Requests</h2><ul class="list"><li><div><p>Ashworth Steel</p><small>Asked for: public liability certificate</small></div><button class="btn sm pri">Send</button></li></ul></aside></div>`;
+}
+const typeOptions = sel => Object.entries(TDOC.GROUPS).map(([g, gl]) => `<optgroup label="${esc(gl)}">${TDOC.TYPES.filter(t => t.group === g).map(t => `<option value="${t.key}" ${t.key === sel ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</optgroup>`).join('');
+let QUEUE = [];
+function openUpload({ type = null, file = null } = {}) {
+  const guess = file ? TDOC.suggestType(file.name) : { key: type, confidence: type ? 'high' : 'none' }; const k = type || guess.key || 'publicLiability'; const t = TDOC.TYPE[k];
+  const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<form class="mbox" novalidate><h2>${file ? 'Add document' : `Upload ${esc(t.label)}`}</h2>
+    ${file ? `<p class="fline"><span class="dicon">${(file.name.split('.').pop() || 'PDF').toUpperCase().slice(0, 4)}</span>${esc(file.name)}${guess.key ? `<span class="st-chip ok">Recognised as ${esc(TDOC.TYPE[guess.key].label)}</span>` : ''}</p>` : `<label class="fld"><span>File</span><input type="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"></label>`}
+    <label class="fld"><span>What is it?</span><select name="type">${typeOptions(k)}</select></label><div id="dyn"></div>
+    <p class="perr" role="alert"></p><div class="row end"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save to Trust Centre</button></div></form>`;
+  document.body.append(m); const f = m.querySelector('form');
+  const dyn = () => { const tt = TDOC.TYPE[f.type.value]; f.querySelector('#dyn').innerHTML = `${tt.issuer || tt.amount ? `<label class="fld"><span>${tt.amount ? 'Insurer' : 'Issued by'}</span><input name="issuer" placeholder="${tt.amount ? 'e.g. Aviva' : 'e.g. BSI, IASME, CHAS'}"></label>` : ''}
+    ${tt.amount ? `<label class="fld"><span>Level of cover (£)</span><input name="amount" inputmode="numeric" placeholder="10000000">${tt.hint ? `<small>${esc(tt.hint)}</small>` : ''}</label>` : ''}
+    ${tt.expires ? `<div class="two"><label class="fld"><span>Valid from</span><input type="date" name="validFrom"></label><label class="fld"><span>Expires</span><input type="date" name="validTo"><small>We remind you 60, 30 and 7 days before</small></label></div>` : `<label class="fld"><span>Last reviewed</span><input type="date" name="reviewedAt" value="${NOW.toISOString().slice(0, 10)}"><small>${tt.review ? `Reviewed every ${tt.review} months` : 'No expiry'}</small></label>`}
+    <label class="chk"><input type="checkbox" name="share" ${tt.share ? 'checked' : ''}> Show on my public trust page</label>`; };
+  f.type.onchange = dyn; dyn();
+  m.querySelector('[data-x]').onclick = () => { m.remove(); QUEUE.shift(); next(); };
+  f.onsubmit = ev => { ev.preventDefault(); const v = Object.fromEntries(new FormData(f)); const fl = file || f.file?.files?.[0];
+    const d = { id: 'u' + Date.now(), type: v.type, fileId: fl ? 'local' : null, fileName: fl?.name || null, issuer: v.issuer || null, amount: v.amount ? +String(v.amount).replace(/[^\d.]/g, '') : null, validFrom: v.validFrom || null, validTo: v.validTo || null, reviewedAt: v.reviewedAt || null, uploadedAt: NOW.toISOString() };
+    const e = TDOC.validate(d); f.querySelectorAll('.ferr').forEach(x => x.remove());
+    if (Object.keys(e).length) { for (const [kk, msg] of Object.entries(e)) { const el = f.querySelector(`[name="${kk}"]`); (el?.closest('.fld') || f.querySelector('.perr')).insertAdjacentHTML('beforeend', `<small class="ferr">${esc(msg)}</small>`); } return; }
+    const before = { score: TDOC.readiness(DOCS, NOW).score, ready: OPPV().filter(x => x.m.action === 'bid').length };
+    DOCS = DOCS.map(x => (x.type === d.type ? { ...x, archived: true } : x)).concat(d); SHARE[d.type] = !!v.share;
+    const after = { score: TDOC.readiness(DOCS, NOW).score, ready: OPPV().filter(x => x.m.action === 'bid').length };
+    m.remove(); render();
+    const lines = [`Tender-ready ${before.score}% → ${after.score}%`]; if (after.ready !== before.ready) lines.push(`Opportunities ready to bid ${before.ready} → ${after.ready}`);
+    tToast(`${TDOC.TYPE[d.type].label} saved`, lines); const rs = $('#readyScore'); rs?.closest('.card')?.classList.add('flash');
+    QUEUE.shift(); next(); };
+  setTimeout(() => (f.querySelector('input[name="issuer"]') || f.type).focus(), 50);
+}
+function next() { if (QUEUE.length) openUpload({ file: QUEUE[0] }); }
+function queueFiles(files) { QUEUE = [...files]; next(); }
+function tToast(title, lines = []) { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `<b>${esc(title)}</b>${lines.map(l => `<p>${esc(l)}</p>`).join('')}`; document.body.append(t); setTimeout(() => t.remove(), 5500); }
+document.addEventListener('click', e => {
+  const r = e.target.closest('[data-replace]'); if (r) { e.preventDefault(); if (S.view !== 'trust') { S.trustTab = 'docs'; go('trust'); } return openUpload({ type: r.dataset.replace }); }
+  const tt = e.target.closest('[data-ttab]'); if (tt) { S.trustTab = tt.dataset.ttab; return render(); }
+});
+document.addEventListener('change', e => { if (e.target.id === 'tfile' && e.target.files.length) { queueFiles(e.target.files); e.target.value = ''; } const sh = e.target.closest('[data-share]'); if (sh) SHARE[sh.dataset.share] = sh.checked; });
+document.addEventListener('dragover', e => { if (e.target.closest('#dropz')) { e.preventDefault(); $('#dropz').classList.add('over'); } });
+document.addEventListener('dragleave', e => { if (e.target.closest('#dropz')) $('#dropz').classList.remove('over'); });
+document.addEventListener('drop', e => { if (e.target.closest('#dropz')) { e.preventDefault(); $('#dropz').classList.remove('over'); queueFiles(e.dataTransfer.files); } });
+V.profile = () => `<div class="ph"><div><h1>Match settings</h1><p>What you do and where, so Opportunities only shows work you'd bid for</p></div><button class="btn" data-v="opps">Back to Opportunities</button></div>
+  <section class="card"><h2>Categories (CPV)</h2><p>${PROFILE.cpv.map(c => `<span class="ev ok">${c}</span>`).join('')}</p><h2>Keywords</h2><p>${PROFILE.keywords.map(c => `<span class="ev ok">${esc(c)}</span>`).join('')}</p>
+  <h2>Regions</h2><p>${PROFILE.regions.map(c => `<span class="ev ok">${c}</span>`).join('')}</p><h2>Contract size</h2><p>${money(PROFILE.minValue)} to ${money(PROFILE.maxValue)}</p><p class="muted">ALICE suggests these from your website, services and past bids. Matching also uses everything in your Trust Centre.</p></section>`;
+
+window.demo = { go, newOpp, startBid, signOff, dropQ, win, endcard, openUpload };
+render();
+if (S.view === 'opps') setTimeout(newOpp, 1500);
+document.addEventListener('visibilitychange', () => {});
+// For people clicking around: the bid starts itself when opened, the new match arrives after a moment
+const _go = go; window.demo.go = v => _go(v);
+document.addEventListener('click', e => { const g = e.target.closest('[data-go="bid"],[data-v="bid"]'); if (g && !window.__recording) setTimeout(startBid, 600); const o = e.target.closest('[data-v="opps"],[data-go="opps"]'); if (o && !window.__recording) setTimeout(newOpp, 1400); const w = e.target.closest('[data-v="won"]'); if (w && !window.__recording && S.won === 14) setTimeout(win, 2500); });
+</script>

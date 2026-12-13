@@ -6,6 +6,8 @@ type EntityTableRowProps = {
   onOpen?: () => void;
   disabled?: boolean;
   className?: string;
+  /** Marks the row for completion moments (`celebrate.target(id)`). */
+  celebrateId?: string;
 };
 
 /**
@@ -18,6 +20,7 @@ export function EntityTableRow({
   onOpen,
   disabled = false,
   className,
+  celebrateId,
 }: EntityTableRowProps) {
   const interactive = Boolean(onOpen) && !disabled;
 
@@ -41,6 +44,7 @@ export function EntityTableRow({
   return (
     <tr
       className={cn(className)}
+      data-celebrate-id={celebrateId}
       data-interactive={interactive ? "true" : undefined}
       onClick={handleClick}
       onKeyDown={handleKeyDown}

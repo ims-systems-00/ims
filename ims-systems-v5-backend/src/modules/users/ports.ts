@@ -43,6 +43,14 @@ export interface MembershipLookupPort {
     userId: string,
     accessStatus: "Active" | "Blocked"
   ): Promise<OrgMembershipView | null>;
+  /** Optional — organisations the user belongs to (global delete guard). */
+  listOrganizationIdsForUser?(userId: string): Promise<string[]>;
+  /** Optional — set/clear the temporary access end date (External roles). */
+  setAccessExpiry?(
+    organizationId: string,
+    userId: string,
+    accessExpiresAt: Date | null
+  ): Promise<OrgMembershipView | null>;
 }
 
 /**

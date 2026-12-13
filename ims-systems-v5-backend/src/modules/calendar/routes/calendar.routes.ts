@@ -1,3 +1,5 @@
+import { createCalendarLiveProjection } from "../adapters/live-projection";
+import type { CalendarProjectionPort } from "../ports";
 import { Router } from "express";
 import type { Authorizer } from "../../../security";
 import {
@@ -12,6 +14,7 @@ import {
 import { createCalendarController } from "../controllers/calendar.controller";
 
 export type CalendarRouterDeps = {
+  projection?: CalendarProjectionPort | null;
   authorizer: Authorizer;
   listScope?: CalendarListScopePort;
 };
@@ -28,6 +31,8 @@ export function createCalendarModule(deps: CalendarRouterDeps): {
     repository,
     authorizer: deps.authorizer,
     listScope: deps.listScope ?? new DevAllCalendarListScopeAdapter(),
+    // L28: module dates appear without a backfill; pass null to turn off.
+    ...(deps.projection === null ? {} : { projection: deps.projection ?? createCalendarLiveProjection() }),
   });
   const controller = createCalendarController(service);
   const router = Router();

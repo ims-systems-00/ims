@@ -1,3 +1,4 @@
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Loader2, PenLine, X } from "lucide-react";
 import {
@@ -14,13 +15,17 @@ import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { ErrorBoundary } from "@/shared/components/error-boundary";
 import { notify } from "@/shared/lib/toast";
-import { useUsersQuery } from "@/modules/users/hooks/use-users";
+import { useQuery } from "@tanstack/react-query";
+import { listUsers } from "@/modules/users/api/users";
+import { userKeys } from "@/modules/users/hooks/use-users";
 import type { DocumentTreeNode, SignatureLocation } from "../types";
+import { listOf, plural } from "../lib/outcomes";
 import {
   useInviteSignaturesMutation,
   usePreservedReviewersQuery,
 } from "../hooks/use-document-management";
 import { OwnerMultiSelect } from "./owner-multi-select";
+import { useDocumentFileSource } from "../hooks/use-document-file-source";
 import { PageLoader } from "@/shared/components/ims-loader";
 
 // Lazy: pdf.js is heavy and must never block (or break) the main bundle.
@@ -50,14 +55,28 @@ export function RequestSignatureDialog({
   repositoryId,
   node,
 }: RequestSignatureDialogProps) {
-  const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
+  // Every user in the organisation (all pages), so "Select all" is complete.
+  const usersQuery = useQuery({
+    queryKey: [...userKeys.lists(), "all"],
+    enabled: open,
+    queryFn: async () => {
+      const first = await listUsers({ page: 1, pageSize: 100 });
+      const items = [...first.items];
+      for (let page = 2; page <= first.totalPages; page += 1) {
+        items.push(...(await listUsers({ page, pageSize: 100 })).items);
+      }
+      return { items };
+    },
+  });
   const inviteMutation = useInviteSignaturesMutation(repositoryId);
+  const action = useSheetAction();
   const preservedQuery = usePreservedReviewersQuery(
     repositoryId,
     node.id,
     open
   );
 
+  const fileSource = useDocumentFileSource(repositoryId, open ? node : null);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [externalEmails, setExternalEmails] = useState<string[]>([]);
   const [emailInput, setEmailInput] = useState("");
@@ -112,45 +131,58 @@ export function RequestSignatureDialog({
       return;
     }
 
-    try {
-      const created = await inviteMutation.mutateAsync({
-        nodeId: node.id,
-        body: {
-          internalUsers: selectedUserIds.map((userId) => ({
-            userId,
-            displayName: userById.get(userId)?.label ?? userId,
-            email: userById.get(userId)?.email,
-          })),
-          externalEmails: externals,
-          message: message.trim() || undefined,
-          signatureLocations: locations,
-        },
-      });
-      notify.success(
-        created.length === 1
-          ? "Signature request sent"
-          : `${created.length} signature requests sent`
-      );
-      setSelectedUserIds([]);
-      setExternalEmails([]);
-      setEmailInput("");
-      setMessage("");
-      onOpenChange(false);
-    } catch {
-      notify.error(
-        "Could not send signature requests. Only published documents can be sent for signature."
-      );
-    }
+    const names = selectedUserIds.map((id) => userById.get(id)?.label ?? "A colleague");
+    await action.run("document.sign-request", {
+      save: () =>
+        inviteMutation.mutateAsync({
+          nodeId: node.id,
+          body: {
+            internalUsers: selectedUserIds.map((userId) => ({
+              userId,
+              displayName: userById.get(userId)?.label ?? userId,
+              email: userById.get(userId)?.email,
+            })),
+            externalEmails: externals,
+            message: message.trim() || undefined,
+            signatureLocations: locations,
+          },
+        }),
+      record: {
+        title: node.name,
+        version: String(node.documentData?.dvID ?? ""),
+        internal: names.length ? `${listOf(names)} ${names.length === 1 ? "was" : "were"}` : "",
+        external: externals.length ? `${listOf(externals)} ${externals.length === 1 ? "was" : "were"}` : "",
+        places: locations.length === 1 ? "place" : `${locations.length} places`,
+      },
+      fromSaved: (created) => ({ count: plural(created.length, "person", "people") }),
+      subtitle: node.reference,
+      close: () => {
+        setSelectedUserIds([]);
+        setExternalEmails([]);
+        setEmailInput("");
+        setMessage("");
+        onOpenChange(false);
+      },
+      errorMessage:
+        "Could not send signature requests. Only published documents can be sent for signature.",
+    });
   }
 
   const preserved = preservedQuery.data ?? [];
   const fileName =
     node.documentData?.storageInfo?.Name ?? node.name ?? "";
   const isPdf = /\.pdf$/i.test(fileName);
+  // Office files are signed as their server-made PDF copy once it is ready.
+  const signable = isPdf || fileSource?.pdfCopy?.status === "ready";
+  const notSignableReason = signable
+    ? undefined
+    : fileSource?.pdfCopy?.status === "pending"
+      ? "A PDF version of this document is still being prepared"
+      : "Signature requests need a PDF, or an Office file with a PDF version";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[88vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Request signature</DialogTitle>
           <DialogDescription>
@@ -167,8 +199,9 @@ export function RequestSignatureDialog({
               value={selectedUserIds}
               onChange={setSelectedUserIds}
               loading={usersQuery.isLoading}
-              max={10}
+              max={Infinity}
               allowEmpty
+              selectAll
             />
           </FormField>
 
@@ -277,7 +310,7 @@ export function RequestSignatureDialog({
                 <SignaturePlacementEditor
                   value={locations}
                   onChange={setLocations}
-                  file={node.documentData?.storageInfo ?? null}
+                  file={fileSource}
                 />
               </Suspense>
             </ErrorBoundary>
@@ -295,12 +328,8 @@ export function RequestSignatureDialog({
           </Button>
           <Button
             type="button"
-            disabled={inviteMutation.isPending || !isPdf}
-            title={
-              !isPdf
-                ? "Signature requests are currently supported for PDF documents only"
-                : undefined
-            }
+            disabled={inviteMutation.isPending || !signable}
+            title={notSignableReason}
             onClick={() => void handleSend()}
           >
             {inviteMutation.isPending ? (

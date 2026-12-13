@@ -106,7 +106,7 @@ describe("email templates", () => {
 
   it("uses iMS branding by default and org branding when enabled", () => {
     const defaulted = renderEmail("welcome", { name: "Alex" });
-    expect(defaulted.html).toContain("iMS Systems");
+    expect(defaulted.html).toContain("iMS OS");
     expect(defaulted.html).toContain(DEFAULT_IMS_EMAIL_BRANDING.primary);
     expect(defaulted.html).toContain("data:image/png;base64,");
     expect(defaulted.html).toContain(DEFAULT_IMS_EMAIL_BRANDING.primaryDark);
@@ -117,9 +117,9 @@ describe("email templates", () => {
     expect(branded.html).toContain("#15803D");
     expect(branded.html).toContain("#166534");
     expect(branded.html).toContain('src="https://cdn.example.com/logo.png"');
-    expect(branded.html).toContain("Powered by iMS Systems");
+    expect(branded.html).toContain("Powered by iMS OS");
     expect(branded.html).not.toContain(
-      "iMS Systems. This message was sent automatically"
+      "iMS OS. This message was sent automatically"
     );
   });
 

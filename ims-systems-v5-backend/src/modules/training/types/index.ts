@@ -179,6 +179,13 @@ export type TrainingRecord = {
   ref: string;
   fileId: string | null;
   verifiedBy: string;
+  /** R2: verifier's user id and time (null on older records). */
+  verifiedById: string | null;
+  verifiedAt: string | null;
+  /** R2: who entered the result. */
+  enteredById: string | null;
+  /** Policy acknowledgement (self-attested). */
+  acknowledged: boolean;
   note: string;
   /** Self-upload awaiting manager confirmation. */
   toVerify: boolean;
@@ -330,6 +337,8 @@ export type CreateRecordInput = {
   ref?: string;
   fileId?: string | null;
   note?: string;
+  /** R2: someone other than the person entering it and the trainee. */
+  verifierId?: string | null;
 };
 
 export type CreateSessionInput = {

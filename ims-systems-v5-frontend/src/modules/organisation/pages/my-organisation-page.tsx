@@ -5,8 +5,10 @@ import { PageHeader } from "@/shared/layout";
 import { StatusBadge } from "@/shared/components/status-badge";
 import { Button } from "@/shared/components/ui/button";
 import { useUsersQuery } from "@/modules/users/hooks/use-users";
+import { RelyableScopeCard } from "@/modules/relyable";
 import { ComposeMailSheet } from "../components/compose-mail-sheet";
 import { DocumentManagementRemindersPanel } from "../components/document-management-reminders-panel";
+import { AliceDocumentKnowledgePanel } from "@/modules/ai/components/alice-document-knowledge-panel";
 import { EditOrganisationProfileSheet } from "../components/edit-organisation-profile-sheet";
 import { EmailCustomisePanel } from "../components/email-customise-panel";
 import { IncidentResolutionTargetsPanel } from "../components/incident-resolution-targets-panel";
@@ -342,6 +344,10 @@ export function MyOrganisationPage() {
         </OrgCard>
       </div>
 
+      <div id="rating-scope" className="scroll-mt-20">
+        <RelyableScopeCard canManage={canManageLogo} />
+      </div>
+
       <OrganisationLicencesPanel
         organizationId={organisation.id}
         licences={normalizeOrganisationLicences(organisation.licences)}
@@ -367,6 +373,8 @@ export function MyOrganisationPage() {
           organisation.documentReviewReminderOffsets
         )}
       />
+
+      <AliceDocumentKnowledgePanel canManage={organisation.membership?.role === "Super Admin"} />
 
       <IncidentResolutionTargetsPanel
         targets={organisation.incidentResolutionTargets}

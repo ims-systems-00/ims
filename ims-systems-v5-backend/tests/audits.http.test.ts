@@ -4,6 +4,8 @@ import { createTestApp, type TestContext } from "./helpers/create-test-app";
 import { getAuditModel } from "../src/modules/audits/repositories/audit.model";
 import { getIncidentModel } from "../src/modules/incidents/repositories/incident.model";
 import { getRiskModel } from "../src/modules/risks/repositories/risk.model";
+import { getNotificationModel } from "../src/modules/notifications/repositories/notification.model";
+import { getFunctionalUnitModel } from "../src/modules/functional-units/repositories/functional-unit.model";
 import { DEV_STUB_ORGANIZATION_ID } from "../src/security";
 
 const otherOrgId = "000000000000000000000099";
@@ -55,6 +57,31 @@ describe("Audits HTTP", () => {
       interval: "Yearly",
     });
     expect(response.body.data.items[0].reference).toMatch(/^AUD-/);
+  });
+
+  it("POST numbers audits sequentially per organisation (L16)", async () => {
+    const first = await request(ctx!.app).post("/api/v1/audits").send(createPayload);
+    const second = await request(ctx!.app).post("/api/v1/audits").send(createPayload);
+    const a = Number(String(first.body.data.items[0].reference).replace(/^AUD-/, ""));
+    const b = Number(String(second.body.data.items[0].reference).replace(/^AUD-/, ""));
+    expect(first.body.data.items[0].reference).toMatch(/^AUD-\d{4,}$/);
+    expect(b).toBe(a + 1);
+  });
+
+  it("POST refuses a business unit as the compliance body (L15)", async () => {
+    const unit = await getFunctionalUnitModel().create({
+      organizationId: DEV_STUB_ORGANIZATION_ID,
+      reference: "FU-L15",
+      name: "Operations",
+      accessType: "Internal business function",
+      responsibility: "Runs the site",
+    });
+    const response = await request(ctx!.app)
+      .post("/api/v1/audits")
+      .send({ ...createPayload, complianceBodyId: String(unit._id) });
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toMatch(/compliance function/);
+    await getFunctionalUnitModel().deleteOne({ _id: unit._id });
   });
 
   it("POST schedules four quarterly audits", async () => {
@@ -160,6 +187,18 @@ describe("Audits HTTP", () => {
     expect(completed.status).toBe(200);
     expect(completed.body.data.displayStatus).toBe("Completed");
     expect(completed.body.data.completed.status).toBe(true);
+
+    // L26: the auditor hears that it is done, with a link to the audit.
+    const told = await getNotificationModel()
+      .find({ recipientUserId: createPayload.auditorId, referenceModuleId: id, screenIdentifier: "link" })
+      .lean();
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({
+      title: `${completed.body.data.reference} completed`,
+      message: "ISO 27001 internal review: 1 finding",
+      screenIdentifier: "link",
+      params: { href: `/audits/internal?audit=${id}` },
+    });
 
     const incidents = await request(ctx!.app)
       .get("/api/v1/incidents")

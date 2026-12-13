@@ -12,6 +12,7 @@ import type { EmailSystem } from "../../../infrastructure/queue";
 import type { NotificationsApplicationPort } from "../../notifications";
 import { createOrganisationMembershipRepository } from "../../organisation/repositories/organisation-membership.repository";
 import { createOrganisationRepository } from "../../organisation/repositories/organisation.repository";
+import { isMembershipAccessActive } from "../../organisation/types";
 import { createUserRepository } from "../../users/repositories/user.repository";
 import type {
   LiveComplianceContact,
@@ -45,14 +46,14 @@ export function createLiveComplianceRecipientsAdapter(): LiveComplianceRecipient
     async contacts(organizationId, userIds) {
       const wanted = new Set(userIds);
       const active = (await memberships.listByOrganization(organizationId))
-        .filter((m) => m.accessStatus !== "Blocked" && wanted.has(m.userId))
+        .filter((m) => isMembershipAccessActive(m) && wanted.has(m.userId))
         .map((m) => m.userId);
       return toContacts(active);
     },
     async admins(organizationId) {
       const roles = new Set<string>(FALLBACK_RECIPIENT_ROLES);
       const ids = (await memberships.listByOrganization(organizationId))
-        .filter((m) => m.accessStatus !== "Blocked" && roles.has(m.role))
+        .filter((m) => isMembershipAccessActive(m) && roles.has(m.role))
         .map((m) => m.userId);
       return toContacts(ids);
     },
@@ -72,7 +73,7 @@ export function createLiveCompliancePeopleAdapter(): {
     async isAdmin(organizationId, userId) {
       const membership = await memberships.findByUserAndOrg(userId, organizationId);
       return Boolean(
-        membership && membership.accessStatus !== "Blocked" && roles.has(membership.role)
+        membership && isMembershipAccessActive(membership) && roles.has(membership.role)
       );
     },
   };
@@ -116,21 +117,6 @@ export function createLiveComplianceEmailAdapter(input: {
   return {
     async sendAlert({ organizationId, to, dedupeKey, data }) {
       const rendered = await renderEmailForOrganisation("compliance-alert", data, {
-        organizationId,
-        ...(input.resolveBranding ? { resolveBranding: input.resolveBranding } : {}),
-      });
-      await input.email.sendTransactional({
-        to,
-        subject: rendered.subject,
-        html: rendered.html,
-        text: rendered.text,
-        category: "notification",
-        organizationId,
-        dedupeKey: boundedKey(dedupeKey),
-      });
-    },
-    async sendDigest({ organizationId, to, dedupeKey, data }) {
-      const rendered = await renderEmailForOrganisation("compliance-digest", data, {
         organizationId,
         ...(input.resolveBranding ? { resolveBranding: input.resolveBranding } : {}),
       });

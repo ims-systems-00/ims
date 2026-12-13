@@ -6,11 +6,15 @@ import {
   NoOpRiskNotificationAdapter,
   NoOpRiskTaskAdapter,
   type RiskComplianceLinkPort,
+  type RiskEquipmentLookupPort,
   type RiskListScopePort,
   type RiskNotificationPort,
   type RiskTaskPort,
 } from "../ports";
 import { createRiskRepository } from "../repositories/risk.repository";
+import { createInventoryAssetRepository } from "../../inventory/repositories/inventory-asset.repository";
+import { getRiskModel } from "../repositories/risk.model";
+import { createReferenceSequence } from "../../../shared/sequence/next-reference";
 import {
   createRiskService,
   type RiskService,
@@ -23,6 +27,7 @@ export type RiskRouterDeps = {
   tasks?: RiskTaskPort;
   listScope?: RiskListScopePort;
   complianceLinks?: RiskComplianceLinkPort;
+  equipment?: RiskEquipmentLookupPort;
 };
 
 /**
@@ -35,12 +40,17 @@ export function createRiskModule(deps: RiskRouterDeps): {
   const repository = createRiskRepository();
   const service = createRiskService({
     repository,
+    references: createReferenceSequence({
+      prefix: "RK",
+      model: () => getRiskModel() as never,
+    }),
     authorizer: deps.authorizer,
     notifications: deps.notifications ?? new NoOpRiskNotificationAdapter(),
     tasks: deps.tasks ?? new NoOpRiskTaskAdapter(),
     listScope: deps.listScope ?? new DevAllRisksListScopeAdapter(),
     complianceLinks:
       deps.complianceLinks ?? new NoOpRiskComplianceLinkAdapter(),
+    equipment: deps.equipment ?? inventoryEquipmentLookup(),
   });
   const controller = createRiskController(service);
   const router = Router();
@@ -69,4 +79,14 @@ export function createRiskModule(deps: RiskRouterDeps): {
  */
 export function createRiskRouter(deps: RiskRouterDeps): Router {
   return createRiskModule(deps).router;
+}
+
+/** "Related equipment" comes from the Inventory register (R7). */
+function inventoryEquipmentLookup(): RiskEquipmentLookupPort {
+  const inventory = createInventoryAssetRepository();
+  return {
+    async exists(organizationId, assetId) {
+      return (await inventory.findById(organizationId, assetId)) !== null;
+    },
+  };
 }

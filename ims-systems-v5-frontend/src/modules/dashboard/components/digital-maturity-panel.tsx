@@ -33,13 +33,13 @@ function maturityTone(
 function scoreFill(score: ModuleMaturity["score"]): string {
   switch (score) {
     case 1:
-      return "var(--destructive)";
+      return "var(--ld-bad)";
     case 2:
-      return "var(--warning)";
+      return "var(--ld-warn)";
     case 3:
-      return "var(--info)";
+      return "var(--ld-c1)";
     case 4:
-      return "var(--success)";
+      return "var(--ld-good)";
   }
 }
 
@@ -122,7 +122,7 @@ export function DigitalMaturityPanelContent({
               cy="64"
               r={ringRadius}
               fill="none"
-              stroke="var(--surface-muted)"
+              stroke="var(--ld-track)"
               strokeWidth="8"
             />
             <circle
@@ -130,8 +130,8 @@ export function DigitalMaturityPanelContent({
               cy="64"
               r={ringRadius}
               fill="none"
-              stroke="var(--primary)"
-              strokeWidth="8"
+              stroke="var(--ld-accent)"
+              strokeWidth="9"
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
@@ -153,7 +153,7 @@ export function DigitalMaturityPanelContent({
 
         <div className="min-h-[11rem] min-w-0">
           <div className="mb-1.5 flex items-baseline justify-between gap-2">
-            <p className="text-[0.6875rem] font-medium uppercase tracking-[0.07em] text-muted-foreground">
+            <p className="ld-mini">
               Organisation profile
             </p>
             <p className="text-[0.6875rem] tabular-nums text-muted-foreground">
@@ -200,10 +200,10 @@ export function DigitalMaturityPanelContent({
                 <Radar
                   name="Maturity"
                   dataKey="score"
-                  stroke="var(--primary)"
-                  fill="var(--primary)"
+                  stroke="var(--ld-accent)"
+                  fill="var(--ld-accent)"
                   fillOpacity={0.18}
-                  strokeWidth={1.75}
+                  strokeWidth={2}
                   isAnimationActive={false}
                 />
               </RadarChart>
@@ -214,7 +214,7 @@ export function DigitalMaturityPanelContent({
 
       <div className="space-y-3 border-t border-border-subtle pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[0.6875rem] font-medium uppercase tracking-[0.07em] text-muted-foreground">
+          <p className="ld-mini">
             By business unit
           </p>
           {selectedUnit ? (
@@ -259,7 +259,7 @@ export function DigitalMaturityPanelContent({
 
         {selectedUnit ? (
           <ul
-            className="space-y-2.5"
+            className="grid gap-2.5 lg:grid-cols-2"
             aria-label={`Digital maturity for ${selectedUnit.name}`}
           >
             {selectedUnit.modules.map((mod) => (
@@ -281,14 +281,13 @@ export function DigitalMaturityPanelContent({
                   </div>
                 </div>
                 <div
-                  className="h-1.5 overflow-hidden rounded-sm bg-surface-muted"
+                  className="ld-track"
                   role="presentation"
                 >
-                  <div
-                    className="h-full rounded-sm transition-[width] duration-500 ease-out"
+                  <span
                     style={{
                       width: `${Math.min(100, mod.utilisationPercentage)}%`,
-                      background: `color-mix(in oklch, ${scoreFill(mod.score)} 72%, transparent)`,
+                      background: scoreFill(mod.score),
                     }}
                   />
                 </div>

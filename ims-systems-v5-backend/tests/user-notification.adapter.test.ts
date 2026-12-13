@@ -25,9 +25,9 @@ describe("UserNotificationAdapter (N-12)", () => {
       (call) => (call[0] as { subject: string }).subject
     );
     expect(subjects).toEqual([
-      "Welcome to iMS Systems",
-      "Your iMS Systems access has changed",
-      "Verify your iMS Systems email",
+      "Welcome to iMS OS",
+      "Your iMS OS access has changed",
+      "Verify your iMS OS email",
     ]);
     for (const call of sendTransactional.mock.calls) {
       expect(call[0]).toMatchObject({

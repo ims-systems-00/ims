@@ -152,6 +152,29 @@ export function formatInterval(months: number): string {
   return `Every ${months} months`;
 }
 
-export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+/** YYYY-MM-DD in the user's local time zone (toISOString is UTC: wrong late evening / early morning). */
+export function localIsoDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function todayIso(now: Date = new Date()): string {
+  return localIsoDate(now);
+}
+
+/**
+ * Default start for a new session (L19): the next working day at `hour`:00.
+ * Today only if that time has not passed yet and today is Monday–Friday.
+ */
+export function nextWorkingDaySlot(
+  now: Date = new Date(),
+  hour = 9
+): { date: string; time: string } {
+  const slot = new Date(now);
+  slot.setHours(hour, 0, 0, 0);
+  if (slot <= now) slot.setDate(slot.getDate() + 1);
+  while (slot.getDay() === 0 || slot.getDay() === 6) slot.setDate(slot.getDate() + 1);
+  return { date: localIsoDate(slot), time: `${String(hour).padStart(2, "0")}:00` };
 }

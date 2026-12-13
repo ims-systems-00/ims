@@ -1,0 +1,1665 @@
+{
+ "releases": [
+  {
+   "ocid": "ocds-h6vhtk-07c526",
+   "buyerID": [],
+   "id": "112348-2026",
+   "tag": [
+    "tender"
+   ],
+   "date": "2026-11-26T18:42:21Z",
+   "initiationType": "tender",
+   "buyer": {
+    "id": "GB-PPON-PBBJ-2179-TNXM",
+    "name": "Lancashire County Council"
+   },
+   "planning": {
+    "noEngagementNoticeRationale": "A planned procurement Notice was published as detailed below\nUK3: Planned procurement notice \nNotice identifier: 2026/S 000-051026\nProcurement identifier (OCID): ocds-h6vhtk-054322\nPublished 29 May 2026, 4:50pm\nThis tender notice is a replacement notice."
+   },
+   "tender": {
+    "id": "RB/LCC/CAS/25/1957",
+    "legalBasis": {
+     "id": "2023/54",
+     "scheme": "UKPGA",
+     "uri": "https://www.legislation.gov.uk/ukpga/2023/54/contents"
+    },
+    "title": "Plant & Vehicle Hire (Operated & Non-Operated) and Associated Services",
+    "description": "**This notice replaces the previous UK4 Tender notice that is detailed below**\nPlant & Vehicle Hire (Operated & Non-Operated) and Associated Services\nUK4: Tender notice\nNotice identifier: 2026/S 000-109473\nProcurement identifier (OCID): ocds-h6vhtk-054322\nPublished\n18 November 2026, 5:12pm\nLancashire County Council is undertaking a procurement exercise to establish a multi-lot, multi-supplier framework for the provision of Plant & Vehicle Hire (Operated & Non-Operated) and Associated Services, with an estimated total value of \u00a311.6m over a four-year term.\nThe framework will support Lancashire County Council Fleet and Highways service areas, and will cover a broad range of plant items over 7 lots as detailed below;\nLot 1 - Non-Operated Plant\nLot 2 - Operated Plant\nLot 3 - Operated Vehicles\nLot 4 - Non-Operated Vehicles\nLot 5 - Specialised Pumps\nLot 6 - Welfare\nLot 7 - Specialist Vehicles, including coach-built and specialist build vans",
+    "status": "active",
+    "items": [
+     {
+      "id": "1",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "31120000",
+        "description": "Generators"
+       },
+       {
+        "scheme": "CPV",
+        "id": "34142000",
+        "description": "Crane and dumper trucks"
+       },
+       {
+        "scheme": "CPV",
+        "id": "43200000",
+        "description": "Earthmoving and excavating machinery, and associated parts"
+       },
+       {
+        "scheme": "CPV",
+        "id": "43300000",
+        "description": "Construction machinery and equipment"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKD4",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "1"
+     },
+     {
+      "id": "2",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "43300000",
+        "description": "Construction machinery and equipment"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45500000",
+        "description": "Hire of construction and civil engineering machinery and equipment with operator"
+       },
+       {
+        "scheme": "CPV",
+        "id": "60182000",
+        "description": "Hire of industrial vehicles with driver"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKD4",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "2"
+     },
+     {
+      "id": "3",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "60181000",
+        "description": "Hire of trucks with driver"
+       },
+       {
+        "scheme": "CPV",
+        "id": "60182000",
+        "description": "Hire of industrial vehicles with driver"
+       },
+       {
+        "scheme": "CPV",
+        "id": "60183000",
+        "description": "Hire of vans with driver"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKD4",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "3"
+     },
+     {
+      "id": "4",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "34100000",
+        "description": "Motor vehicles"
+       },
+       {
+        "scheme": "CPV",
+        "id": "34921000",
+        "description": "Road-maintenance equipment"
+       },
+       {
+        "scheme": "CPV",
+        "id": "43200000",
+        "description": "Earthmoving and excavating machinery, and associated parts"
+       },
+       {
+        "scheme": "CPV",
+        "id": "43300000",
+        "description": "Construction machinery and equipment"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKD4",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "4"
+     },
+     {
+      "id": "5",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "42120000",
+        "description": "Pumps and compressors"
+       },
+       {
+        "scheme": "CPV",
+        "id": "43134100",
+        "description": "Submersible pumps"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKD4",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "5"
+     },
+     {
+      "id": "6",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "34114300",
+        "description": "Welfare vehicles"
+       },
+       {
+        "scheme": "CPV",
+        "id": "44211100",
+        "description": "Modular and portable buildings"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45212413",
+        "description": "Short-stay accommodation construction work"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKD4",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "6"
+     },
+     {
+      "id": "7",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "34100000",
+        "description": "Motor vehicles"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKD4",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "7"
+     }
+    ],
+    "value": {
+     "amountGross": 13920000,
+     "amount": 11600000,
+     "currency": "GBP"
+    },
+    "procurementMethod": "open",
+    "procurementMethodDetails": "Open procedure",
+    "mainProcurementCategory": "services",
+    "aboveThreshold": true,
+    "techniques": {
+     "hasFrameworkAgreement": true,
+     "frameworkAgreement": {
+      "method": "withAndWithoutReopeningCompetition",
+      "type": "closed",
+      "description": "The commercial approach will be based on a rate card pricing structure, including hourly, daily, weekly and 4 weekly inclusive hire rates, and clearly defined additional costs.\nThe framework will enable Direct award from a rate card this will be the main route / method of ordering. The framework will also facilitate Mini-competition for non-core items not provided for on the rate card, off-schedule, long-duration or project bundles."
+     }
+    },
+    "submissionMethodDetails": "Please upload your response to  the Fusion Supplier Portal - Lancashire County Council\nUsing the link below \nhttps://www.lancashire.gov.uk/fusion-supplier-portal/",
+    "submissionTerms": {
+     "electronicSubmissionPolicy": "allowed",
+     "languages": [
+      "en"
+     ]
+    },
+    "tenderPeriod": {
+     "endDate": "2027-01-15T12:00:00Z"
+    },
+    "enquiryPeriod": {
+     "endDate": "2026-12-30T23:59:59Z"
+    },
+    "awardPeriod": {
+     "endDate": "2027-02-19T23:59:59Z"
+    },
+    "lots": [
+     {
+      "id": "1",
+      "title": "Non-Operated Plant",
+      "description": "The specification is provided within the Tender ITT for this Lot",
+      "status": "active",
+      "value": {
+       "amountGross": 2304000,
+       "amount": 1920000,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality & Technical",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "contractPeriod": {
+       "startDate": "2027-03-26T00:00:00Z",
+       "endDate": "2031-03-25T23:59:59Z"
+      }
+     },
+     {
+      "id": "2",
+      "title": "Operated Plant",
+      "description": "The specification is provided within the Tender ITT for Lot 2",
+      "status": "active",
+      "value": {
+       "amountGross": 2640000,
+       "amount": 2200000,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality & Technical",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "contractPeriod": {
+       "startDate": "2027-03-26T00:00:00Z",
+       "endDate": "2031-03-25T23:59:59Z"
+      }
+     },
+     {
+      "id": "3",
+      "title": "Operated Vehicles",
+      "description": "The specification is provided within the Tender ITT for  Lot 3",
+      "status": "active",
+      "value": {
+       "amountGross": 3360000,
+       "amount": 2800000,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality & Technical",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "contractPeriod": {
+       "startDate": "2027-03-26T00:00:00Z",
+       "endDate": "2031-03-25T23:59:59Z"
+      }
+     },
+     {
+      "id": "4",
+      "title": "Non-Operated Vehicles",
+      "description": "The specification is provided within the Tender ITT for Lot 4",
+      "status": "active",
+      "value": {
+       "amountGross": 2136000,
+       "amount": 1780000,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality & Technical",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "contractPeriod": {
+       "startDate": "2027-03-26T00:00:00Z",
+       "endDate": "2031-03-25T23:59:59Z"
+      }
+     },
+     {
+      "id": "5",
+      "title": "Specialised Pumps",
+      "description": "The specification is provided within the Tender ITT for Lot 5",
+      "status": "active",
+      "value": {
+       "amountGross": 216000,
+       "amount": 180000,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality & Technical",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "contractPeriod": {
+       "startDate": "2027-03-26T00:00:00Z",
+       "endDate": "2031-03-25T23:59:59Z"
+      }
+     },
+     {
+      "id": "6",
+      "title": "Welfare",
+      "description": "The specification is provided within the Tender ITT for Lot 6",
+      "status": "active",
+      "value": {
+       "amountGross": 1824000,
+       "amount": 1520000,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality & Technical",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "contractPeriod": {
+       "startDate": "2027-03-26T00:00:00Z",
+       "endDate": "2031-03-25T23:59:59Z"
+      }
+     },
+     {
+      "id": "7",
+      "title": "Specialist Vehicles, including coach-built and specialist build vans",
+      "description": "The specification is provided within the Tender ITT for Lot 7\nSpecialist Vehicles, including coach-built and gritting vehicles",
+      "status": "active",
+      "value": {
+       "amountGross": 1440000,
+       "amount": 1200000,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality & Technical",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "contractPeriod": {
+       "startDate": "2027-03-26T00:00:00Z",
+       "endDate": "2031-03-25T23:59:59Z"
+      }
+     }
+    ],
+    "lotDetails": {
+     "awardCriteria": {
+      "description": "The Authority is seeking to establish a Framework Agreement (Framework) with the successful Tenderer(s).\nSuppliers may tender for one or more Lots. The Authority intends to appoint a specified number of suppliers to each Lot as detailed below to maintain resilience, availability, value for money and operational coverage across Lancashire.\nTenderers are invited to bid for all or any of the following Lots:\nLot 1 - Maximum number of suppliers to be appointed - 4\nLot 2 - Maximum number of suppliers to be appointed - 3\nLot 3 - Maximum number of suppliers to be appointed - 3\nLot 4 - Maximum number of suppliers to be appointed - 3\nLot 5 - Maximum number of suppliers to be appointed - 2\nLot 6 - Maximum number of suppliers to be appointed - 3\nLot 7 - Maximum number of suppliers to be appointed - 3"
+     }
+    },
+    "documents": [
+     {
+      "id": "conflictOfInterest",
+      "documentType": "conflictOfInterest",
+      "description": "Not published"
+     },
+     {
+      "id": "L-1",
+      "documentType": "biddingDocuments",
+      "description": "Link to opportunities page\nPlease use the link below to access the full tender documents\nhttps://www.lancashire.gov.uk/business/tenders-and-procurement/",
+      "url": "https://www.lancashire.gov.uk/business/tenders-and-procurement/"
+     },
+     {
+      "id": "112348-2026",
+      "documentType": "tenderNotice",
+      "noticeType": "UK4",
+      "description": "Tender notice on Find a Tender",
+      "url": "https://www.find-tender.service.gov.uk/Notice/112348-2026",
+      "datePublished": "2026-11-26T18:42:21Z",
+      "format": "text/html"
+     }
+    ]
+   },
+   "language": "en"
+  },
+  {
+   "ocid": "ocds-h6vhtk-07c521",
+   "buyerID": [],
+   "id": "112338-2026",
+   "tag": [
+    "tender"
+   ],
+   "date": "2026-11-26T17:56:44Z",
+   "initiationType": "tender",
+   "buyer": {
+    "id": "GB-PPON-PYPB-8737-VBHG",
+    "name": "South Tyneside Borough Council"
+   },
+   "tender": {
+    "id": "C9128",
+    "legalBasis": {
+     "id": "2023/54",
+     "scheme": "UKPGA",
+     "uri": "https://www.legislation.gov.uk/ukpga/2023/54/contents"
+    },
+    "title": "Supply and Installation of External Access/Exit Doors to Housing Plus Units",
+    "description": "South Tyneside Council is seeking to appoint a suitably qualified and experienced contractor to survey, manufacture, supply and install replacement external access and exit door sets at Housing Plus properties.\nThe requirement includes the removal and disposal of existing door sets, associated making good, and coordination with the Council's separately appointed access-control contractor where required.",
+    "status": "active",
+    "items": [
+     {
+      "id": "1",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "45421100",
+        "description": "Installation of doors and windows and related components"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45421131",
+        "description": "Installation of doors"
+       },
+       {
+        "scheme": "CPV",
+        "id": "50700000",
+        "description": "Repair and maintenance services of building installations"
+       },
+       {
+        "scheme": "CPV",
+        "id": "50800000",
+        "description": "Miscellaneous repair and maintenance services"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKC22",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "1"
+     }
+    ],
+    "value": {
+     "amountGross": 264000,
+     "amount": 220000,
+     "currency": "GBP"
+    },
+    "procurementMethod": "open",
+    "procurementMethodDetails": "Open procedure",
+    "mainProcurementCategory": "services",
+    "aboveThreshold": true,
+    "submissionMethodDetails": "Tenders must be submitted electronically via the Council's e-tendering portal - Open https://open-uk.org/",
+    "submissionTerms": {
+     "electronicSubmissionPolicy": "allowed",
+     "languages": [
+      "en"
+     ]
+    },
+    "tenderPeriod": {
+     "endDate": "2026-12-21T12:00:00Z"
+    },
+    "awardPeriod": {
+     "endDate": "2027-01-26T23:59:59Z"
+    },
+    "lots": [
+     {
+      "id": "1",
+      "status": "active",
+      "value": {
+       "amountGross": 264000,
+       "amount": 220000,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality",
+         "numbers": [
+          {
+           "number": 38,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 55,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "quality",
+         "name": "Quality",
+         "numbers": [
+          {
+           "number": 7,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "suitability": {
+       "sme": true
+      },
+      "contractPeriod": {
+       "startDate": "2027-01-26T00:00:00Z",
+       "endDate": "2029-01-25T23:59:59Z",
+       "maxExtentDate": "2031-01-25T23:59:59Z"
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "The contract has 2x12 month options to extend available, subject to satisfactory performance, continued requirement and budget availability."
+      },
+      "description": null
+     }
+    ],
+    "documents": [
+     {
+      "id": "conflictOfInterest",
+      "documentType": "conflictOfInterest",
+      "description": "Not published"
+     },
+     {
+      "id": "112338-2026",
+      "documentType": "tenderNotice",
+      "noticeType": "UK4",
+      "description": "Tender notice on Find a Tender",
+      "url": "https://www.find-tender.service.gov.uk/Notice/112338-2026",
+      "datePublished": "2026-11-26T17:56:44Z",
+      "format": "text/html"
+     }
+    ]
+   },
+   "language": "en"
+  },
+  {
+   "id": "112337-2026",
+   "tag": [
+    "tenderUpdate"
+   ],
+   "date": "2026-11-26T17:45:34Z",
+   "initiationType": "tender",
+   "ocid": "ocds-h6vhtk-07c51a",
+   "buyer": {
+    "id": "GB-PPON-PJVB-3262-VGVJ",
+    "name": "Cambridgeshire County Council"
+   },
+   "tender": {
+    "id": "ocds-h6vhtk-07c51a",
+    "legalBasis": {
+     "id": "2023/54",
+     "scheme": "UKPGA",
+     "uri": "https://www.legislation.gov.uk/ukpga/2023/54/contents"
+    },
+    "title": "26096 Clinical Waste Collection, Treatment and Disposal for Cambridgeshire County and District Councils",
+    "description": "Cambridgeshire County Council intends to appoint a single contractor to provide clinical and offensive waste collection, treatment and disposal services across the participating authority areas. \nThe scope of the contract includes: \n\u2022 Collection of clinical and offensive waste from residential properties. \n\u2022 Collection of sharps containers from nominated pharmacies. \n\u2022 Ad hoc collections from council depots and designated waste transfer stations. \n\u2022 Provision and replacement of appropriate waste sacks, sharps boxes and other containers. \n\u2022 Safe and compliant transportation, treatment and disposal of collected waste. \n\u2022 Accurate recording, weighing and allocation of waste quantities and associated charges to the relevant participating authorities. \nThe appointed contractor will be responsible for delivering a safe, reliable and flexible service that meets the requirements of the Specification and all applicable legal, environmental, health and safety obligations. \nThe contractor will also be required to maintain appropriate business continuity and contingency arrangements, accurate service records, auditable waste documentation, and effective reporting and contract management procedures. Performance will be monitored against the Key Performance Indicators (KPIs) set out in the Specification. \nThe service must be sufficiently flexible to accommodate changes in collection locations, frequencies, waste quantities and operational requirements throughout the contract period.",
+    "status": "active",
+    "items": [
+     {
+      "id": "1",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "90524000",
+        "description": "Medical waste services"
+       },
+       {
+        "scheme": "CPV",
+        "id": "90524100",
+        "description": "Clinical-waste collection services"
+       },
+       {
+        "scheme": "CPV",
+        "id": "90524200",
+        "description": "Clinical-waste disposal services"
+       },
+       {
+        "scheme": "CPV",
+        "id": "90524400",
+        "description": "Collection, transport and disposal of hospital waste"
+       }
+      ],
+      "relatedLot": "1"
+     }
+    ],
+    "value": {
+     "amountGross": 388800,
+     "currency": "GBP"
+    },
+    "procurementMethod": "open",
+    "procurementMethodDetails": "Open procedure",
+    "mainProcurementCategory": "services",
+    "aboveThreshold": true,
+    "submissionMethodDetails": "Bidders must submit their Tender via Intend. Only submissions made via Intend will be considered. Bidders will need to register with: https://sell2.in-tend.co.uk/cambridgeshire/home to access Cambridgeshire's tender portal. \n1. Register on Sell2 intend\n2. Access the procurement via the Cambridgeshire County Council company portal\n3. Search for current tender opportunities - this procurement is named: 26096 Clinical Waste Collection, Treatment and Disposal for Cambridgeshire County and District Councils\nBidders who experience technical difficulties when using Intend should contact the support desk on:\nEmail: [email]\nTel: [phone]\nSubmit a message via the website: https://sell2.in-tend.co.uk/cambridgeshire/contact-us",
+    "submissionTerms": {
+     "electronicSubmissionPolicy": "allowed",
+     "languages": [
+      "en"
+     ]
+    },
+    "tenderPeriod": {
+     "endDate": "2027-01-11T12:00:00+00:00"
+    },
+    "enquiryPeriod": {
+     "endDate": "2026-12-11T17:00:00+00:00"
+    },
+    "awardPeriod": {
+     "endDate": "2027-02-10T23:59:59+00:00"
+    },
+    "lots": [
+     {
+      "id": "1",
+      "status": "active",
+      "value": {
+       "amountGross": 388800,
+       "currency": "AED"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality",
+         "numbers": [
+          {
+           "number": 50,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 50,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "suitability": {
+       "sme": true,
+       "vcse": true
+      },
+      "contractPeriod": {
+       "startDate": "2027-04-01T00:00:00+01:00",
+       "endDate": "2030-03-31T23:59:59+01:00",
+       "maxExtentDate": "2031-03-31T23:59:59+01:00"
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "Period of twelve (12) months, subject to the mutual written agreement of the Authority and the successful bidder"
+      },
+      "description": null
+     }
+    ],
+    "documents": [
+     {
+      "id": "conflictOfInterest",
+      "documentType": "conflictOfInterest",
+      "description": "Not published"
+     },
+     {
+      "id": "112337-2026",
+      "documentType": "tenderNotice",
+      "noticeType": "UK4",
+      "description": "Tender notice on Find a Tender",
+      "url": "https://www.find-tender.service.gov.uk/Notice/112337-2026",
+      "datePublished": "2026-11-26T17:45:34Z",
+      "format": "text/html"
+     }
+    ]
+   },
+   "language": "en"
+  },
+  {
+   "ocid": "ocds-h6vhtk-07c51a",
+   "id": "112327-2026",
+   "tag": [
+    "tender"
+   ],
+   "date": "2026-11-26T17:27:32Z",
+   "initiationType": "tender",
+   "buyer": {
+    "id": "GB-PPON-PJVB-3262-VGVJ",
+    "name": "Cambridgeshire County Council"
+   },
+   "tender": {
+    "id": "ocds-h6vhtk-07c51a",
+    "legalBasis": {
+     "id": "2023/54",
+     "scheme": "UKPGA",
+     "uri": "https://www.legislation.gov.uk/ukpga/2023/54/contents"
+    },
+    "title": "26096 Clinical Waste Collection, Treatment and Disposal for Cambridgeshire County and District Councils",
+    "description": "Cambridgeshire operates under a two-tier local government structure, with district and city councils responsible for clinical waste collections and Cambridgeshire County Council responsible for the treatment and disposal of the resulting waste. The procurement seeks to establish a coordinated service for the collection, treatment and disposal of clinical and offensive waste, ensuring continuity of service, compliance with relevant legislation and environmental requirements, and the safe and effective management of waste throughout the contract term.",
+    "status": "active",
+    "items": [
+     {
+      "id": "1",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "90524000",
+        "description": "Medical waste services"
+       },
+       {
+        "scheme": "CPV",
+        "id": "90524100",
+        "description": "Clinical-waste collection services"
+       },
+       {
+        "scheme": "CPV",
+        "id": "90524200",
+        "description": "Clinical-waste disposal services"
+       },
+       {
+        "scheme": "CPV",
+        "id": "90524400",
+        "description": "Collection, transport and disposal of hospital waste"
+       }
+      ],
+      "relatedLot": "1"
+     }
+    ],
+    "value": {
+     "amountGross": 388800,
+     "currency": "GBP"
+    },
+    "procurementMethod": "open",
+    "procurementMethodDetails": "Open procedure",
+    "mainProcurementCategory": "services",
+    "aboveThreshold": true,
+    "submissionMethodDetails": "Bidders must submit their Tender via Intend. Only submissions made via Intend will be considered. Bidders will need to register with: https://sell2.in-tend.co.uk/cambridgeshire/home to access Cambridgeshire's tender portal. \n1. Register on Sell2 intend\n2. Access the procurement via the Cambridgeshire County Council company portal\n3. Search for current tender opportunities - this procurement is named: 26096 Clinical Waste Collection, Treatment and Disposal for Cambridgeshire County and District Councils\nBidders who experience technical difficulties when using Intend should contact the support desk on:\nEmail: [email]\nTel: [phone]\nSubmit a message via the website: https://sell2.in-tend.co.uk/cambridgeshire/contact-us",
+    "submissionTerms": {
+     "electronicSubmissionPolicy": "allowed",
+     "languages": [
+      "en"
+     ]
+    },
+    "tenderPeriod": {
+     "endDate": "2027-01-11T12:00:00+00:00"
+    },
+    "enquiryPeriod": {
+     "endDate": "2026-12-11T17:00:00+00:00"
+    },
+    "awardPeriod": {
+     "endDate": "2027-02-10T23:59:59+00:00"
+    },
+    "lots": [
+     {
+      "id": "1",
+      "status": "active",
+      "value": {
+       "amountGross": 388800,
+       "currency": "AED"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality",
+         "numbers": [
+          {
+           "number": 50,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 50,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "suitability": {
+       "sme": true,
+       "vcse": true
+      },
+      "contractPeriod": {
+       "startDate": "2027-04-01T00:00:00+01:00",
+       "endDate": "2030-03-31T23:59:59+01:00",
+       "maxExtentDate": "2031-03-31T23:59:59+01:00"
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "Period of twelve (12) months, subject to the mutual written agreement of the Authority and the successful bidder"
+      },
+      "description": null
+     }
+    ],
+    "documents": [
+     {
+      "id": "conflictOfInterest",
+      "documentType": "conflictOfInterest",
+      "description": "Not published"
+     },
+     {
+      "id": "112327-2026",
+      "documentType": "tenderNotice",
+      "noticeType": "UK4",
+      "description": "Tender notice on Find a Tender",
+      "url": "https://www.find-tender.service.gov.uk/Notice/112327-2026",
+      "datePublished": "2026-11-26T17:27:32Z",
+      "format": "text/html"
+     }
+    ]
+   },
+   "language": "en"
+  },
+  {
+   "id": "112322-2026",
+   "tag": [
+    "tenderCancellation"
+   ],
+   "date": "2026-11-26T17:14:26Z",
+   "initiationType": "tender",
+   "ocid": "ocds-h6vhtk-07b670",
+   "tender": {
+    "id": "CURO - 00000410",
+    "legalBasis": {
+     "id": "2023/54",
+     "scheme": "UKPGA",
+     "uri": "https://www.legislation.gov.uk/ukpga/2023/54/contents"
+    },
+    "title": "Windows and Doors (Watermead, Riverside, Kingsmead)",
+    "status": "cancelled",
+    "lots": [
+     {
+      "id": "1",
+      "status": "cancelled"
+     }
+    ],
+    "documents": [
+     {
+      "id": "112322-2026",
+      "documentType": "tenderCancellationNotice",
+      "noticeType": "UK12",
+      "description": "Procurement termination notice on Find a Tender",
+      "url": "https://www.find-tender.service.gov.uk/Notice/112322-2026",
+      "datePublished": "2026-11-26T17:14:26Z",
+      "format": "text/html"
+     }
+    ]
+   },
+   "awards": [
+    {
+     "id": "1",
+     "status": "cancelled",
+     "finalStatusDate": "2026-11-26T00:00:00Z",
+     "relatedLots": [
+      "1"
+     ]
+    }
+   ],
+   "language": "en"
+  },
+  {
+   "id": "112365-2026",
+   "tag": [
+    "award",
+    "contract"
+   ],
+   "date": "2026-11-26T23:36:12Z",
+   "initiationType": "tender",
+   "ocid": "ocds-h6vhtk-0510f8",
+   "buyer": {
+    "id": "GB-PPON-PBZB-4962-TVLR",
+    "name": "Crown Commercial Service"
+   },
+   "tender": {
+    "id": "RM6370",
+    "legalBasis": {
+     "id": "2023/54",
+     "scheme": "UKPGA",
+     "uri": "https://www.legislation.gov.uk/ukpga/2023/54/contents"
+    },
+    "amendments": [
+     {
+      "date": "2026-11-26T00:00:00+01:00",
+      "id": "112365-2026"
+     }
+    ],
+    "title": "Space Technology Solutions",
+    "documents": [
+     {
+      "id": "112365-2026",
+      "documentType": "awardNotice",
+      "noticeType": "UK15",
+      "description": "Dynamic market modification notice on Find a Tender",
+      "url": "https://www.find-tender.service.gov.uk/Notice/112365-2026",
+      "datePublished": "2026-11-26T23:36:12Z",
+      "format": "text/html"
+     }
+    ]
+   },
+   "awards": [
+    {
+     "id": "3",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "4",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "40",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "43",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "51",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "52",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "53",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "56",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "57",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "62",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "66",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "68",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "69",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "80",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "81",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "83",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "90",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "94",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "95",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "100",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "101",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "102",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    },
+    {
+     "id": "106",
+     "amendments": [
+      {
+       "id": "112365-2026"
+      }
+     ]
+    }
+   ],
+   "language": "en"
+  },
+  {
+   "ocid": "ocds-h6vhtk-07c5b7",
+   "id": "112584-2026",
+   "date": "2026-11-27T12:58:27Z",
+   "tag": [
+    "tender"
+   ],
+   "description": "SPD will be scored on a pass/fail basis.\nQuestion scoring methodology for Award Criteria outlined in Invitation to Tender.\n0 - Unacceptable. Nil or inadequate response. Fails to demonstrate an ability to meet the requirement.\n1 - Poor. Response is partially relevant but generally poor. The response addresses some elements of the requirement but contains insufficient/limited detail or explanation to demonstrate how the requirement will be fulfilled.\n2 - Acceptable. Response is relevant and acceptable. The response addresses a broad understanding of the requirement but may lack details on how the requirement will be fulfilled in certain areas.\n3 - Good. Response is relevant and good. The response is sufficiently detailed to demonstrate a good understanding and provides details on how the requirements will be fulfilled.\n4 - Excellent. Response is completely relevant and excellent overall. The response is comprehensive, unambiguous and demonstrates a thorough understanding of the requirement and provides details of how the requirement will be met in full.\nNOTE: To register your interest in this notice and obtain any additional information please visit the Public Contracts Scotland Web Site at https://www.publiccontractsscotland.gov.uk/Search/Search_Switch.aspx?ID=538689.\nThe buyer has indicated that it will accept electronic responses to this notice via the Postbox facility. A user guide is available at https://www.publiccontractsscotland.gov.uk/sitehelp/help_guides.aspx.\nSuppliers are advised to allow adequate time for uploading documents and to dispatch the electronic response well in advance of the closing time to avoid any last minute problems.\nNOTE: To register your interest in this notice and obtain any additional information please visit the Public Contracts Scotland Web Site at https://www.publiccontractsscotland.gov.uk/Search/Search_Switch.aspx?ID=849644.\nThe buyer has indicated that it will accept electronic responses to this notice via the Postbox facility. A user guide is available at https://www.publiccontractsscotland.gov.uk/sitehelp/help_guides.aspx.\nSuppliers are advised to allow adequate time for uploading documents and to dispatch the electronic response well in advance of the closing time to avoid any last minute problems.\n(SC Ref:849644)\nDownload the ESPD document here: https://www.publiccontractsscotland.gov.uk/ESPD/ESPD_Download.aspx?id=849644",
+   "initiationType": "tender",
+   "tender": {
+    "id": "CASE/693111",
+    "legalBasis": {
+     "id": "32014L0024",
+     "scheme": "CELEX"
+    },
+    "title": "Personal Protective Equipment Framework",
+    "status": "active",
+    "classification": {
+     "scheme": "CPV",
+     "id": "35113400",
+     "description": "Protective and safety clothing"
+    },
+    "mainProcurementCategory": "goods",
+    "description": "The Scottish Government, acting through Marine Directorate, invites tenders for a Framework Agreement for the supply of personal protective equipment (PPE) as part of Marine Directorate\u2019s commitment to meeting health and safety requirements for its staff.\nThis will be a single party supply Framework agreement.",
+    "value": {
+     "amount": 700000.0,
+     "currency": "GBP"
+    },
+    "lots": [
+     {
+      "id": "1",
+      "description": "The Scottish Government, acting through Marine Directorate, invites tenders for a Framework Agreement for the supply of personal protective equipment (PPE) as part of Marine Directorate\u2019s commitment to meeting health and safety requirements for its staff.\nThis will be a single party supply Framework agreement.\nA PPE framework is currently being set up for our Marine Offshore staff incorporating uniforms and offshore equipment. This framework will cover the requirements of our Marine Onshore Operations and Science staff.\nMarine Onshore Operations work with the Marine Offshore Operations and offer marine and fisheries surveillance, enforcement and legislative functions, with the aim of encouraging a compliant industry. Our Science team is responsible for providing robust science, research, advice and management in the fields of marine and freshwater fisheries, aquaculture, renewable energy, climate change, biodiversity and the environment.",
+      "awardCriteria": {
+       "criteria": [
+        {
+         "name": "Understanding and Delivery of Requirements",
+         "type": "quality",
+         "description": "35"
+        },
+        {
+         "name": "Staff Competence. Knowledge and Experience",
+         "type": "quality",
+         "description": "20"
+        },
+        {
+         "name": "Mobilisation",
+         "type": "quality",
+         "description": "15"
+        },
+        {
+         "name": "Contract Management",
+         "type": "quality",
+         "description": "15"
+        },
+        {
+         "name": "Community Benefits",
+         "type": "quality",
+         "description": "5"
+        },
+        {
+         "name": "Climate Emergency",
+         "type": "quality",
+         "description": "5"
+        },
+        {
+         "name": "Fair Work First",
+         "type": "quality",
+         "description": "5"
+        },
+        {
+         "type": "price",
+         "description": "30"
+        }
+       ]
+      },
+      "contractPeriod": {
+       "startDate": "2027-04-01T00:00:00+01:00",
+       "endDate": "2029-03-31T23:59:59+01:00"
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "A 24 month renewal option will be available until 31 March 2031."
+      },
+      "submissionTerms": {
+       "variantPolicy": "notAllowed",
+       "electronicCataloguePolicy": "required"
+      },
+      "hasOptions": false,
+      "status": "active"
+     }
+    ],
+    "items": [
+     {
+      "id": "1",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "18100000",
+        "description": "Occupational clothing, special workwear and accessories"
+       },
+       {
+        "scheme": "CPV",
+        "id": "18110000",
+        "description": "Occupational clothing"
+       },
+       {
+        "scheme": "CPV",
+        "id": "18113000",
+        "description": "Industrial clothing"
+       },
+       {
+        "scheme": "CPV",
+        "id": "18220000",
+        "description": "Weatherproof clothing"
+       },
+       {
+        "scheme": "CPV",
+        "id": "18221000",
+        "description": "Waterproof clothing"
+       },
+       {
+        "scheme": "CPV",
+        "id": "18222000",
+        "description": "Corporate clothing"
+       },
+       {
+        "scheme": "CPV",
+        "id": "18000000",
+        "description": "Clothing, footwear, luggage articles and accessories"
+       },
+       {
+        "scheme": "CPV",
+        "id": "18143000",
+        "description": "Protective gear"
+       },
+       {
+        "scheme": "CPV",
+        "id": "18130000",
+        "description": "Special workwear"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKM"
+       }
+      ],
+      "deliveryLocation": {
+       "description": "Used by staff around Scotland and for offshore activities."
+      },
+      "relatedLot": "1"
+     }
+    ],
+    "submissionMethod": [
+     "electronicSubmission"
+    ],
+    "submissionMethodDetails": "http://www.publiccontractsscotland.gov.uk",
+    "selectionCriteria": {
+     "criteria": [
+      {
+       "type": "economic",
+       "description": "a)\tAppropriate insurance levels as stipulated in 4B.5.\nb)\tDemonstration of a Current Ratio of greater than 0.8.",
+       "minimum": "4B5: It is a requirement of this contract that bidders hold or can commit to obtain prior to the commencement of any subsequently awarded contract, the types of insurance indicated below:\nEmployers (Compulsory) Liability Insurance = In accordance with the legal obligation for the time being enforced.\nPublic Liability Insurance = 10,000,000 GBP\nProduct Liability Insurance = 10,000,000 GBP\nProfessional Indemnity Insurance = 1,000,000 GBP\n4B6: Bidders must demonstrate a Current Ratio of greater than 0.8.\nCurrent Ratio will be calculated as follows: net current assets divided by net current liabilities.",
+       "appliesTo": [
+        "supplier"
+       ]
+      },
+      {
+       "type": "technical",
+       "description": "a)\tRecent examples demonstrating relevant experience to deliver goods or services.\nb)\tDetails of staffing resources and facilities available.\nc)\tDetails of technical facilities.\nd)\tEnvironmental Management\ne)\tTechnical equipment, tools and plant\nf)\tSubcontracting.",
+       "minimum": "4C1.2: Bidders will be required to provide three examples over the last five years that demonstrate that they have the relevant experience to deliver the services/supplies as described in the Contract Notice or the relevant section of the site notice.\n4C2.1: Bidders will be required to provide details of staff resources the bidder can call upon in relation to this procurement exercise.\n4C3b: Bidders will be required to provide details of the technical facilities.\n4C4: Bidders are required to provide confirmation that they have (or have access to) the relevant supply chain management and tracking systems to ensure a resilient and sustainable supply chain.\nBidders are required to provide confirmation that they have systems in place to pay sub-contractors through the supply chain promptly and effectively.\nBidders should provided their standard payment terms.\nBidders should confirm that >95% of all supply invoices being paid on time.\n4C5. Bidder will be requested to provide an opportunity for the bidder to check on technical capacity of the bidder and on their quality measures.\n4C7: Bidders will be required to confirm  what environmental management measures they will employ.\n4C9: Bidders should provide details of relevant tools, plant or technical equipment available to you in relation to this procurement exercise. For desk based activities, this may also relate to IT capability.\n4C10: Bidders will be required to confirm that whether they intend to subcontract and if so, for what proportion of the contract.\nQuality Management Procedures\n1. The bidder must hold a UKAS (or equivalent) accredited independent third party certificate of compliance in accordance with BS EN ISO 9001 (or equivalent).\nOR\n2. The bidder must have the following:\nA documented policy regarding quality management. The policy must set out the responsibilities for quality management demonstrating that the bidder has and continues to implement a quality management policy that is authorised by their Chief Executive, or equivalent, and is periodically reviewed at a senior management level. The policy must be relevant to the nature and scale of the work to be undertaken and set out responsibilities for quality management throughout the organisation.",
+       "appliesTo": [
+        "supplier"
+       ]
+      }
+     ]
+    },
+    "otherRequirements": {
+     "requiresStaffNamesAndQualifications": true
+    },
+    "procurementMethod": "open",
+    "procurementMethodDetails": "Open procedure",
+    "techniques": {
+     "hasFrameworkAgreement": true,
+     "frameworkAgreement": {
+      "maximumParticipants": 1
+     }
+    },
+    "coveredBy": [
+     "GPA"
+    ],
+    "tenderPeriod": {
+     "endDate": "2027-01-13T12:00:00Z"
+    },
+    "submissionTerms": {
+     "languages": [
+      "en"
+     ],
+     "bidValidityPeriod": {
+      "durationInDays": 180
+     }
+    },
+    "awardPeriod": {
+     "startDate": "2027-01-13T12:00:00Z"
+    },
+    "bidOpening": {
+     "date": "2027-01-13T12:00:00Z",
+     "address": {
+      "streetAddress": "Aberdeen"
+     }
+    },
+    "hasRecurrence": true,
+    "contractTerms": {
+     "hasElectronicOrdering": true,
+     "electronicInvoicingPolicy": "allowed",
+     "hasElectronicPayment": true
+    },
+    "recurrence": {
+     "description": "October 2030."
+    }
+   },
+   "buyer": {
+    "id": "GB-FTS-92288",
+    "name": "Scottish Government"
+   },
+   "links": [
+    {
+     "rel": "canonical",
+     "href": "https://api.publiccontractsscotland.gov.uk/v1/Notice?id=ocds-r6ebe6-0000849644"
+    }
+   ],
+   "language": "en"
+  },
+  {
+   "ocid": "ocds-h6vhtk-07c31a",
+   "id": "111450-2026",
+   "date": "2026-11-25T10:07:48Z",
+   "tag": [
+    "tender"
+   ],
+   "description": "Please note that it is an essential requirement of the procurement process that Tenderers fully complete and submit a satisfactory Single\nProcurement Document (SPD) (Scotland) and satisfy all requirements specified or referred to in the Contract Notice.\nThe Council is not and shall not be under any obligation to award a contract and shall be at liberty to abandon the procurement exercise at\nany time including any time after submission and evaluation of Tenders.\nThe Contract shall be subject to Scots Law and the jurisdiction of the Scottish Courts.\nGBP means Great British Pounds.\nNOTE: To register your interest in this notice and obtain any additional information please visit the Public Contracts Scotland Web Site at https://www.publiccontractsscotland.gov.uk/Search/Search_Switch.aspx?ID=846861.\nThe buyer has indicated that it will accept electronic responses to this notice via the Postbox facility. A user guide is available at https://www.publiccontractsscotland.gov.uk/sitehelp/help_guides.aspx.\nSuppliers are advised to allow adequate time for uploading documents and to dispatch the electronic response well in advance of the closing time to avoid any last minute problems.\nA sub-contract clause has been included in this contract. For more information see: http://www.publiccontractsscotland.gov.uk/info/InfoCentre.aspx?ID=2363\nCommunity benefits are included in this requirement. For more information see: https://www.gov.scot/policies/public-sector-procurement/community-benefits-in-procurement/\nA summary of the expected community benefits has been provided as follows:\nCommunity benefits are not included as a scored award criterion. Tenderers are nevertheless invited to identify any proportionate community benefits they may be able to deliver through Call-off Contracts, including employment, training, skills development and opportunities for underrepresented groups. Any offered commitments accepted by the Council may be incorporated into the relevant Call-off Contract.\n(SC Ref:846861)\nDownload the ESPD document here: https://www.publiccontractsscotland.gov.uk/ESPD/ESPD_Download.aspx?id=846861",
+   "initiationType": "tender",
+   "tender": {
+    "id": "I/26/26",
+    "legalBasis": {
+     "id": "32014L0024",
+     "scheme": "CELEX"
+    },
+    "title": "PROVISION OF DRY DOCKING FACILITIES FOR REFIT/MAINTENANCE AND ASSOCIATED SERVICES OF MARINE VESSELS",
+    "status": "active",
+    "classification": {
+     "scheme": "CPV",
+     "id": "50246100",
+     "description": "Dry-docking services"
+    },
+    "mainProcurementCategory": "services",
+    "description": "The Council intends to establish a multi-supplier Framework Agreement for the provision of dry-docking facilities, refit, maintenance and associated services for the Council\u2019s fleet of ferries, tugs and any additional vessels added to the fleet during the Framework Agreement.",
+    "value": {
+     "amount": 6000000,
+     "currency": "GBP"
+    },
+    "lots": [
+     {
+      "id": "1",
+      "description": "Open Procedure in accordance with Regulation 28 of the Public Contracts (Scotland) Regulations 2015.  The procedure is intended to result in the Council entering into a Multi-Supplier Framework Agreement with the successful Tenderers, from whom subsequent Call-off Contract(s) for Services shall be made.",
+      "awardCriteria": {
+       "criteria": [
+        {
+         "name": "Quality Submission",
+         "type": "quality",
+         "description": "25"
+        },
+        {
+         "type": "price",
+         "description": "75"
+        }
+       ]
+      },
+      "contractPeriod": {
+       "durationInDays": 1080
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "extend the Framework Agreement for one further period of up to 12 months."
+      },
+      "submissionTerms": {
+       "variantPolicy": "notAllowed"
+      },
+      "hasOptions": false,
+      "status": "active"
+     }
+    ],
+    "items": [
+     {
+      "id": "1",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "50246100",
+        "description": "Dry-docking services"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKM66"
+       }
+      ],
+      "relatedLot": "1"
+     }
+    ],
+    "submissionMethod": [
+     "electronicSubmission"
+    ],
+    "submissionMethodDetails": "http://www.publiccontractsscotland.gov.uk",
+    "communication": {
+     "atypicalToolUrl": "http://www.publiccontractsscotland.gov.uk"
+    },
+    "selectionCriteria": {
+     "criteria": [
+      {
+       "type": "suitability",
+       "description": "Quality Management\nTenderers must demonstrate that they have appropriate documented quality management arrangements relevant to marine dry-docking, repair and refit activities. ISO 9001 certification, or equivalent quality management measures, will be accepted.\nHealth and Safety Management\nTenderers must demonstrate appropriate documented health and safety management arrangements relevant to marine dry-docking and vessel repair activities, including arrangements for risk assessment and control of significant operational hazards.\nEnvironmental Management\nTenderers must demonstrate appropriate environmental management arrangements relevant to marine dry-docking, repair and refit activities, including waste management, pollution prevention and hazardous substance controls. ISO 14001 certification, or equivalent environmental management measures, will be accepted.",
+       "appliesTo": [
+        "supplier"
+       ]
+      },
+      {
+       "type": "economic",
+       "description": "Full financial statements for the last 3 financial years available.  Where accounts are not in the English, the Tenderer must provide certified extracts in the English language. Evidence of Employers Liability Insurance with a minimum limit of indemnity of 10,000,000 (ten million) GBP, and;\nEvidence of Public Liability Insurance with a minimum limit of indemnity of 5,000,000 (five million) GBP.",
+       "appliesTo": [
+        "supplier"
+       ]
+      },
+      {
+       "type": "technical",
+       "description": "Provide two relevant examples from the previous three years of experience in the provision of drydocking facilities and/or marine vessel maintenance, repair or refit services of vessels of a comparable nature to vessels mentioned in this Framework Agreement.\nTechnical Facilities and Equipment: The tenderer must have access to suitable docking facilities, equipment and resources to undertake the services offered under this Framework Agreement for at least one of the vessel types included in Appendix 1",
+       "minimum": "Facilities must be within three (3) days steaming from the port of Lerwick, Shetland.",
+       "appliesTo": [
+        "supplier"
+       ]
+      }
+     ]
+    },
+    "procurementMethod": "open",
+    "procurementMethodDetails": "Open procedure",
+    "techniques": {
+     "hasFrameworkAgreement": true,
+     "frameworkAgreement": {
+      "maximumParticipants": 5
+     }
+    },
+    "coveredBy": [
+     "GPA"
+    ],
+    "tenderPeriod": {
+     "endDate": "2027-01-11T12:00:00Z"
+    },
+    "submissionTerms": {
+     "languages": [
+      "en"
+     ]
+    },
+    "awardPeriod": {
+     "startDate": "2027-01-11T12:00:00Z"
+    },
+    "bidOpening": {
+     "date": "2027-01-11T12:00:00Z",
+     "address": {
+      "streetAddress": "8 North Ness Business Park, Lerwick, Shetland, ZE1 0LZ"
+     }
+    },
+    "hasRecurrence": false,
+    "contractTerms": {
+     "electronicInvoicingPolicy": "allowed",
+     "hasElectronicPayment": true
+    }
+   },
+   "buyer": {
+    "id": "GB-FTS-71681",
+    "name": "Shetland Islands Council"
+   },
+   "links": [
+    {
+     "rel": "canonical",
+     "href": "https://api.publiccontractsscotland.gov.uk/v1/Notice?id=ocds-r6ebe6-0000846861"
+    }
+   ],
+   "language": "en"
+  }
+ ],
+ "links": {
+  "next": "x"
+ }
+}

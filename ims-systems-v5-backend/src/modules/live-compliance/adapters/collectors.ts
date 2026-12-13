@@ -10,7 +10,7 @@
 import { getAuditModel } from "../../audits/repositories/audit.model";
 import { getControlEvidenceModel } from "../../compliance/repositories/control-evidence.model";
 import { getControlStatusModel } from "../../compliance/repositories/control-status.model";
-import { getDocumentTreeModel } from "../../document-management/repositories/document-tree.model";
+import { listReviewableDocuments } from "../../document-management/lib/review-state";
 import {
   daysUntil as aslDaysUntil,
   expiredDocs,
@@ -24,6 +24,9 @@ import { createAslSettingsRepository } from "../../supplier/repositories/asl-set
 import { createAslSupplierRepository } from "../../supplier/repositories/asl-supplier.repository";
 import type { AslSettings, AslSupplier } from "../../supplier/types";
 import { getTenderCertificateModel } from "../../tender/repositories/tender-certificate.model";
+import { getTenderQuestionnaireModel } from "../../tender/repositories/tender-questionnaire.model";
+import { getTenderSettingsModel } from "../../tender/repositories/tender-settings.model";
+import { resolveTenderRoute, type TenderV2Env } from "../../tender/lib/tender-v2";
 import { buildSchedule } from "../../inventory/lib/inventory-rules";
 import { createInventoryAssetRepository } from "../../inventory/repositories/inventory-asset.repository";
 import { createInventorySettingsRepository } from "../../inventory/repositories/inventory-settings.repository";
@@ -32,11 +35,15 @@ import { getKpiObjectiveModel } from "../../kpi-objectives/repositories/kpi-obje
 import { getManagementReviewModel } from "../../management-reviews/repositories/management-review.model";
 import { mergeReviewInputs } from "../../management-reviews/types";
 import { getRiskModel } from "../../risks/repositories/risk.model";
+import { getOfiModel } from "../../ofi/repositories/ofi.model";
+import { getTaskModel } from "../../tasks/repositories/task.model";
 import {
+  isTrainingSetUp,
   activePeople,
   findRole,
   gaps,
   matrixRow,
+  needsVerification,
 } from "../../training/lib/training-rules";
 import { createTrainingCompetencyRepository } from "../../training/repositories/training-competency.repository";
 import { createTrainingPersonRepository } from "../../training/repositories/training-person.repository";
@@ -57,6 +64,8 @@ import {
   type SuppliersSnapshot,
   type TrainingSnapshot,
 } from "../types";
+import { investigationState, standaloneIncidentClause } from "../../incidents/lib/incident-counts";
+import { isCalibrationCheck } from "../../inventory/lib/inventory-rules";
 
 const INTERVAL_MONTHS: Record<string, number> = {
   Monthly: 1,
@@ -116,15 +125,18 @@ export function trainingSnapshotFromModel(
   const now = new Date(`${today}T00:00:00Z`);
   const people = activePeople(M);
 
-  const booked = new Set(
-    (M.sessions || [])
-      .filter((s) => s.status === "Planned")
-      .flatMap((s) =>
-        s.attendees
-          .filter((pid) => s.rsvp?.[pid]?.status !== "declined")
-          .map((pid) => `${s.cid}:${pid}`)
-      )
-  );
+  // Earliest planned session per competency + person (declines excluded).
+  const booked = new Map<string, string>();
+  for (const s of M.sessions || []) {
+    if (s.status !== "Planned") continue;
+    for (const pid of s.attendees) {
+      if (s.rsvp?.[pid]?.status === "declined") continue;
+      const key = `${s.cid}:${pid}`;
+      const date = String(s.date ?? "").slice(0, 10);
+      const current = booked.get(key);
+      if (current === undefined || (date && date < current)) booked.set(key, date);
+    }
+  }
 
   const gapItems = gaps(M, now).map((g) => ({
     personId: g.person.id,
@@ -134,6 +146,7 @@ export function trainingSnapshotFromModel(
     state: g.st as TrainingSnapshot["gaps"][number]["state"],
     next: g.next,
     booked: booked.has(`${g.comp.id}:${g.person.id}`),
+    bookedFor: booked.get(`${g.comp.id}:${g.person.id}`) || null,
   }));
 
   const rolesInUse = new Map<string, { id: string; name: string }>();
@@ -171,9 +184,14 @@ export function trainingSnapshotFromModel(
   return {
     tracked: true,
     peopleCount: people.length,
+    setUp: isTrainingSetUp(M),
     gaps: gapItems.filter((g) => g.state !== "grace"),
     rolesWithoutRequirements: [...rolesInUse.values()],
     acknowledgements,
+    // R2: results nobody else has verified yet (still counted as in date).
+    awaitingVerification: (M.records || []).filter(
+      (r) => needsVerification(r) && !r.toVerify
+    ).length,
   };
 }
 
@@ -211,7 +229,8 @@ export function createInventorySnapshotCollector(): SnapshotCollectorPort {
             tag: r.tag,
             name: r.name,
             category: r.category,
-            measuring: r.category === "measuring",
+            // A calibration check makes it measuring equipment (L11).
+            measuring: isCalibrationCheck(r.checkName),
             stage: r.stage,
             checkName: r.checkName,
             basis: r.basis,
@@ -253,12 +272,16 @@ export function auditsSnapshotFromDocs(
   const audited: Partial<Record<LiveStandard, Set<string>>> = {};
   const planned: Partial<Record<LiveStandard, Set<string>>> = {};
   let lastCompletedOn: string | null = null;
+  const booked: AuditsSnapshot["booked"] = [];
 
   for (const audit of internal) {
     const done = Boolean(audit.completed?.status);
     const when = dayOf(done ? audit.completed?.on ?? audit.startDate : audit.startDate);
     if (done && when && (!lastCompletedOn || when > lastCompletedOn)) {
       lastCompletedOn = when;
+    }
+    if (!done && when) {
+      booked.push({ id: String(audit._id), reference: audit.reference, date: when });
     }
     const bucket = done ? audited : planned;
     if (done && when && when < yearAgo) continue;
@@ -302,6 +325,7 @@ export function auditsSnapshotFromDocs(
     planned: toRecord(planned),
     findings,
     findingsTracked,
+    booked: booked.sort((a, b) => a.date.localeCompare(b.date)),
   };
 }
 
@@ -394,7 +418,9 @@ type IncidentLean = {
   incidentType?: string | null;
   area?: string | null;
   resolved?: { status?: boolean } | null;
-  investigation?: { status?: string | null } | null;
+  investigation?: { status?: string | null; startedOn?: Date | null } | null;
+  priority?: string | null;
+  ownerId?: unknown;
 };
 
 /** Pure: incident docs → snapshot slice (exported for tests). */
@@ -404,16 +430,12 @@ export function incidentsSnapshotFromDocs(docs: IncidentLean[]): IncidentsSnapsh
     tracked: true,
     detailTracked,
     items: docs.map((d) => {
-      const status = d.investigation?.status;
-      // Legacy incidents (before investigation tracking) are treated as
-      // handled unless still unresolved — avoids nagging about old records.
-      // A resolved incident's resolution records the outcome → investigated.
-      const investigation: IncidentsSnapshot["items"][number]["investigation"] =
-        d.resolved?.status
-          ? "done"
-          : status === "done" || status === "in_progress" || status === "not_started"
-            ? status
-            : "in_progress";
+      // Same rule as the sidebar and the incidents page (L23): resolved is
+      // investigated; no recorded status on an open incident is not.
+      const investigation = investigationState({
+        resolved: Boolean(d.resolved?.status),
+        status: d.investigation?.status,
+      });
       return {
         id: String(d._id),
         reference: d.reference,
@@ -422,6 +444,10 @@ export function incidentsSnapshotFromDocs(docs: IncidentLean[]): IncidentsSnapsh
         occurredOn: dayOf(d.occurredOn ?? d.raisedOn ?? d.createdOn) ?? isoDay(),
         area: d.area?.trim() || null,
         investigation,
+        investigationStartedOn: dayOf(d.investigation?.startedOn ?? null),
+        priority: d.priority ?? null,
+        resolved: Boolean(d.resolved?.status),
+        ownerId: d.ownerId ? String(d.ownerId) : null,
       };
     }),
   };
@@ -432,10 +458,14 @@ export function createIncidentsSnapshotCollector(): SnapshotCollectorPort {
     async collect(organizationId) {
       const docs = (await getIncidentModel()
         .find(
-          { organizationId, deletedAt: null },
+          // The register's incidents only (L23): not those raised inside
+          // other modules, which the incidents page and sidebar leave out.
+          { organizationId, deletedAt: null, ...standaloneIncidentClause() },
           {
             reference: 1,
             title: 1,
+            priority: 1,
+            ownerId: 1,
             raisedOn: 1,
             createdOn: 1,
             occurredOn: 1,
@@ -456,6 +486,8 @@ export function createIncidentsSnapshotCollector(): SnapshotCollectorPort {
 
 type ReviewLean = {
   _id: unknown;
+  title?: string;
+  reference?: string;
   date: Date;
   interval: string;
   completed?: { status?: boolean; on?: Date | null } | null;
@@ -467,9 +499,11 @@ export function reviewsSnapshotFromDocs(
   docs: ReviewLean[],
   today: string
 ): ReviewsSnapshot {
+  // Held on the day it was completed, when recorded (L22).
   const completed = docs
     .filter((d) => d.completed?.status)
-    .map((d) => ({ d, day: dayOf(d.date)! }))
+    .map((d) => ({ d, day: dayOf(d.completed?.on ?? d.date)! }))
+    .filter((c) => c.day)
     .sort((a, b) => b.day.localeCompare(a.day));
   const upcoming = docs
     .filter((d) => !d.completed?.status)
@@ -477,6 +511,13 @@ export function reviewsSnapshotFromDocs(
     .sort((a, b) => a.day.localeCompare(b.day));
   const last = completed[0] ?? null;
   const next = upcoming.find((u) => u.day >= today) ?? upcoming[0] ?? null;
+  const overdue = upcoming
+    .filter((u) => u.day && u.day < today)
+    .map((u) => ({
+      id: String(u.d._id),
+      title: u.d.title || u.d.reference || "Management review",
+      date: u.day,
+    }));
   // The 9.3.2 inputs checklist of the next scheduled review.
   const inputs = next ? mergeReviewInputs(next.d.inputs) : [];
   return {
@@ -487,6 +528,7 @@ export function reviewsSnapshotFromDocs(
     inputsTracked: inputs.length > 0,
     inputs: inputs.map((i) => ({ key: i.key, label: i.label, ready: i.ready })),
     actions: [],
+    overdue,
   };
 }
 
@@ -497,7 +539,7 @@ export function createReviewsSnapshotCollector(): SnapshotCollectorPort {
         getManagementReviewModel()
           .find(
             { organizationId, deletedAt: null },
-            { date: 1, interval: 1, completed: 1, inputs: 1 }
+            { date: 1, interval: 1, completed: 1, inputs: 1, title: 1, reference: 1 }
           )
           .lean()
           .exec() as unknown as Promise<ReviewLean[]>,
@@ -546,24 +588,13 @@ export function createLegalSnapshotCollector(source: {
 export function createDocumentsSnapshotCollector(): SnapshotCollectorPort {
   return {
     async collect(organizationId) {
-      const docs = await getDocumentTreeModel()
-        .find(
-          {
-            organizationId,
-            deletedAt: null,
-            type: "document",
-            status: "Published",
-            "documentData.reviewDate": { $ne: null },
-          },
-          { name: 1, repositoryId: 1, "documentData.purpose": 1, "documentData.reviewDate": 1, "documentData.owners": 1 }
-        )
-        .lean()
-        .exec();
+      // R13: a document without its own date inherits its folder's.
+      const docs = await listReviewableDocuments(organizationId);
       return {
         documents: {
           tracked: true,
           items: docs.flatMap((d) => {
-            const reviewDate = dayOf(d.documentData?.reviewDate);
+            const reviewDate = dayOf(d.effectiveReviewDate);
             if (!reviewDate) return [];
             return [
               {
@@ -611,6 +642,14 @@ export function suppliersSnapshotFromAsl(
         } else if (next && aslDaysUntil(next, day) <= 30) {
           issues.push({ kind: "evalsoon", text: `Re-evaluation due ${formatIso(next)}`, docType: null, docId: null, due: next });
         }
+        // v2: the two ASL issues the brief did not show yet (asl-rules collectIssues).
+        const last = lastEval(sup);
+        if (last && last.score < 3) {
+          issues.push({ kind: "score", text: `Last evaluation scored ${last.score}, below 3.0`, docType: null, docId: null, due: null });
+        }
+        if (!sup.reqs) {
+          issues.push({ kind: "reqs", text: "Requirements to the supplier not recorded", docType: null, docId: null, due: null });
+        }
       }
       return {
         id: sup.id,
@@ -644,7 +683,7 @@ export function createCertificatesSnapshotCollector(): SnapshotCollectorPort {
   return {
     async collect(organizationId) {
       const certs = await getTenderCertificateModel()
-        .find({ organizationId }, { name: 1, standard: 1, expires: 1 })
+        .find({ organizationId }, { entityId: 1, name: 1, standard: 1, expires: 1 })
         .lean()
         .exec();
       return {
@@ -652,6 +691,7 @@ export function createCertificatesSnapshotCollector(): SnapshotCollectorPort {
           tracked: true,
           items: certs.map((c) => ({
             id: String(c._id),
+            entityId: c.entityId,
             name: c.name,
             standard: c.standard?.trim() || null,
             expires: dayOf(c.expires),
@@ -707,9 +747,164 @@ export function createEvidenceSnapshotCollector(): SnapshotCollectorPort {
   };
 }
 
+/** Open (not implemented) OFIs with owner and last change (L31). */
+export function createOfiSnapshotCollector(): SnapshotCollectorPort {
+  return {
+    async collect(organizationId) {
+      const rows = (await getOfiModel()
+        .find(
+          { organizationId, deletedAt: null, "implemented.status": { $ne: "Implemented" } },
+          { reference: 1, title: 1, ownerId: 1, updatedOn: 1, updatedAt: 1, createdOn: 1 }
+        )
+        .lean()
+        .exec()) as Array<{
+        _id: unknown;
+        reference?: string;
+        title?: string;
+        ownerId?: string | null;
+        updatedOn?: Date | null;
+        updatedAt?: Date | null;
+        createdOn?: Date | null;
+      }>;
+      return {
+        ofi: {
+          tracked: true,
+          items: rows.map((r) => ({
+            id: String(r._id),
+            reference: r.reference ?? "",
+            title: r.title ?? "",
+            ownerId: r.ownerId?.trim() || null,
+            lastUpdated: dayOf(r.updatedOn ?? r.updatedAt ?? r.createdOn ?? null),
+          })),
+        },
+      };
+    },
+  };
+}
+
+/**
+ * Tender v2 (N4): open bids, only for organisations on Tender v2. Others stay
+ * untracked, so the brief shows nothing new for the classic Tender Hub.
+ */
+export function createTendersSnapshotCollector(env: TenderV2Env): SnapshotCollectorPort {
+  return {
+    async collect(organizationId) {
+      const settings = await getTenderSettingsModel()
+        .findOne({ organizationId }, { v2: 1 })
+        .lean()
+        .exec();
+      const route = resolveTenderRoute({
+        env,
+        organizationId,
+        orgSetting: Boolean((settings as { v2?: boolean } | null)?.v2),
+      });
+      if (!route.v2) return { tenders: { tracked: false, items: [] } };
+      const [rows, certs] = await Promise.all([
+        getTenderQuestionnaireModel()
+          .find(
+            { organizationId, status: { $ne: "submitted" } },
+            { entityId: 1, buyer: 1, title: 1, due: 1, dates: 1, questions: 1, signoff: 1, requirements: 1 }
+          )
+          .lean()
+          .exec(),
+        getTenderCertificateModel()
+          .find({ organizationId }, { entityId: 1, name: 1, expires: 1 })
+          .lean()
+          .exec(),
+      ]);
+      const certDates = certs.flatMap((c) => {
+        const expires = dayOf(c.expires);
+        return expires ? [{ id: String(c._id), entityId: c.entityId, name: c.name, expires }] : [];
+      });
+      return {
+        tenders: {
+          tracked: true,
+          items: rows.map((r) => {
+            const questions = (r.questions ?? []) as Array<{ status?: string }>;
+            const dates = (r.dates ?? {}) as { deadline?: string | null };
+            const due = dayOf(r.due ?? dates.deadline ?? null);
+            const requirements = ((r as { requirements?: unknown[] }).requirements ?? []) as Array<{
+              level?: string;
+              status?: string;
+            }>;
+            return {
+              id: String(r.entityId),
+              buyer: r.buyer ?? "",
+              title: r.title ?? "",
+              due,
+              // v2 (tender-v2 tenderGaps): blockers ahead of the deadline.
+              cannotComply: requirements.filter((q) => q.level === "mandatory" && q.status === "no").length,
+              certificatesExpiring: due ? certDates.filter((c) => c.expires < due) : [],
+              blank: questions.filter((q) => q.status === "blank" || q.status === "needs-input").length,
+              allApproved: questions.length > 0 && questions.every((q) => q.status === "approved"),
+              signedOff: Boolean((r as { signoff?: unknown }).signoff),
+            };
+          }),
+        },
+      };
+    },
+  };
+}
+
+/* -------------------------------- Tasks ------------------------------- */
+
+/** At most this many overdue tasks feed the brief (most overdue first). */
+const TASK_LIMIT = 200;
+
+/** Open tasks past their due date, with their assignees (Action Centre v2). */
+export function createTasksSnapshotCollector(): SnapshotCollectorPort {
+  return {
+    async collect(organizationId, today) {
+      const rows = (await getTaskModel()
+        .find(
+          {
+            organizationId,
+            deletedAt: null,
+            status: { $ne: "Complete" },
+            dueDate: { $lt: new Date(`${today}T00:00:00Z`) },
+          },
+          { reference: 1, name: 1, dueDate: 1, assignees: 1, source: 1 }
+        )
+        .sort({ dueDate: 1 })
+        .limit(TASK_LIMIT)
+        .lean()
+        .exec()) as Array<{
+        _id: unknown;
+        reference?: string;
+        name?: string;
+        dueDate?: Date | null;
+        assignees?: Array<{ userId: string }>;
+        source?: { moduleType?: string } | null;
+      }>;
+      return {
+        tasks: {
+          tracked: true,
+          items: rows.flatMap((r) => {
+            const due = dayOf(r.dueDate ?? null);
+            if (!due) return [];
+            return [
+              {
+                id: String(r._id),
+                reference: r.reference ?? "",
+                name: r.name ?? "",
+                due,
+                assigneeIds: (r.assignees ?? []).map((a) => a.userId),
+                sourceModule: r.source?.moduleType ?? null,
+              },
+            ];
+          }),
+        },
+      };
+    },
+  };
+}
+
 /** Production collectors for module data (legal register is wired separately). */
-export function createLiveSnapshotCollectors(): SnapshotCollectorPort[] {
+export function createLiveSnapshotCollectors(
+  options: { tenderV2?: TenderV2Env } = {}
+): SnapshotCollectorPort[] {
   return [
+    createTendersSnapshotCollector(options.tenderV2 ?? { orgs: "", kill: false }),
     createDocumentsSnapshotCollector(),
     createSuppliersSnapshotCollector(),
     createCertificatesSnapshotCollector(),
@@ -720,5 +915,7 @@ export function createLiveSnapshotCollectors(): SnapshotCollectorPort[] {
     createRisksSnapshotCollector(),
     createIncidentsSnapshotCollector(),
     createReviewsSnapshotCollector(),
+    createOfiSnapshotCollector(),
+    createTasksSnapshotCollector(),
   ];
 }

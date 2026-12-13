@@ -484,7 +484,7 @@ describe("SuppliersListPage", () => {
 
 describe("Suppliers navigation", () => {
   it("is listed as a top-level workspace item", () => {
-    const suppliers = navigationSections[0]!.items.find(
+    const suppliers = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "suppliers"
     );
     expect(suppliers?.href).toBe("/suppliers");

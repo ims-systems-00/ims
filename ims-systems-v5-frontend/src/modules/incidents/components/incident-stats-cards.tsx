@@ -1,5 +1,6 @@
 import { cn } from "@/shared/lib/utils";
 import type { IncidentDisplayStatus, IncidentStats } from "../types";
+import { AnimatedValue } from "@/shared/celebrate";
 
 type StatTone = "neutral" | "info" | "warning" | "success";
 
@@ -68,6 +69,8 @@ export function IncidentStatsCards({
         return (
           <button
             key={card.key}
+            data-metric={`incidents.${card.key}`}
+            data-value={stats[card.key]}
             type="button"
             disabled={!interactive}
             aria-pressed={interactive ? isActive : undefined}
@@ -99,7 +102,7 @@ export function IncidentStatsCards({
                 valueClass[card.tone]
               )}
             >
-              {stats[card.key]}
+              <AnimatedValue value={stats[card.key]} />
             </p>
           </button>
         );

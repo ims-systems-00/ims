@@ -12,8 +12,12 @@ import {
   deleteAiResponse,
   getAiChatThread,
   getAiResponse,
+  getDocumentKnowledgeStatus,
+  getOrganisationKnowledgeStatus,
   listAiChatThreads,
   listAiResponses,
+  reindexOrganisationKnowledge,
+  setOrganisationKnowledgeEnabled,
   updateAiResponse,
 } from "../api/ai";
 import type {
@@ -44,6 +48,9 @@ export const aiKeys = {
     }),
   chatThreads: () => [...aiKeys.all, "chat-threads"] as const,
   chatThread: (id: string) => [...aiKeys.all, "chat-thread", id] as const,
+  knowledge: () => [...aiKeys.all, "knowledge"] as const,
+  documentKnowledge: (nodeId: string) => [...aiKeys.knowledge(), "document", nodeId] as const,
+  organisationKnowledge: () => [...aiKeys.knowledge(), "organisation"] as const,
 };
 
 function invalidateAiAndActivity(
@@ -203,6 +210,53 @@ export function useDeleteAiChatThreadMutation() {
     mutationFn: (id: string) => deleteAiChatThread(id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: aiKeys.chatThreads() });
+    },
+  });
+}
+
+/** What ALICE can do with one document (readability line). Polls while it is being read. */
+export function useDocumentKnowledgeStatusQuery(nodeId: string | undefined) {
+  return useQuery({
+    queryKey: aiKeys.documentKnowledge(nodeId ?? ""),
+    queryFn: () => getDocumentKnowledgeStatus(nodeId!),
+    enabled: Boolean(nodeId),
+    staleTime: 30_000,
+    retry: false,
+    refetchInterval: (query) => (query.state.data?.status === "pending" ? 15_000 : false),
+  });
+}
+
+/** Organisation document reading (admin card). */
+export function useOrganisationKnowledgeStatusQuery(enabled = true) {
+  return useQuery({
+    queryKey: aiKeys.organisationKnowledge(),
+    queryFn: getOrganisationKnowledgeStatus,
+    enabled,
+    retry: false,
+    refetchInterval: (query) => {
+      const q = query.state.data?.queue;
+      return q && q.queued + q.running > 0 ? 10_000 : false;
+    },
+  });
+}
+
+export function useReindexOrganisationKnowledgeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: reindexOrganisationKnowledge,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: aiKeys.knowledge() });
+    },
+  });
+}
+
+export function useSetOrganisationKnowledgeEnabledMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) => setOrganisationKnowledgeEnabled(enabled),
+    onSuccess: async (data) => {
+      queryClient.setQueryData(aiKeys.organisationKnowledge(), data);
+      await queryClient.invalidateQueries({ queryKey: aiKeys.knowledge() });
     },
   });
 }

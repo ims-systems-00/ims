@@ -67,6 +67,7 @@ export const updateIncidentBodySchema = z
     area: z.string().trim().max(120).nullable().optional(),
     investigationStatus: z.enum(INVESTIGATION_STATUSES).optional(),
     rootCause: z.string().trim().max(4000).nullable().optional(),
+    lessonsLearned: z.string().trim().max(4000).nullable().optional(),
     privacy: z.enum(INCIDENT_PRIVACY).optional(),
     resolution: z.string().trim().nullable().optional(),
     resolved: z.boolean().optional(),

@@ -2,7 +2,11 @@ export type {
   FileMetaInfo,
   CreateUploadUrlResult,
   CreateViewUrlResult,
+  SignedFileSource,
+  PreviewableFile,
+  PdfCopyState,
 } from "./types";
+export { isSignedFileSource, previewNameOf } from "./types";
 export {
   createUploadUrl,
   createViewUrl,
@@ -32,3 +36,16 @@ export {
 export { AttachmentRow } from "./components/attachment-row";
 export { FilePreview } from "./components/file-preview";
 export { FilePreviewModal } from "./components/file-preview-modal";
+export {
+  RecordAttachmentList,
+  AttachmentUploadButton,
+  type RecordAttachment,
+  type UploadedAttachment,
+} from "./components/record-attachments";
+export {
+  PdfViewer,
+  type PdfViewerHandle,
+  type PdfPageOverlayContext,
+  type PdfPageSize,
+} from "./components/viewers/pdf-viewer";
+export type { PdfSource } from "./lib/pdfjs";

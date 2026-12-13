@@ -191,7 +191,7 @@ if (( DRY_RUN )); then
   log "would build: ${SERVICES[*]} (docker compose build <svc>, cached, local .env ignored)"
   log "would tag:   $COMPOSE_PROJECT-<svc>:$TAG, ship via scp to ~/$REMOTE_STAGE, verify SHA-256"
   for svc in "${SERVICES[@]}"; do
-    log "would run:   docker compose up -d --no-deps --no-build --pull never $svc   (+ health checks, auto-rollback)"
+    log "would run:   docker compose up -d --no-deps --no-build --pull never --force-recreate $svc   (+ health checks, auto-rollback)"
   done
   exit 0
 fi

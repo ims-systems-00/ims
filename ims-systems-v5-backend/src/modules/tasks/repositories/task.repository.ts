@@ -97,6 +97,14 @@ function applyStatusPreset(
     case "assigned_to_me":
       filter["assignees.userId"] = subjectId;
       break;
+    case "overdue": {
+      // Not complete and due before today (L25).
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      filter.status = { $ne: "Complete" };
+      filter.dueDate = { $lt: today };
+      break;
+    }
     case "my_tasks":
     default:
       break;

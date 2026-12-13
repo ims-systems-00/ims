@@ -16,6 +16,18 @@ export type AdviceState = {
   resolvedAt: Date | null;
 };
 
+export type SnoozedAdvice = {
+  adviceId: string;
+  module: string;
+  clause: string;
+  severity: string;
+  title: string;
+  snoozedUntil: string;
+  snoozedBy: string | null;
+  snoozedAt: string | null;
+  reason: string | null;
+};
+
 export type LiveComplianceRepository = ReturnType<
   typeof createLiveComplianceRepository
 >;
@@ -92,13 +104,51 @@ export function createLiveComplianceRepository() {
       organizationId: string,
       adviceId: string,
       until: Date,
-      userId: string
-    ): Promise<boolean> {
-      const result = await Advice.updateOne(
+      userId: string,
+      reason: string,
+      at: Date = new Date()
+    ): Promise<{ title: string } | null> {
+      const doc = await Advice.findOneAndUpdate(
         { organizationId, adviceId },
-        { $set: { snoozedUntil: until, snoozedBy: userId } }
-      ).exec();
-      return result.matchedCount > 0;
+        { $set: { snoozedUntil: until, snoozedBy: userId, snoozedAt: at, snoozeReason: reason } },
+        { returnDocument: "after", projection: { title: 1 } }
+      )
+        .lean()
+        .exec();
+      return doc ? { title: doc.title } : null;
+    },
+
+    async unsnooze(organizationId: string, adviceId: string): Promise<{ title: string } | null> {
+      const doc = await Advice.findOneAndUpdate(
+        { organizationId, adviceId, snoozedUntil: { $ne: null } },
+        { $set: { snoozedUntil: null, snoozedBy: null, snoozedAt: null, snoozeReason: null } },
+        { projection: { title: 1 } }
+      )
+        .lean()
+        .exec();
+      return doc ? { title: doc.title } : null;
+    },
+
+    /** Open items snoozed past `at`, newest first (the "Snoozed" list). */
+    async listSnoozed(organizationId: string, at: Date): Promise<SnoozedAdvice[]> {
+      const docs = await Advice.find(
+        { organizationId, resolvedAt: null, snoozedUntil: { $gt: at } },
+        { adviceId: 1, module: 1, clause: 1, severity: 1, title: 1, snoozedUntil: 1, snoozedBy: 1, snoozedAt: 1, snoozeReason: 1 }
+      )
+        .sort({ snoozedAt: -1 })
+        .lean()
+        .exec();
+      return docs.map((d) => ({
+        adviceId: d.adviceId,
+        module: d.module,
+        clause: d.clause,
+        severity: d.severity,
+        title: d.title,
+        snoozedUntil: d.snoozedUntil!.toISOString(),
+        snoozedBy: d.snoozedBy ?? null,
+        snoozedAt: d.snoozedAt ? d.snoozedAt.toISOString() : null,
+        reason: d.snoozeReason ?? null,
+      }));
     },
 
     async addActivity(

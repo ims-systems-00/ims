@@ -5,7 +5,7 @@ import { EntityTableRow } from "@/shared/components/entity-table-row";
 import { FormField } from "@/shared/components/form-field";
 import { StatusBadge } from "@/shared/components/status-badge";
 import { Button } from "@/shared/components/ui/button";
-import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import {
   useCreateInventoryStockMutation,
   useInventoryStockQuery,
@@ -27,6 +27,7 @@ export function InventoryStockPanel({
 }: InventoryStockPanelProps) {
   const stockQuery = useInventoryStockQuery();
   const createMutation = useCreateInventoryStockMutation();
+  const action = useSheetAction();
   const [createOpen, setCreateOpen] = useState(false);
   const [adjustId, setAdjustId] = useState<string | null>(null);
 
@@ -56,13 +57,17 @@ export function InventoryStockPanel({
           pending={createMutation.isPending}
           onCancel={() => setCreateOpen(false)}
           onSubmit={async (body) => {
-            try {
-              await createMutation.mutateAsync(body);
-              notify.success("Stock item created");
-              setCreateOpen(false);
-            } catch (error) {
-              notify.fromError(error, "Unable to create stock item");
-            }
+            await action.run("inventory.stock.create", {
+              save: () => createMutation.mutateAsync(body),
+              fromSaved: (saved) => ({
+                code: saved.code,
+                name: saved.name,
+                qty: String(saved.qty),
+                min: String(saved.min),
+              }),
+              close: () => setCreateOpen(false),
+              errorMessage: "Unable to create stock item",
+            });
           }}
         />
       ) : null}
@@ -290,6 +295,7 @@ function AdjustStockForm({
   onClose: () => void;
 }) {
   const moveMutation = useMoveInventoryStockMutation(item.id);
+  const action = useSheetAction();
   const [type, setType] = useState<StockMoveType>("issue");
   const [qty, setQty] = useState("1");
   const [batch, setBatch] = useState("");
@@ -302,19 +308,27 @@ function AdjustStockForm({
       onSubmit={(e) => {
         e.preventDefault();
         void (async () => {
-          try {
-            await moveMutation.mutateAsync({
-              type,
-              qty: Number(qty) || 0,
-              batch: batch || undefined,
-              expiry: expiry || null,
-              ref: ref || undefined,
-            });
-            notify.success("Stock movement recorded");
-            onClose();
-          } catch (error) {
-            notify.fromError(error, "Unable to adjust stock");
-          }
+          await action.run("inventory.stock.move", {
+            save: () =>
+              moveMutation.mutateAsync({
+                type,
+                qty: Number(qty) || 0,
+                batch: batch || undefined,
+                expiry: expiry || null,
+                ref: ref || undefined,
+              }),
+            // Same rule as the server: crossing into "low" raises a reorder task.
+            as: (saved) =>
+              item.state !== "low" && saved.state === "low" ? "inventory.stock.low" : undefined,
+            fromSaved: (saved) => ({
+              name: saved.name,
+              qty: String(saved.qty),
+              min: String(saved.min),
+            }),
+            subtitle: `${item.code} ${item.name}`.trim(),
+            close: onClose,
+            errorMessage: "Unable to adjust stock",
+          });
         })();
       }}
     >

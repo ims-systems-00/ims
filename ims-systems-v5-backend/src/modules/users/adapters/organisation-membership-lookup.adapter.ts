@@ -27,6 +27,7 @@ function toView(row: {
   userId: string;
   role: string;
   accessStatus?: "Active" | "Blocked";
+  accessExpiresAt?: Date | null;
   jobTitle?: string;
   workLocationType?: string;
   salary?: number;
@@ -40,6 +41,7 @@ function toView(row: {
     userId: row.userId,
     role: row.role,
     accessStatus: row.accessStatus === "Blocked" ? "Blocked" : "Active",
+    accessExpiresAt: row.accessExpiresAt ?? null,
     jobTitle: row.jobTitle?.trim() ? row.jobTitle : "Not set",
     salary: row.salary ?? 0,
     workLocationType: row.workLocationType ?? "On-site",
@@ -115,6 +117,21 @@ export function createOrganisationMembershipLookupAdapter(): MembershipLookupPor
         userId,
         organizationId,
         accessStatus
+      );
+      if (!row) return null;
+      return toView(row);
+    },
+
+    async listOrganizationIdsForUser(userId) {
+      const rows = await memberships.listAllForUser(userId);
+      return rows.map((row) => row.organizationId);
+    },
+
+    async setAccessExpiry(organizationId, userId, accessExpiresAt) {
+      const row = await memberships.setAccessExpiry(
+        userId,
+        organizationId,
+        accessExpiresAt
       );
       if (!row) return null;
       return toView(row);

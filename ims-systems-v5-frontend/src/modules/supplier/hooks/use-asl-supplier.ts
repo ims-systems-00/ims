@@ -42,15 +42,17 @@ export const aslKeys = {
     [...aslKeys.all, "upload", token] as const,
 };
 
+// Starts the refetches without waiting (L20): the save resolves as soon as
+// the server confirms, so panels close at once.
 async function invalidateAsl(
   queryClient: ReturnType<typeof useQueryClient>,
   id?: string
 ) {
-  await queryClient.invalidateQueries({ queryKey: aslKeys.lists() });
-  await queryClient.invalidateQueries({ queryKey: aslKeys.overview() });
-  await queryClient.invalidateQueries({ queryKey: aslKeys.settings() });
+  void queryClient.invalidateQueries({ queryKey: aslKeys.lists() });
+  void queryClient.invalidateQueries({ queryKey: aslKeys.overview() });
+  void queryClient.invalidateQueries({ queryKey: aslKeys.settings() });
   if (id) {
-    await queryClient.invalidateQueries({ queryKey: aslKeys.detail(id) });
+    void queryClient.invalidateQueries({ queryKey: aslKeys.detail(id) });
   }
 }
 

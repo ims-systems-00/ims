@@ -336,6 +336,21 @@ describe("IncidentService", () => {
     ).rejects.toBeInstanceOf(ConflictError);
   });
 
+  it("allows saving an audit-sourced incident with its title unchanged", async () => {
+    const incident = makeIncident({
+      source: { moduleType: "audits", moduleId: "audit-1" },
+    });
+    vi.mocked(repository.findById).mockResolvedValue(incident);
+    vi.mocked(repository.update).mockResolvedValue(incident);
+
+    await expect(
+      service.update(DEV_STUB_IDENTITY, "aaaaaaaaaaaaaaaaaaaaaaaa", {
+        title: ` ${incident.title} `,
+        description: "Updated description",
+      })
+    ).resolves.toBeDefined();
+  });
+
   it("blocks compliance link changes when resolved", async () => {
     vi.mocked(repository.findById).mockResolvedValue(
       makeIncident({

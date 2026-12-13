@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
+import { QueryErrorState } from "@/shared/components/query-error-state";
 import { useSearchParams } from "react-router-dom";
-import { CalendarCheck, Eye, Plus, Trash2 } from "lucide-react";
+import { Eye, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
-import { EmptyState } from "@/shared/components/empty-state";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
 import { RowActionsMenu } from "@/shared/components/row-actions-menu";
 import { SearchInput } from "@/shared/components/search-input";
 import { PageHeader } from "@/shared/layout";
 import { isApiClientError } from "@/shared/lib/http/errors";
-import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { useFunctionalUnitsQuery } from "@/modules/functional-units/hooks/use-functional-units";
 import { useUsersQuery } from "@/modules/users/hooks/use-users";
 import {
@@ -32,10 +33,11 @@ import {
   type ReviewInterval,
   type ReviewPrivacy,
 } from "../types";
-import { formatDate } from "@/shared/lib/format-date";
 import { useSetupSignal } from "@/modules/setup-guide";
 import { PageLoader } from "@/shared/components/ims-loader";
 import { ModuleComplianceStrip } from "@/modules/live-compliance";
+import type { ScheduleFilter } from "@/shared/lib/schedule-state";
+import { ScheduleDateCell } from "@/shared/components/schedule-date-cell";
 
 type PendingDelete = { id: string; label: string };
 
@@ -57,7 +59,7 @@ export function ManagementReviewsListPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<ReviewDisplayStatus | "">("");
-  const [upcoming, setUpcoming] = useState(false);
+  const [schedule, setSchedule] = useState<ScheduleFilter | "">("");
   const [privacy, setPrivacy] = useState<ReviewPrivacy | "">("");
   const [interval, setInterval] = useState<ReviewInterval | "">("");
   const [businessUnitId, setBusinessUnitId] = useState("");
@@ -86,15 +88,13 @@ export function ManagementReviewsListPage() {
 
   useSetupSignal("reviews.create-opened", createOpen);
 
-  const nowIso = useMemo(() => new Date().toISOString(), []);
-
   const queryParams = useMemo(
     () => ({
       page,
       pageSize: 10,
       search: search || undefined,
-      status: upcoming ? ("Scheduled" as const) : status || undefined,
-      dateFrom: upcoming ? nowIso : undefined,
+      status: schedule ? undefined : status || undefined,
+      schedule: schedule || undefined,
       privacy: privacy || undefined,
       interval: interval || undefined,
       businessUnitIds: businessUnitId ? [businessUnitId] : undefined,
@@ -106,8 +106,7 @@ export function ManagementReviewsListPage() {
       page,
       search,
       status,
-      upcoming,
-      nowIso,
+      schedule,
       privacy,
       interval,
       businessUnitId,
@@ -120,9 +119,10 @@ export function ManagementReviewsListPage() {
   const unitsQuery = useFunctionalUnitsQuery({ page: 1, pageSize: 100 });
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
   const deleteMutation = useDeleteManagementReviewMutation();
+  const action = useSheetAction();
 
   const hasFilters = Boolean(
-    search || status || upcoming || privacy || interval || businessUnitId || attendeeId
+    search || status || schedule || privacy || interval || businessUnitId || attendeeId
   );
 
   function openCreate() {
@@ -152,7 +152,7 @@ export function ManagementReviewsListPage() {
     setSearchInput("");
     setSearch("");
     setStatus("");
-    setUpcoming(false);
+    setSchedule("");
     setPrivacy("");
     setInterval("");
     setBusinessUnitId("");
@@ -162,16 +162,20 @@ export function ManagementReviewsListPage() {
 
   async function confirmDelete() {
     if (!pendingDelete) return;
-    const { id } = pendingDelete;
-    try {
-      await deleteMutation.mutateAsync(id);
-      setPendingDelete(null);
-      notify.success("Management review deleted successfully");
-      if (reviewId === id) closeSheet();
-    } catch (error) {
-      setPendingDelete(null);
-      notify.fromError(error, "Unable to delete management review");
-    }
+    const { id, label } = pendingDelete;
+    const row = listQuery.data?.items.find((item) => item.id === id);
+    const result = await action.run("review.delete", {
+      save: () => deleteMutation.mutateAsync(id),
+      confirmed: true,
+      record: { ref: row?.reference },
+      subtitle: row?.title ?? label,
+      close: () => {
+        setPendingDelete(null);
+        if (reviewId === id) closeSheet();
+      },
+      errorMessage: "Unable to delete management review",
+    });
+    if (result.status === "error") setPendingDelete(null);
   }
 
   return (
@@ -195,17 +199,16 @@ export function ManagementReviewsListPage() {
       {statsQuery.isSuccess ? (
         <ReviewStatsCards
           stats={statsQuery.data}
-          activeStatus={status}
-          upcoming={upcoming}
-          onSelectStatus={(next) => {
+          active={schedule || status}
+          onSelect={(next) => {
             setPage(1);
-            setStatus(next);
-            setUpcoming(false);
-          }}
-          onSelectUpcoming={(next) => {
-            setPage(1);
-            setUpcoming(next);
-            if (next) setStatus("");
+            if (next === "" || next === "Scheduled" || next === "Completed") {
+              setStatus(next);
+              setSchedule("");
+            } else {
+              setSchedule(next);
+              setStatus("");
+            }
           }}
         />
       ) : null}
@@ -222,7 +225,7 @@ export function ManagementReviewsListPage() {
           className="ims-select ims-field-sm w-auto min-w-[9rem]"
           value={status}
           aria-label="Filter by status"
-          disabled={upcoming}
+          disabled={Boolean(schedule)}
           onChange={(event) => {
             setPage(1);
             setStatus(event.target.value as ReviewDisplayStatus | "");
@@ -310,43 +313,16 @@ export function ManagementReviewsListPage() {
         <PageLoader label="Loading management reviews…" />
       ) : null}
 
-      {listQuery.isError ? <ErrorState error={listQuery.error} /> : null}
+      {listQuery.isError ? <ErrorState error={listQuery.error} onRetry={() => listQuery.refetch()} retrying={listQuery.isFetching} /> : null}
 
       {listQuery.isSuccess && listQuery.data.total === 0 ? (
-        <EmptyState
-          icon={<CalendarCheck />}
-          title={
-            hasFilters
-              ? "No management reviews match your filters"
-              : "No management reviews scheduled yet"
-          }
-          description={
-            hasFilters
-              ? "Try clearing filters or adjusting your search."
-              : "Schedule a management review to start the register."
-          }
-          action={
-            hasFilters ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={clearFilters}
-              >
-                Clear filters
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                data-tour="reviews.create"
-                onClick={openCreate}
-              >
-                <Plus />
-                Schedule review
-              </Button>
-            )
-          }
+        <ModuleEmptyState
+          module="reviews"
+          state={hasFilters ? "no-results" : "first-use"}
+          query={search || undefined}
+          onPrimary={openCreate}
+          primaryTourId="reviews.create"
+          onClearFilters={clearFilters}
         />
       ) : null}
 
@@ -371,6 +347,7 @@ export function ManagementReviewsListPage() {
               {listQuery.data.items.map((review) => (
                 <EntityTableRow
                   key={review.id}
+                  celebrateId={review.id}
                   onOpen={() => openReview(review.id)}
                 >
                   <td className="font-mono text-xs text-muted-foreground">
@@ -383,7 +360,10 @@ export function ManagementReviewsListPage() {
                     <ReviewStatusBadge status={review.displayStatus} />
                   </td>
                   <td className="text-muted-foreground whitespace-nowrap">
-                    {formatDate(review.date)}
+                    <ScheduleDateCell
+                      completed={review.completed.status}
+                      date={review.date}
+                    />
                   </td>
                   <td>
                     <ReviewIntervalBadge interval={review.interval} />
@@ -467,17 +447,6 @@ export function ManagementReviewsListPage() {
           if (!open) closeSheet();
         }}
         onModeChange={handleModeChange}
-        onCreated={(count) =>
-          notify.success(
-            count > 1
-              ? `${count} management reviews scheduled successfully`
-              : "Management review scheduled successfully"
-          )
-        }
-        onDeleted={() =>
-          notify.success("Management review deleted successfully")
-        }
-        onActionMessage={(message) => notify.success(message)}
       />
 
       <ConfirmDialog
@@ -499,7 +468,15 @@ export function ManagementReviewsListPage() {
   );
 }
 
-function ErrorState({ error }: { error: unknown }) {
+function ErrorState({
+  error,
+  onRetry,
+  retrying,
+}: {
+  error: unknown;
+  onRetry: () => unknown;
+  retrying: boolean;
+}) {
   if (isApiClientError(error)) {
     if (error.status === 403 || error.code === "FORBIDDEN") {
       return (
@@ -508,15 +485,13 @@ function ErrorState({ error }: { error: unknown }) {
         </p>
       );
     }
-    return (
-      <p className="ims-alert ims-alert-error" role="alert">
-        {error.message}
-      </p>
-    );
   }
   return (
-    <p className="ims-alert ims-alert-error" role="alert">
-      Unable to load management reviews.
-    </p>
+    <QueryErrorState
+      what="management reviews"
+      error={error}
+      onRetry={onRetry}
+      retrying={retrying}
+    />
   );
 }

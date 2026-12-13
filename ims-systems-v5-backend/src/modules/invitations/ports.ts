@@ -34,6 +34,7 @@ export interface InvitationMembershipPort {
     organizationId: string;
     userId: string;
     role: OrganisationRole;
+    accessExpiresAt?: Date | null;
   }): Promise<InvitationMembershipView>;
 }
 
@@ -56,6 +57,7 @@ export interface InvitationEmailPort {
     role: OrganisationRole;
     acceptUrl: string;
     expiresAt: Date;
+    accessExpiresAt?: Date | null;
     organizationId?: string;
   }): Promise<void>;
 }

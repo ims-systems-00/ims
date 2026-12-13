@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AppSheet } from "@/shared/components/app-sheet";
@@ -5,6 +6,8 @@ import { EmptyState } from "@/shared/components/empty-state";
 import { Button } from "@/shared/components/ui/button";
 import {
   useMarkReadMutation,
+  DRAWER_LIST_PARAMS,
+  useMarkAllSentMutation,
   useNotificationsInfiniteQuery,
 } from "../hooks/use-notifications";
 import { useNotificationsUiStore } from "../store/use-notifications-ui-store";
@@ -17,10 +20,32 @@ export function NotificationDrawer() {
   const open = useNotificationsUiStore((state) => state.drawerOpen);
   const setDrawerOpen = useNotificationsUiStore((state) => state.setDrawerOpen);
 
-  const listQuery = useNotificationsInfiniteQuery(
-    { pageSize: 10, sortDir: "desc" },
-    open
-  );
+  // Same query as the bell's badge (L26). Opened: refresh, then mark the
+  // new ones as seen only once the list showing them has loaded.
+  const listQuery = useNotificationsInfiniteQuery(DRAWER_LIST_PARAMS, true);
+  const markAllSent = useMarkAllSentMutation();
+  const unsentShown = listQuery.data?.pages[0]?.unsent ?? 0;
+  const refetchList = listQuery.refetch;
+  const openedAt = useRef<number | null>(null);
+  const markedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (!open) {
+      openedAt.current = null;
+      return;
+    }
+    openedAt.current = Date.now();
+    void refetchList();
+  }, [open, refetchList]);
+  const updatedAt = listQuery.dataUpdatedAt;
+  const markSeen = markAllSent.mutate;
+  useEffect(() => {
+    const since = openedAt.current;
+    if (!open || since === null || markedFor.current === since) return;
+    // Only data fetched after opening: what the person is actually looking at.
+    if (updatedAt < since || unsentShown === 0) return;
+    markedFor.current = since;
+    markSeen();
+  }, [open, updatedAt, unsentShown, markSeen]);
   const markRead = useMarkReadMutation();
 
   const items =

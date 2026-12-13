@@ -3,7 +3,11 @@ import { PDFDocument } from "pdf-lib";
 import { DEV_STUB_IDENTITY } from "../src/security";
 import type { Authorizer } from "../src/security";
 import { createDocumentManagementService } from "../src/modules/document-management/services/document-management.service";
+import { createHash } from "node:crypto";
 import { stampSignaturePdf } from "../src/modules/document-management/services/document-signature-stamp";
+import { signatureIntegrityErrors } from "../src/modules/document-management/repositories/document-signature.model";
+import { createInMemoryDocumentAuditStore } from "../src/modules/document-management/repositories/document-audit.repository";
+import { computeAuditHash } from "../src/modules/document-management/lib/audit-chain";
 import type { DocumentRepositoryStore } from "../src/modules/document-management/repositories/document-repository.repository";
 import type { DocumentTreeStore } from "../src/modules/document-management/repositories/document-tree.repository";
 import type { DocumentSignatureStore } from "../src/modules/document-management/repositories/document-signature.repository";
@@ -240,6 +244,7 @@ function buildService(pdfBytes: Buffer) {
   const notifications: DocumentNotificationPort = { async notify() {} };
   const authorizer: Authorizer = { allow: vi.fn().mockResolvedValue(true) };
 
+  const audit = createInMemoryDocumentAuditStore();
   const service = createDocumentManagementService({
     repositories: repositories as unknown as DocumentRepositoryStore,
     trees: trees as unknown as DocumentTreeStore,
@@ -250,10 +255,18 @@ function buildService(pdfBytes: Buffer) {
     email,
     accessTokens: accessTokens as unknown as DocumentAccessTokenStore,
     signatures: signatures as unknown as DocumentSignatureStore,
+    audit,
+    users: {
+      async findIdentitySummariesByIds(ids: string[]) {
+        return ids
+          .filter((id) => id === USER)
+          .map((id) => ({ id, name: "Dana Stub", email: "dev@example.com" }));
+      },
+    },
     accessLinkBaseUrl: "https://app.example.test",
   });
 
-  return { service, nodes, sentEmails, tokenByRaw };
+  return { service, nodes, sentEmails, tokenByRaw, audit };
 }
 
 const storageInfo = {
@@ -267,7 +280,7 @@ async function createPublishedNode(
   service: ReturnType<typeof buildService>["service"]
 ) {
   const result = await service.createFileNodes(DEV_STUB_IDENTITY, "repo-1", {
-    data: [{ storageInfo, purpose: "Policy" }],
+    data: [{ storageInfo, purpose: "Document" }],
   });
   return result.created[0];
 }
@@ -292,6 +305,11 @@ describe("Document Management signatures (service)", () => {
       }
     );
     expect(invited).toHaveLength(1);
+    expect(invited[0].documentNodeId).toBe(node.id);
+    expect(invited[0].documentFileKey).toBe("uuid-policy.pdf");
+    expect(invited[0].documentVersion).toBe(
+      nodes.get(node.id)?.documentData?.dvID ?? 0
+    );
     expect(nodes.get(node.id)?.documentData?.conformance).toBe(0);
 
     const signed = await service.signDocument(
@@ -299,9 +317,24 @@ describe("Document Management signatures (service)", () => {
       "repo-1",
       node.id,
       invited[0].id,
-      { name: "Dev Stub", jobTitle: "QA Lead", organisation: "iMS" }
+      { name: "Dev Stub", jobTitle: "QA Lead", organisation: "iMS" },
+      { ip: "203.0.113.7", userAgent: "vitest" }
     );
     expect(signed.status).toBe("Signed");
+    expect(signed.documentHash).toBe(
+      createHash("sha256").update(pdfBytes).digest("hex")
+    );
+    expect(signed.signedCopyHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(signed.signedDocumentFileKey).toBe("uuid-policy.pdf");
+    expect(signed.signer).toEqual({
+      method: "account",
+      userId: USER,
+      email: "dev@example.com",
+      name: "Dev Stub",
+      ip: "203.0.113.7",
+      userAgent: "vitest",
+    });
+    expect(signatureIntegrityErrors(signed)).toEqual([]);
     expect(signed.signedCopy?.Name).toBe("policy-signed.pdf");
     expect(signed.signedAt).toBeTruthy();
     expect(nodes.get(node.id)?.documentData?.conformance).toBe(100);
@@ -339,6 +372,13 @@ describe("Document Management signatures (service)", () => {
       name: "External Signer",
     });
     expect(signed.status).toBe("Signed");
+    expect(signed.signer).toMatchObject({
+      method: "email-link",
+      userId: null,
+      email: "external@example.com",
+      name: "External Signer",
+    });
+    expect(signatureIntegrityErrors(signed)).toEqual([]);
 
     await expect(service.getPublicSignatureContext(token)).rejects.toThrow(
       /invalid or has expired/i
@@ -409,5 +449,142 @@ describe("stampSignaturePdf", () => {
         signedAt: new Date(),
       })
     ).rejects.toThrow(/out of range/i);
+  });
+});
+
+describe("signature record integrity", () => {
+  const base = {
+    repositoryId: "repo-1",
+    documentNodeId: "node-1",
+    inviteeType: "user",
+    userId: "user-1",
+    displayName: "Signer",
+    status: "Pending",
+    documentVersion: 1,
+    documentFileKey: "file.pdf",
+  };
+
+  it("accepts a complete pending request", () => {
+    expect(signatureIntegrityErrors(base)).toEqual([]);
+  });
+
+  it("refuses a request with no document or signer", () => {
+    expect(
+      signatureIntegrityErrors({ ...base, documentNodeId: null, userId: null })
+    ).toEqual([
+      "documentNodeId is required",
+      "userId is required for an internal invitee",
+    ]);
+    expect(
+      signatureIntegrityErrors({ ...base, inviteeType: "email", email: "" })
+    ).toContain("email is required for an external invitee");
+  });
+
+  it("refuses a signed record without hash, version and signer", () => {
+    expect(
+      signatureIntegrityErrors({ ...base, status: "Signed", signedAt: new Date() })
+    ).toEqual([
+      "signedDocumentVersion is required once signed",
+      "documentHash is required once signed",
+      "signer is required once signed",
+    ]);
+  });
+
+  it("allows V4 legacy records without version/hash but still needs links", () => {
+    const legacy = {
+      ...base,
+      documentVersion: null,
+      documentFileKey: null,
+      status: "Signed",
+      signedAt: new Date(),
+      legacySource: "v4",
+    };
+    expect(signatureIntegrityErrors(legacy)).toEqual([]);
+    expect(
+      signatureIntegrityErrors({ ...legacy, documentNodeId: null })
+    ).toEqual(["documentNodeId is required"]);
+  });
+});
+
+describe("Document audit trail (service)", () => {
+  it("records upload, publish, signature request and signing with named actors", async () => {
+    const pdfBytes = await makePdfBytes();
+    const { service, audit } = buildService(pdfBytes);
+    const node = await createPublishedNode(service);
+    const [invite] = await service.inviteSignatures(
+      DEV_STUB_IDENTITY,
+      "repo-1",
+      node.id,
+      {
+        internalUsers: [{ userId: USER, displayName: "Dana Stub", email: "dev@example.com" }],
+        externalEmails: ["ext@example.com"],
+        signatureLocations: [{ page: 1, x: 0.1, y: 0.8 }],
+      }
+    );
+    await service.signDocument(DEV_STUB_IDENTITY, "repo-1", node.id, invite!.id, {
+      name: "Dana Stub",
+    });
+
+    const trail = await service.getAuditTrail(DEV_STUB_IDENTITY, "repo-1", node.id);
+    expect(trail.integrity).toEqual({ status: "intact", checked: trail.events.length });
+    const oldestFirst = [...trail.events].reverse();
+    expect(oldestFirst.map((e) => e.type)).toEqual([
+      "uploaded",
+      "published",
+      "signature_requested",
+      "signed",
+    ]);
+    expect(oldestFirst.map((e) => e.seq)).toEqual([1, 2, 3, 4]);
+    for (const event of oldestFirst) {
+      expect(event.actor.name).toBe("Dana Stub");
+      expect(event.actor.name).not.toMatch(/unknown/i);
+    }
+    expect(oldestFirst[0]!.summary).toBe("Dana Stub uploaded policy.pdf.");
+    expect(oldestFirst[2]!.summary).toBe(
+      "Dana Stub asked Dana Stub, ext@example.com to sign version 1 of policy.pdf."
+    );
+    expect(oldestFirst[3]!.label).toBe("Signed");
+    expect(oldestFirst[3]!.summary).toBe("Dana Stub signed version 1 of policy.pdf.");
+    // Every event links to the one before it.
+    for (let i = 1; i < oldestFirst.length; i += 1) {
+      expect(oldestFirst[i]!.prevHash).toBe(oldestFirst[i - 1]!.hash);
+    }
+    expect(audit.events).toHaveLength(4);
+  });
+
+  it("reports a broken chain when an event is edited or removed", async () => {
+    const pdfBytes = await makePdfBytes();
+    const { service, audit } = buildService(pdfBytes);
+    const node = await createPublishedNode(service);
+    await service.shareDocument(DEV_STUB_IDENTITY, "repo-1", node.id, {
+      emails: ["a@example.com"],
+    });
+
+    // Edit: rewrite the actor of event #1.
+    const first = audit.events.find((e) => e.seq === 1)!;
+    const originalName = first.actor.name;
+    first.actor = { ...first.actor, name: "Someone Else" };
+    let trail = await service.getAuditTrail(DEV_STUB_IDENTITY, "repo-1", node.id);
+    expect(trail.integrity).toMatchObject({ status: "broken", brokenAtSeq: 1 });
+
+    // Re-hashing the edited event still breaks the link from event #2.
+    first.hash = computeAuditHash(first);
+    trail = await service.getAuditTrail(DEV_STUB_IDENTITY, "repo-1", node.id);
+    expect(trail.integrity).toMatchObject({ status: "broken", brokenAtSeq: 2 });
+    first.actor = { ...first.actor, name: originalName };
+    first.hash = computeAuditHash(first);
+
+    // Remove the newest event: the head still points at it.
+    audit.events.splice(audit.events.findIndex((e) => e.seq === 3), 1);
+    trail = await service.getAuditTrail(DEV_STUB_IDENTITY, "repo-1", node.id);
+    expect(trail.integrity).toMatchObject({
+      status: "broken",
+      reason: "The latest 1 event(s) are missing",
+    });
+
+    // Remove a middle event: gap in the numbering.
+    audit.events.splice(audit.events.findIndex((e) => e.seq === 1), 1);
+    trail = await service.getAuditTrail(DEV_STUB_IDENTITY, "repo-1", node.id);
+    expect(trail.integrity).toMatchObject({ status: "broken", brokenAtSeq: 1 });
   });
 });

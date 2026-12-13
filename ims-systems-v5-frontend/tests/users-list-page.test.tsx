@@ -250,6 +250,7 @@ describe("UsersListPage user details", () => {
       expect(update).toHaveBeenCalledWith("100000000000000000000001", {
         firstName: "Augusta",
         lastName: "Lovelace",
+        phone: expect.any(String),
       });
     });
   }, 15_000);

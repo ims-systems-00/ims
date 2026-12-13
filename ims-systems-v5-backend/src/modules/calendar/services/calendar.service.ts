@@ -11,7 +11,7 @@ import {
   UnauthorizedError,
   ValidationAppError,
 } from "../../../shared";
-import type { CalendarListScopePort } from "../ports";
+import type { CalendarListScopePort, CalendarProjectionPort } from "../ports";
 import type { CalendarEventRepository } from "../repositories/calendar-event.repository";
 import {
   CALENDAR_RESOURCE,
@@ -96,9 +96,55 @@ export type CalendarServiceDeps = {
   repository: CalendarEventRepository;
   authorizer: Authorizer;
   listScope: CalendarListScopePort;
+  /** L28: module due dates for the requested range. Absent: stored only. */
+  projection?: CalendarProjectionPort;
 };
 
 export type CalendarService = ReturnType<typeof createCalendarService>;
+
+/** Stored events read per range before merging (a month view needs far fewer). */
+const PROJECTION_STORED_LIMIT = 2000;
+
+/**
+ * Stored events win over a projection of the same record (they may carry a
+ * time); filters and sort apply to both. Exported for tests.
+ */
+export function mergeProjected(
+  stored: CalendarEvent[],
+  projected: CalendarEvent[],
+  query: ListCalendarEventsQuery
+): PaginatedCalendarEvents {
+  const storedKeys = new Set(
+    stored.filter((e) => e.systemEventId && e.eventReference).map((e) => `${e.eventReference}:${e.systemEventId}`)
+  );
+  const search = query.search?.trim().toLowerCase();
+  const extra = projected.filter((e) => {
+    // Only a record's primary item (id `live:<ref>:<recordId>`) stands for the
+    // stored event; milestones (raised, resolved, completed…) always show.
+    const key = `${e.eventReference}:${e.systemEventId}`;
+    if (e.eventReference && e.systemEventId && e.id === `live:${key}` && storedKeys.has(key)) return false;
+    if (query.eventReferences?.length && (!e.eventReference || !query.eventReferences.includes(e.eventReference))) return false;
+    if (query.colors?.length && !query.colors.includes(e.color)) return false;
+    if (search && !`${e.title} ${e.description}`.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  const dir = query.sortDir === "desc" ? -1 : 1;
+  const key = query.sort ?? "start";
+  const value = (e: CalendarEvent): number | string => {
+    if (key === "title") return e.title.toLowerCase();
+    const v = e[key === "updatedAt" ? "updatedAt" : key === "createdOn" ? "createdOn" : key === "end" ? "end" : "start"];
+    return new Date(v).getTime();
+  };
+  const all = [...stored, ...extra].sort((a, b) => (value(a) < value(b) ? -dir : value(a) > value(b) ? dir : 0));
+  const start = (query.page - 1) * query.pageSize;
+  return {
+    items: all.slice(start, start + query.pageSize),
+    page: query.page,
+    pageSize: query.pageSize,
+    total: all.length,
+    totalPages: Math.max(1, Math.ceil(all.length / query.pageSize)),
+  };
+}
 
 export function createCalendarService(deps: CalendarServiceDeps) {
   const { repository, authorizer, listScope } = deps;
@@ -152,7 +198,22 @@ export function createCalendarService(deps: CalendarServiceDeps) {
         organizationId: actor.organizationId,
         subjectId: actor.identity.subjectId,
       });
-      return repository.list(actor.organizationId, query, scope);
+      const projection = deps.projection;
+      if (!projection || !query.from || !query.to || query.standaloneOnly) {
+        return repository.list(actor.organizationId, query, scope);
+      }
+      // L28: stored events plus live module dates, merged and paged here.
+      const [stored, projected] = await Promise.all([
+        repository.list(actor.organizationId, { ...query, page: 1, pageSize: PROJECTION_STORED_LIMIT }, scope),
+        projection.project({
+          organizationId: actor.organizationId,
+          subjectId: actor.identity.subjectId,
+          from: query.from,
+          to: query.to,
+          scope,
+        }),
+      ]);
+      return mergeProjected(stored.items, projected, query);
     },
 
     async getById(

@@ -1,0 +1,25 @@
+{
+  "$comment": "JSON Schemas for ALICE tender task outputs. The runner validates against these; a failure falls back to the engine result.",
+  "ReadPack": {
+    "type": "object", "required": ["requirements"],
+    "properties": {
+      "requirements": { "type": "array", "items": { "type": "object", "required": ["ref", "text", "type"],
+        "properties": { "ref": { "type": "string" }, "section": { "type": "string" }, "text": { "type": "string" },
+          "type": { "enum": ["pass_fail", "scored", "price", "info"] }, "weight": { "type": "number" },
+          "limit": { "type": ["object", "null"], "properties": { "kind": { "enum": ["words", "characters", "pages"] }, "n": { "type": "integer" }, "inherited": { "type": "boolean" } } },
+          "rule": { "type": ["object", "null"], "properties": { "kind": { "enum": ["insurance", "standard", "turnover", "cdp", "form", "record"] }, "insType": { "type": "string" }, "min": { "type": "number" }, "standard": { "type": "string" }, "name": { "type": "string" } } } } } },
+      "dates": { "type": "object", "properties": { "deadline": { "type": ["string", "null"] }, "clarification": { "type": ["string", "null"] }, "contractStart": { "type": ["string", "null"] }, "siteVisit": { "type": ["string", "null"] }, "presentation": { "type": ["string", "null"] } } },
+      "value": { "type": ["number", "null"] }, "years": { "type": ["number", "null"] },
+      "criteria": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "weight": { "type": "number" } } } },
+      "submission": { "type": "object", "properties": { "method": { "enum": ["portal", "email", "post"] }, "portal": { "type": "string" }, "format": { "type": "string" } } }
+    }
+  },
+  "Assess": { "type": "object", "required": ["status", "evidence"], "properties": { "status": { "enum": ["met", "partial", "gap"] }, "evidence": { "type": "array", "items": { "type": "integer" } }, "reason": { "type": "string" }, "missing": { "type": "string" } } },
+  "Draft": { "type": "object", "required": ["answer", "confidence", "usedContext"], "properties": { "answer": { "type": "string" }, "confidence": { "type": "number", "minimum": 0, "maximum": 1 }, "usedContext": { "type": "array", "items": { "type": "integer" } }, "gaps": { "type": "array", "items": { "type": "string" } }, "notes": { "type": "string" } } },
+  "BidExplain": { "type": "object", "required": ["summary"], "properties": { "summary": { "type": "string", "maxLength": 700 } } },
+  "GapRoute": { "type": "object", "required": ["instruction"], "properties": { "instruction": { "type": "string" }, "alternative": { "type": ["string", "null"] } } },
+  "Review": { "type": "object", "properties": { "answersAllParts": { "type": "boolean" }, "missingParts": { "type": "array", "items": { "type": "string" } }, "unsupportedClaims": { "type": "array", "items": { "type": "string" } }, "withinLimit": { "type": "boolean" }, "tone": { "enum": ["ok", "too salesy", "too thin"] }, "suggestions": { "type": "array", "maxItems": 3, "items": { "type": "string" } } } },
+  "Summary": { "type": "object", "properties": { "executiveSummary": { "type": "string" }, "coverLetter": { "type": "string" }, "winThemes": { "type": "array", "maxItems": 3, "items": { "type": "string" } } } },
+  "Learn": { "type": "object", "properties": { "perQuestion": { "type": "array", "items": { "type": "object", "properties": { "ref": { "type": "string" }, "score": { "type": "number" }, "max": { "type": "number" }, "strengths": { "type": "array", "items": { "type": "string" } }, "weaknesses": { "type": "array", "items": { "type": "string" } } } } }, "themes": { "type": "array", "items": { "type": "string" } }, "libraryNotes": { "type": "array", "items": { "type": "object", "properties": { "ref": { "type": "string" }, "note": { "type": "string" } } } } } },
+  "OpportunityMatch": { "type": "object", "properties": { "fit": { "type": "integer", "minimum": 0, "maximum": 100 }, "why": { "type": "array", "maxItems": 3, "items": { "type": "string" } }, "blockers": { "type": "array", "items": { "type": "string" } }, "suggestedAction": { "enum": ["start", "watch", "skip"] } } }
+}

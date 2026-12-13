@@ -1,6 +1,7 @@
 /**
  * Supplier ASL application service — production rules + integrations.
  */
+import type { ActivityNotifier } from "../../../shared/notify/activity-notifier";
 import { randomUUID } from "node:crypto";
 import {
   DEFAULT_IMS_EMAIL_BRANDING,
@@ -27,6 +28,7 @@ import {
   expiredDocs,
   isDocRequiredForSupplier,
   missingDocs,
+  nextEvalDate,
   soonDocs,
   startOfToday,
   toIsoDate,
@@ -39,8 +41,6 @@ import {
   buildCsvExport,
 } from "../lib/auditor-pack";
 import {
-  buildEvalDueInternalMail,
-  buildEvalDueMail,
   buildSupplierMail,
   recentChaseType,
 } from "../lib/mail";
@@ -105,8 +105,9 @@ function nextReference(): string {
   return `ASL-${stamp}-${rand}`;
 }
 
+/** Who did it, as people read it: the user's name, never their email (L17). */
 function actorName(identity: SecurityIdentity): string {
-  return identity.email?.trim() || identity.subjectId || "System";
+  return identity.displayName?.trim() || (identity.subjectId ? "A team member" : "System");
 }
 
 export type AslSupplierServiceDeps = {
@@ -120,6 +121,8 @@ export type AslSupplierServiceDeps = {
   org: AslOrgPort;
   users: AslUsersPort;
   notifications: AslNotificationPort;
+  /** Notifications for completed actions (L26). */
+  activity?: ActivityNotifier;
   documents: DocumentModuleLibraryPort;
   tokenSecret: string;
   publicApiBaseUrl: string;
@@ -260,18 +263,18 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
     );
 
     const critical = live.filter((s) => s.crit === "Critical");
-    const expiringCount = live.reduce(
-      (n, s) =>
-        n +
-        soonDocs(s, settings.lead, today).length +
-        expiredDocs(s, settings.lead, today).length,
-      0
+    const sum = (count: (s: (typeof live)[number]) => number) =>
+      live.reduce((n, s) => n + count(s), 0);
+    const docsExpired = sum((s) => expiredDocs(s, settings.lead, today).length);
+    const docsSoon = sum((s) => soonDocs(s, settings.lead, today).length);
+    const expiringCount = docsExpired + docsSoon;
+    const evalIssues = live.map((s) =>
+      collectIssues(s, settings, today).map((i) => i.k)
     );
-    const evalDue = live.filter((s) =>
-      collectIssues(s, settings, today).some(
-        (i) => i.k === "eval" || i.k === "evalsoon"
-      )
+    const evalDue = live.filter((_, i) =>
+      evalIssues[i]!.some((k) => k === "eval" || k === "evalsoon")
     );
+    const evaluationsOverdue = evalIssues.filter((ks) => ks.includes("eval")).length;
     const chasedThisMonth = suppliers.reduce(
       (n, s) =>
         n +
@@ -374,6 +377,10 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
         approved: live.filter((s) => s.status === "Approved").length,
         conditional: live.filter((s) => s.status === "Conditional").length,
         docsExpiring: expiringCount,
+        docsExpired,
+        docsSoon,
+        docsMissing: sum((s) => missingDocs(s, settings.lead, today).length),
+        evaluationsOverdue,
         evaluationsDue: evalDue.length,
         chasedThisMonth,
       },
@@ -780,10 +787,16 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
         score,
       };
 
+      // Set the next evaluation date now (L10): with evalDue left null the
+      // record showed "—" and the daily chase (evalDue === today) never fired.
+      const nextDue = nextEvalDate(
+        { evals: [evaluation], appon: supplier.appon, crit: supplier.crit, evalDue: null },
+        settings.interval
+      );
       supplier = {
         ...supplier,
         evals: [...supplier.evals, evaluation],
-        evalDue: null,
+        evalDue: nextDue,
         evalDueNotifiedOn: null,
         trail: appendTrail(
           supplier.trail,
@@ -810,6 +823,18 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
           createdBy: subjectId,
         });
       }
+
+      // L26: suppliers have no owner user, so the organisation's admins hear.
+      await deps.activity?.notify({
+        organizationId,
+        actorId: subjectId,
+        to: "admins",
+        title: `${saved.name} evaluated: ${score}/5`,
+        message: nextDue ? `Next evaluation ${nextDue}` : "No further evaluation scheduled",
+        href: `/suppliers?supplier=${saved.id}&tab=evaluations`,
+        referenceType: "suppliers",
+        referenceModuleId: saved.id,
+      });
 
       return persistRules(organizationId, saved, subjectId);
     },
@@ -1208,15 +1233,6 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
       let escalations = 0;
       let evalDueNotices = 0;
 
-      const orgUsers = await deps.users.listActiveUsers(organizationId);
-      const orgEmails = [
-        ...new Set(
-          orgUsers
-            .map((u) => u.email.trim())
-            .filter((e) => e.includes("@"))
-        ),
-      ];
-
       for (let supplier of suppliers) {
         if (
           supplier.evalDue === todayIso &&
@@ -1225,50 +1241,6 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
           supplier.status !== "Removed"
         ) {
           try {
-            const uploadToken = await signUploadToken(deps.tokenSecret, {
-              organizationId,
-              supplierId: supplier.id,
-            });
-            const uploadUrl = uploadPublicUrl(uploadToken);
-            const supplierMail = buildEvalDueMail({
-              supplier,
-              settings,
-              orgName,
-              actorName: "Alice",
-              evalDue: todayIso,
-              uploadUrl,
-              branding,
-            });
-            const internalMail = buildEvalDueInternalMail({
-              supplier,
-              settings,
-              orgName,
-              evalDue: todayIso,
-              branding,
-            });
-
-            if (supplier.email.trim()) {
-              await deps.email.send({
-                to: [supplier.email.trim()],
-                subject: supplierMail.subject,
-                html: supplierMail.html,
-                text: supplierMail.text,
-                organizationId,
-                from: settings.from,
-              });
-            }
-
-            if (orgEmails.length) {
-              await deps.email.send({
-                to: orgEmails,
-                subject: internalMail.subject,
-                html: internalMail.html,
-                text: internalMail.text,
-                organizationId,
-                from: settings.from,
-              });
-            }
-
             await deps.notifications.notifyOrgUsers({
               organizationId,
               supplierId: supplier.id,
@@ -1284,9 +1256,9 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
                   id: newEmbeddedId(),
                   date: todayIso,
                   type: "Eval due",
-                  subject: supplierMail.subject,
+                  subject: `Re-evaluation due ${todayIso}`,
                   by: "Alice",
-                  outcome: "Sent to supplier and organisation",
+                  outcome: "Organisation notified in app",
                 },
                 ...supplier.comms,
               ],
@@ -1323,7 +1295,12 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
           ? Math.abs(daysUntil(lastChase.date, today))
           : Number.POSITIVE_INFINITY;
 
-        if (!lastChase || daysSinceChase >= settings.follow) {
+        // Email once per expiry. A chase dated on or before the expiry date
+        // was sent while the document was still valid, so it does not count.
+        const newlyExpired = expiredDocs(supplier, settings.lead, today).filter(
+          (d) => d.exp && (!d.chased || d.chased <= d.exp)
+        );
+        if (newlyExpired.length) {
           if (supplier.email.trim()) {
             const uploadToken = await signUploadToken(deps.tokenSecret, {
               organizationId,
@@ -1336,6 +1313,7 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
               actorName: "Alice",
               uploadUrl: uploadPublicUrl(uploadToken),
               today,
+              expiredDocs: newlyExpired,
               branding,
             });
             const type = lastChase ? "Follow-up" : "Auto chase";
@@ -1347,20 +1325,22 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
                 text: mail.text,
                 organizationId,
                 from: settings.from,
+                automated: true,
               });
               followUps += 1;
               const chased = toIsoDate(today);
+              // Local calendar date: toIsoDate(local midnight) is a day early
+              // ahead of UTC, which would look like a chase before expiry.
+              const chasedOn = new Date(
+                today.getTime() - today.getTimezoneOffset() * 60_000
+              )
+                .toISOString()
+                .slice(0, 10);
               supplier = {
                 ...supplier,
                 docs: supplier.docs.map((d) => {
-                  const hit =
-                    soonDocs(supplier, settings.lead, today).some(
-                      (x) => x.id === d.id
-                    ) ||
-                    expiredDocs(supplier, settings.lead, today).some(
-                      (x) => x.id === d.id
-                    );
-                  return hit ? { ...d, chased } : d;
+                  const hit = newlyExpired.some((x) => x.id === d.id);
+                  return hit ? { ...d, chased: chasedOn } : d;
                 }),
                 comms: [
                   {

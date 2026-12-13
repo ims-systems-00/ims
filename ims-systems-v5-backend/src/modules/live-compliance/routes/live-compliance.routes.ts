@@ -1,3 +1,4 @@
+import { withoutPausedOrganisations } from "../../organisation/adapters/organisation-pause";
 import { Router } from "express";
 import type { Authorizer } from "../../../security";
 import type { ComplianceApplicationPort } from "../../compliance";
@@ -57,6 +58,8 @@ export type LiveComplianceRouterDeps = {
   };
   /** Phase 2: record-change events trigger debounced recalculation. */
   bus?: EventBus;
+  /** Watched modules whose writes cannot affect clause health. */
+  ignoreModules?: readonly string[];
   /** Phase 2: notifications on transitions / new advice (+ digest). */
   notify?: {
     notifications: LiveComplianceNotificationsPort;
@@ -144,8 +147,12 @@ export function createLiveComplianceModule(deps: LiveComplianceRouterDeps): {
     repository,
     ...(notifier ? { notifier } : {}),
     ...(deps.bus ? { bus: deps.bus } : {}),
+    ...(deps.ignoreModules ? { ignoreModules: deps.ignoreModules } : {}),
     listOrganizationIds: listOrganizationIds
-      ? () => listOrganizationIds([...LIVE_STANDARDS])
+      ? async () =>
+          withoutPausedOrganisations(
+            await listOrganizationIds([...LIVE_STANDARDS])
+          )
       : async () => [],
     ...(deps.debounceMs !== undefined ? { debounceMs: deps.debounceMs } : {}),
     ...(deps.now ? { now: deps.now } : {}),
@@ -166,11 +173,15 @@ export function createLiveComplianceModule(deps: LiveComplianceRouterDeps): {
   router.get("/health", controller.health);
   router.get("/modules/:module", controller.moduleHealth);
   router.get("/advice", controller.advice);
+  router.get("/advice/snoozed", controller.snoozed);
   router.post("/advice/:id/snooze", controller.snooze);
+  router.delete("/advice/:id/snooze", controller.unsnooze);
   router.post("/advice/:id/action", controller.runAction);
   router.get("/activity", controller.activity);
   router.get("/stream", streamController.stream);
   router.get("/action-centre", controller.actionCentre);
+  router.get("/action-centre/top", controller.topIssues);
+  router.post("/advice/:id/verify", controller.verifyFix);
   router.get("/journey", controller.journey);
   router.post("/journey/:step/complete", controller.setJourneyStep);
 

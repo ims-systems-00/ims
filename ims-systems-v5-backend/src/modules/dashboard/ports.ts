@@ -97,6 +97,7 @@ export class DevZeroDashboardPorts implements DashboardModulePorts {
         total: 0,
         open: 0,
         escalated: 0,
+        unresolved: 0,
         resolved: 0,
         byPriority: { P1: 0, P2: 0, P3: 0, P4: 0 },
       };
@@ -109,6 +110,8 @@ export class DevZeroDashboardPorts implements DashboardModulePorts {
         scheduled: 0,
         completed: 0,
         upcoming: 0,
+        overdue: 0,
+        needsDate: 0,
         byType: { Internal: 0, External: 0 },
       };
     },
@@ -143,7 +146,14 @@ export class DevZeroDashboardPorts implements DashboardModulePorts {
   };
   managementReviews = {
     async stats(): Promise<ManagementReviewStats> {
-      return { total: 0, scheduled: 0, completed: 0, upcoming: 0 };
+      return {
+        total: 0,
+        scheduled: 0,
+        completed: 0,
+        upcoming: 0,
+        overdue: 0,
+        needsDate: 0,
+      };
     },
   };
   functionalUnits = {

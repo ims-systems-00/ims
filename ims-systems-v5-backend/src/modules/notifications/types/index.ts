@@ -52,6 +52,8 @@ export type NotificationStateFlag<TStatus extends string> = {
 export type NotificationParams = {
   id?: string | null;
   businessUnitId?: string | null;
+  /** In-app path for screenIdentifier "link" (L26). */
+  href?: string | null;
 };
 
 export type Notification = {
@@ -126,6 +128,13 @@ export type PaginatedNotifications = {
   pageSize: number;
   total: number;
   totalPages: number;
+  /**
+   * L26: the bell's "new" count and the unread count, from the same request
+   * as the list, so the badge can never disagree with what the list shows.
+   * Present for the recipient's own list (not the actor view).
+   */
+  unsent?: number;
+  unread?: number;
 };
 
 export type UnsentCount = {

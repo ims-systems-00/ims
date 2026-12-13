@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en-GB" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iMS OS Completion Moments</title>
+<!--
+  iMS OS · Completion and milestone moments (animation + sound kit) v1.0 · 27 Nov 2026
+  -------------------------------------------------------------------------------------
+  Copy into the product:
+    CSS   between /* celebrate:start */ and /* celebrate:end */
+    JS    window.IMSCelebrate, between // celebrate:start and // celebrate:end
+  Sounds are synthesised with the Web Audio API: no audio files, nothing to license or host.
+  Everything respects the user's "reduce motion" setting and a mute preference (localStorage 'ims.sound').
+  Three levels, so moments stay special:
+    small   every routine completion (task ticked, training recorded)      → tick + soft "pip"
+    medium  meaningful completions (risk mitigated, audit scheduled, policy renewed, incident closed) → morph/stamp + chime
+    big     milestones only (module 100%, Relyable band up, all overdue cleared) → confetti + banner + fanfare
+-->
+<style>
+/* celebrate:start ------------------------------------------------------ */
+:root{--c-bg:#F7F7F8;--c-card:#FFFFFF;--c-line:#E4E6EE;--c-tx:#111827;--c-mu:#6B7280;--c-ac:#28419D;--c-ac-ink:#FFFFFF;--c-good:#059669;--c-good-bg:#ECFDF5;--c-warn:#D97706;--c-bad:#DC2626;--c-bad-bg:#FEF2F2;--c-gold:#E0A63E;--c-font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+[data-theme="dark"]{--c-bg:#16121F;--c-card:#1D1828;--c-line:#2F2842;--c-tx:#EEEAF7;--c-mu:#A69EB9;--c-ac:#A68CF6;--c-ac-ink:#1A1330;--c-good:#34D399;--c-good-bg:#10291F;--c-warn:#F0BE62;--c-bad:#F28A85;--c-bad-bg:#30181B;--c-gold:#F2C46B}
+.cel-done{position:relative}
+.cel-tick{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:3}
+.cel-tick svg{width:64px;height:64px}
+.cel-tick circle{fill:var(--c-good);transform-origin:50% 50%;animation:celPop .45s cubic-bezier(.2,1.4,.4,1) both}
+.cel-tick path{fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:celDraw .35s .25s ease-out forwards}
+@keyframes celPop{0%{transform:scale(0)}100%{transform:scale(1)}}
+@keyframes celDraw{to{stroke-dashoffset:0}}
+.cel-glow{animation:celGlow 1.2s ease-out}
+@keyframes celGlow{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c-good) 55%,transparent)}100%{box-shadow:0 0 0 18px transparent}}
+.cel-stamp{position:absolute;right:16px;top:14px;z-index:4;border:3px solid var(--c-good);color:var(--c-good);border-radius:8px;padding:4px 10px;font:800 15px/1 var(--c-font);letter-spacing:.12em;text-transform:uppercase;transform:rotate(-8deg);animation:celStamp .5s cubic-bezier(.2,1.6,.4,1) both;background:color-mix(in srgb,var(--c-card) 80%,transparent)}
+@keyframes celStamp{0%{transform:rotate(-8deg) scale(2.4);opacity:0}60%{opacity:1}100%{transform:rotate(-8deg) scale(1);opacity:1}}
+.cel-shake{animation:celShake .3s}
+@keyframes celShake{0%,100%{transform:none}30%{transform:translateY(2px) scale(.99)}60%{transform:translateY(-1px)}}
+.cel-chip{position:fixed;z-index:60;pointer-events:none;font:700 14px var(--c-font);color:var(--c-ac-ink);background:var(--c-ac);border-radius:999px;padding:5px 11px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.cel-toast-wrap{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:70;align-items:center}
+.cel-toast{display:flex;align-items:center;gap:10px;background:#141021;color:#fff;border:1px solid #3A3152;border-radius:12px;padding:10px 14px;font:500 14px var(--c-font);box-shadow:0 12px 30px rgba(0,0,0,.35);animation:celUp .35s cubic-bezier(.2,1.2,.4,1) both;max-width:560px}
+.cel-toast .i{width:22px;height:22px;border-radius:50%;background:var(--c-good);display:grid;place-items:center;flex:none}
+.cel-toast .i svg{width:12px;height:12px}
+@keyframes celUp{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+.cel-banner{position:fixed;inset:0;z-index:80;display:grid;place-items:center;pointer-events:none}
+.cel-banner .card{pointer-events:auto;background:var(--c-card);color:var(--c-tx);border:1px solid var(--c-line);border-radius:20px;padding:30px 36px;text-align:center;max-width:420px;box-shadow:0 30px 80px rgba(0,0,0,.45);animation:celIn .55s cubic-bezier(.2,1.3,.4,1) both;font-family:var(--c-font)}
+.cel-banner .medal{width:92px;height:92px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff6,transparent 45%),var(--c-gold);color:#3A2600;font:800 34px var(--c-font);box-shadow:0 0 0 8px color-mix(in srgb,var(--c-gold) 25%,transparent);animation:celSpin 1s cubic-bezier(.2,1.2,.4,1) both}
+.cel-banner h3{margin:0;font-size:22px}
+.cel-banner p{margin:8px 0 18px;color:var(--c-mu);font-size:14.5px;line-height:1.5}
+.cel-banner button{height:38px;padding:0 18px;border-radius:9px;border:0;background:var(--c-ac);color:var(--c-ac-ink);font:600 14px var(--c-font);cursor:pointer}
+@keyframes celIn{from{transform:scale(.8) translateY(20px);opacity:0}to{transform:none;opacity:1}}
+@keyframes celSpin{from{transform:rotateY(180deg) scale(.4)}to{transform:none}}
+.cel-canvas{position:fixed;inset:0;pointer-events:none;z-index:75}
+@media (prefers-reduced-motion:reduce){.cel-tick circle,.cel-tick path,.cel-stamp,.cel-banner .card,.cel-banner .medal,.cel-toast,.cel-glow,.cel-shake{animation:none!important;stroke-dashoffset:0}}
+/* celebrate:end -------------------------------------------------------- */
+
+/* review page */
+body{margin:0;background:var(--c-bg);color:var(--c-tx);font-family:var(--c-font)}
+.wrap{max-width:1200px;margin:0 auto;padding:24px 24px 80px}
+header.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:25px;letter-spacing:-.01em}
+.lead{color:var(--c-mu);margin:6px 0 0;max-width:72ch;line-height:1.5}
+.sp{flex:1}
+.ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--c-line);background:var(--c-card);color:var(--c-tx);border-radius:999px;padding:6px 12px;font:500 13px var(--c-font);cursor:pointer}
+.pill input{accent-color:var(--c-ac)}
+.score{display:flex;align-items:center;gap:10px;border:1px solid var(--c-line);background:var(--c-card);border-radius:14px;padding:8px 14px}
+.score svg{width:52px;height:52px}
+.score .n{font:700 22px var(--c-font);font-variant-numeric:tabular-nums}
+.score .b{font-size:12px;color:var(--c-mu)}
+.band{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--c-bad);color:#fff;font:700 12px var(--c-font);margin-right:4px;transition:background .4s}
+h2{font-size:18px;margin:30px 0 4px}
+.sub{color:var(--c-mu);margin:0 0 14px;max-width:80ch;line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{position:relative;border:1px solid var(--c-line);border-radius:14px;background:var(--c-card);padding:18px;overflow:hidden;min-height:210px;display:flex;flex-direction:column}
+.card .m{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--c-mu)}
+.card h4{margin:6px 0 4px;font-size:16px}
+.card .d{font-size:13.5px;color:var(--c-mu)}
+.card .act{margin-top:auto;padding-top:14px;display:flex;gap:8px;align-items:center}
+.btn{height:36px;padding:0 14px;border-radius:9px;border:1px solid var(--c-ac);background:var(--c-ac);color:var(--c-ac-ink);font:600 13.5px var(--c-font);cursor:pointer}
+.btn.g{background:transparent;color:var(--c-ac)}
+.btn[disabled]{opacity:.5;cursor:default}
+.chipS{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;transition:all .4s}
+.chipS::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.s-bad{background:var(--c-bad-bg);color:var(--c-bad)}.s-good{background:var(--c-good-bg);color:var(--c-good)}.s-warn{background:color-mix(in srgb,var(--c-warn) 15%,transparent);color:var(--c-warn)}
+.heat{display:grid;grid-template-columns:repeat(5,22px);gap:3px;position:relative;margin-top:10px}
+.heat i{height:16px;border-radius:3px}
+.heat .dot{position:absolute;width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:var(--c-bad);transition:left .8s cubic-bezier(.3,1.3,.5,1),top .8s cubic-bezier(.3,1.3,.5,1),background .6s;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.bigN{font:700 30px var(--c-font);font-variant-numeric:tabular-nums}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:10px}
+.cal span{height:22px;border-radius:4px;background:color-mix(in srgb,var(--c-mu) 12%,transparent);font-size:10.5px;display:grid;place-items:center;color:var(--c-mu)}
+.cal span.on{background:var(--c-ac);color:var(--c-ac-ink);font-weight:700}
+.doc{display:flex;gap:12px;align-items:center;margin-top:8px}
+.doc .pg{width:44px;height:54px;border-radius:5px;border:2px solid var(--c-line);position:relative;background:color-mix(in srgb,var(--c-mu) 6%,transparent)}
+.doc .pg::after{content:"";position:absolute;left:8px;right:8px;top:12px;height:3px;background:var(--c-line);box-shadow:0 8px 0 var(--c-line),0 16px 0 var(--c-line),0 24px 0 var(--c-line)}
+.ver{display:inline-block;font:700 13px var(--c-font);padding:2px 8px;border-radius:6px;background:var(--c-ac);color:var(--c-ac-ink);perspective:200px}
+.mx{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:10px}
+.mx span{height:24px;border-radius:5px;font-size:10.5px;display:grid;place-items:center;transition:background .5s,color .5s}
+.tasks label{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--c-line);font-size:14px;cursor:pointer;transition:opacity .4s,transform .4s}
+.tasks label:first-child{border-top:0}
+.tasks input{width:18px;height:18px;accent-color:var(--c-good)}
+.tasks label.done span{text-decoration:line-through;color:var(--c-mu)}
+.ring{position:relative;width:110px;height:110px;margin:6px auto 0}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:700 22px var(--c-font)}
+table.doc2{width:100%;border-collapse:collapse;font-size:13.5px}
+table.doc2 th{text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--c-mu);padding:8px 10px;border-bottom:1px solid var(--c-line)}
+table.doc2 td{padding:8px 10px;border-bottom:1px solid var(--c-line);vertical-align:top}
+pre{background:#0F0B18;color:#E5E1F2;border:1px solid var(--c-line);border-radius:10px;padding:14px 16px;font:12.5px/1.55 "JetBrains Mono",ui-monospace,monospace;overflow:auto}
+.seg{display:inline-flex;border:1px solid var(--c-line);border-radius:9px;padding:3px;background:var(--c-card)}
+.seg button{border:0;background:none;color:var(--c-mu);padding:5px 11px;border-radius:7px;font:500 13px var(--c-font);cursor:pointer}
+.seg button.on{background:var(--c-ac);color:var(--c-ac-ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div><h1>Completion and milestone moments</h1><p class="lead">Animations and sounds for when people finish things in iMS OS. Try each action: small moments for routine work, medium for meaningful completions, big celebrations for milestones only.</p></div>
+    <span class="sp"></span>
+    <div class="ctrl">
+      <div class="seg" id="theme"><button data-t="light">Light</button><button class="on" data-t="dark">Dark</button></div>
+      <label class="pill"><input type="checkbox" id="snd" checked> Sounds</label>
+      <label class="pill">Volume <input type="range" id="vol" min="0" max="100" value="60" style="width:80px"></label>
+      <div class="score" id="scoreBox"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--c-line)" stroke-width="6"/><circle id="ringArc" cx="32" cy="32" r="26" fill="none" stroke="var(--c-ac)" stroke-width="6" stroke-linecap="round" pathLength="1000" stroke-dasharray="73 1000" transform="rotate(-90 32 32)" style="transition:stroke-dasharray 1s ease"/></svg>
+        <div><div class="n" id="scoreN">73</div><div class="b"><span class="band" id="band">E</span>Relyable</div></div></div>
+    </div>
+  </header>
+
+  <h2>Medium and small moments in each module</h2>
+  <p class="sub">Each button does what the real action would do, then plays its moment. Points added fly to the Relyable rating in the top right.</p>
+  <div class="grid">
+    <div class="card" id="cRisk"><div class="m">Risks · mitigate</div><h4>R-07 Machine guarding, Press Line 2</h4><div class="d">Controls approved: trapped-key interlock, daily check, toolbox talk.</div>
+      <div style="display:flex;gap:18px;align-items:center"><div class="heat" id="heat"></div><div><div class="bigN" id="riskN">16</div><span class="chipS s-bad" id="riskS">High</span></div></div>
+      <div class="act"><button class="btn" id="bRisk">Mark mitigated</button></div></div>
+
+    <div class="card" id="cAudit"><div class="m">Audits · schedule</div><h4>Internal audit, ISO 45001 clauses 8 to 10</h4><div class="d">Auditor S. Ahmed · Plant B</div>
+      <div class="cal" id="cal"></div>
+      <div class="act"><button class="btn" id="bAudit">Schedule for 14 Jan</button></div></div>
+
+    <div class="card" id="cPol"><div class="m">Documents · renew policy</div><h4>Health &amp; Safety Policy</h4>
+      <div class="doc"><div class="pg"></div><div><div>Version <span class="ver" id="ver">v8</span></div><div class="d" style="margin-top:4px">Review due <b id="rev" style="color:var(--c-tx)">1 Dec 2026</b></div></div></div>
+      <div class="act"><button class="btn" id="bPol">Approve v9 and renew</button></div></div>
+
+    <div class="card" id="cTrain"><div class="m">Training · record completion</div><h4>Ryan Cole · First aid at work</h4><div class="d">Certificate uploaded from the learning system</div>
+      <div class="mx" id="mx"></div>
+      <div class="act"><button class="btn" id="bTrain">Record completion</button></div></div>
+
+    <div class="card" id="cInc"><div class="m">Incidents · close</div><h4>INC-221 Near miss, Press Line 2</h4><div class="d">Root cause found, 3 actions completed</div>
+      <div style="margin-top:12px"><span class="chipS s-warn" id="incS">Actions open</span></div>
+      <div class="act"><button class="btn" id="bInc">Close incident</button></div></div>
+
+    <div class="card" id="cTask"><div class="m">Tasks · tick off (small)</div>
+      <div class="tasks" id="tasks"><label><input type="checkbox"><span>Book CSCS refresher for Sam Patel</span></label><label><input type="checkbox"><span>Upload LOLER report, Hoist H-02</span></label><label><input type="checkbox"><span>Send toolbox talk to Line 2</span></label></div></div>
+  </div>
+
+  <h2>Big moments: milestones only</h2>
+  <p class="sub">Use sparingly, once per milestone. These are what people remember and talk about.</p>
+  <div class="grid">
+    <div class="card"><div class="m">Module complete</div><h4>Training matrix reaches 100%</h4><div class="ring"><svg viewBox="0 0 64 64" width="110" height="110"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--c-line)" stroke-width="6"/><circle id="modArc" cx="32" cy="32" r="26" fill="none" stroke="var(--c-good)" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="86 100" transform="rotate(-90 32 32)" style="transition:stroke-dasharray 1s ease"/></svg><b id="modN">86%</b></div>
+      <div class="act"><button class="btn" id="bMod">Complete the last items</button></div></div>
+    <div class="card"><div class="m">Relyable band up</div><h4>E Unverified → D</h4><div class="d">When the rating crosses a band boundary (400, 550, 700, 850).</div>
+      <div class="act"><button class="btn" id="bBand">Cross into band D</button></div></div>
+    <div class="card"><div class="m">All clear</div><h4>Nothing overdue across the organisation</h4><div class="d">First time every module is in date. Also for streaks, such as 30 days with nothing overdue.</div>
+      <div class="act"><button class="btn" id="bClear">Clear the last overdue item</button></div></div>
+  </div>
+  <div style="margin-top:12px"><button class="btn g" id="reset">Reset demo</button></div>
+
+  <h2>Which moment for which action</h2>
+  <table class="doc2"><thead><tr><th>Action</th><th>Level</th><th>Animation</th><th>Sound</th></tr></thead><tbody>
+    <tr><td>Task ticked, training recorded, document acknowledged</td><td>Small</td><td>Tick draws in, row settles</td><td>Soft "pip"</td></tr>
+    <tr><td>Risk mitigated</td><td>Medium</td><td>Score counts down, heat-map dot slides to its new cell, colour turns green, points fly to the rating</td><td>Two-note chime</td></tr>
+    <tr><td>Audit scheduled</td><td>Medium</td><td>Card glides into the calendar day, "Scheduled" stamp</td><td>Whoosh, then chime</td></tr>
+    <tr><td>Policy renewed or certificate added</td><td>Medium</td><td>Version flips (v8 → v9), review date rolls forward, "Renewed" stamp</td><td>Stamp thud, then chime</td></tr>
+    <tr><td>Incident closed</td><td>Medium</td><td>Status slides to Closed, tick, card glows</td><td>Two-note chime</td></tr>
+    <tr><td>Module reaches 100%, band up, all clear, streaks</td><td>Big</td><td>Ring completes, confetti in brand colours, medal banner</td><td>Rising fanfare</td></tr>
+  </tbody></table>
+
+  <h2>How to implement</h2>
+<pre>// After the action succeeds on the server (never before):
+IMSCelebrate.small(rowEl);                                         // tick + pip
+IMSCelebrate.medium(cardEl, { stamp: 'Renewed', points: 12 });     // glow, stamp, chime, +12 flies to the rating
+IMSCelebrate.morphNumber(el, 16, 6);                               // counts a number up or down
+IMSCelebrate.flyTo(fromEl, toEl);                                  // moves a ghost of an element to a target (audit → calendar day)
+IMSCelebrate.milestone({ title: "You're now Relyable D", text: 'Your rating crossed 400.', medal: 'D' });  // confetti + banner + fanfare
+IMSCelebrate.toast('INC-221 closed');                              // toast with tick
+IMSCelebrate.sound('chime');                                       // 'pip' | 'chime' | 'stamp' | 'whoosh' | 'fanfare'
+IMSCelebrate.setSound(true|false); IMSCelebrate.setVolume(0..1);   // user preference, saved
+
+// Product rules
+// 1. Play only after the server confirms. 2. Big moments once per milestone (store a flag per org).
+// 3. Default sounds ON for milestones and medium moments, with a Sounds switch in user settings.
+// 4. Respect "reduce motion": confetti and stamps are skipped; the toast still appears.</pre>
+</div>
+
+<script>
+// celebrate:start ------------------------------------------------------
+(function (g) {
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let ctx = null, on = (localStorage.getItem('ims.sound') ?? '1') === '1', vol = +(localStorage.getItem('ims.vol') ?? 0.6);
+  const ac = () => (ctx = ctx || new (window.AudioContext || window.webkitAudioContext)());
+  function tone(freq, start, dur, type = 'sine', gain = 0.25, glideTo) {
+    const a = ac(), o = a.createOscillator(), gn = a.createGain(), t = a.currentTime + start;
+    o.type = type; o.frequency.setValueAtTime(freq, t); if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + dur);
+    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(gain * vol, t + 0.015); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(gn).connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noise(start, dur, gain = 0.3, from = 1800, to = 300) {
+    const a = ac(), n = a.sampleRate * dur, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), gn = a.createGain(), t = a.currentTime + start; s.buffer = b; f.type = 'bandpass'; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    gn.gain.setValueAtTime(gain * vol, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(gn).connect(a.destination); s.start(t);
+  }
+  const SOUNDS = {
+    pip: () => { tone(1320, 0, 0.12, 'sine', 0.18); },
+    chime: () => { tone(784, 0, 0.35, 'sine', 0.22); tone(1175, 0.11, 0.5, 'sine', 0.2); tone(2350, 0.11, 0.3, 'sine', 0.04); },
+    stamp: () => { tone(140, 0, 0.18, 'triangle', 0.45, 60); noise(0, 0.12, 0.25, 900, 200); },
+    whoosh: () => { noise(0, 0.35, 0.18, 400, 2600); },
+    fanfare: () => { [523, 659, 784, 1047].forEach((f, i) => { tone(f, i * 0.11, 0.5, 'triangle', 0.16); tone(f * 2, i * 0.11, 0.35, 'sine', 0.05); }); tone(1047, 0.48, 0.9, 'sine', 0.15); tone(1319, 0.48, 0.9, 'sine', 0.12); tone(1568, 0.48, 0.9, 'sine', 0.1); },
+  };
+  function sound(name) { if (!on) return; try { SOUNDS[name] && SOUNDS[name](); } catch (e) {} }
+  const TICK = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><path d="M20 33l8 8 16-17"/></svg>';
+  function small(el) { el.classList.add('cel-done'); const t = document.createElement('div'); t.className = 'cel-tick'; t.innerHTML = TICK; t.querySelector('svg').style.width = t.querySelector('svg').style.height = '28px'; t.style.justifyItems = 'start'; t.style.left = '-4px'; el.appendChild(t); setTimeout(() => t.remove(), 900); sound('pip'); }
+  function medium(el, o = {}) {
+    el.classList.remove('cel-glow'); void el.offsetWidth; el.classList.add('cel-glow');
+    if (!reduce()) { const t = document.createElement('div'); t.className = 'cel-tick'; t.innerHTML = TICK; el.appendChild(t); setTimeout(() => t.remove(), 1100); }
+    if (o.stamp) { el.querySelectorAll('.cel-stamp').forEach(s => s.remove()); const s = document.createElement('div'); s.className = 'cel-stamp'; s.textContent = o.stamp; el.appendChild(s); el.classList.add('cel-shake'); setTimeout(() => el.classList.remove('cel-shake'), 320); sound('stamp'); setTimeout(() => sound('chime'), 220); }
+    else sound(o.sound || 'chime');
+    if (o.points) points(el, o.points);
+    if (o.toast) toast(o.toast);
+  }
+  function morphNumber(el, from, to, ms = 900, fmt = v => Math.round(v)) { if (reduce()) { el.textContent = fmt(to); return; } const t0 = performance.now(); const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+  function flyTo(fromEl, toEl, ms = 700) { return new Promise(res => { if (reduce()) return res(); const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect(), gh = fromEl.cloneNode(true);
+    Object.assign(gh.style, { position: 'fixed', left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', margin: 0, zIndex: 65, pointerEvents: 'none', borderRadius: '12px' }); document.body.appendChild(gh); sound('whoosh');
+    gh.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${Math.max(.08, b.width / a.width)})`, opacity: .2 }], { duration: ms, easing: 'cubic-bezier(.5,0,.3,1)' }).onfinish = () => { gh.remove(); res(); }; }); }
+  let target = null; function setScoreTarget(el, onArrive) { target = { el, onArrive }; }
+  function points(fromEl, n) { const a = fromEl.getBoundingClientRect(), c = document.createElement('div'); c.className = 'cel-chip'; c.textContent = (n > 0 ? '+' : '') + n; c.style.left = a.left + a.width / 2 - 20 + 'px'; c.style.top = a.top + 20 + 'px'; document.body.appendChild(c);
+    const done = () => { c.remove(); if (target && target.onArrive) target.onArrive(n); };
+    if (reduce() || !target) return setTimeout(done, 400); const b = target.el.getBoundingClientRect();
+    c.animate([{ transform: 'translateY(0) scale(.6)', opacity: 0 }, { transform: 'translateY(-30px) scale(1.1)', opacity: 1, offset: .3 }, { transform: `translate(${b.left + 20 - a.left - a.width / 2 + 20}px,${b.top + 10 - a.top - 20}px) scale(.8)`, opacity: .9 }], { duration: 1100, easing: 'cubic-bezier(.5,0,.3,1)' }).onfinish = done; }
+  function toast(text) { let w = document.querySelector('.cel-toast-wrap'); if (!w) { w = document.createElement('div'); w.className = 'cel-toast-wrap'; w.setAttribute('aria-live', 'polite'); document.body.appendChild(w); }
+    const t = document.createElement('div'); t.className = 'cel-toast'; t.innerHTML = `<span class="i"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span>`; t.append(text); w.appendChild(t); setTimeout(() => t.remove(), 3600); }
+  function confetti(ms = 2600) { if (reduce()) return; const cv = document.createElement('canvas'); cv.className = 'cel-canvas'; document.body.appendChild(cv); const dpr = devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; const x = cv.getContext('2d'); x.scale(dpr, dpr);
+    const css = getComputedStyle(document.documentElement), cols = ['--c-ac', '--c-good', '--c-gold', '--c-warn'].map(v => css.getPropertyValue(v).trim() || '#A68CF6').concat(['#ffffff']);
+    const P = Array.from({ length: 160 }, (_, i) => ({ x: innerWidth / 2 + (Math.random() - .5) * 120, y: innerHeight * .42, vx: (Math.random() - .5) * 13, vy: -Math.random() * 13 - 4, r: Math.random() * 6 + 4, a: Math.random() * 6, va: (Math.random() - .5) * .3, c: cols[i % cols.length], s: Math.random() < .3 }));
+    const t0 = performance.now(); (function f(t) { const k = (t - t0) / ms; x.clearRect(0, 0, innerWidth, innerHeight); P.forEach(p => { p.vy += .32; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.va; x.save(); x.globalAlpha = Math.max(0, 1 - k); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; if (p.s) { x.beginPath(); x.arc(0, 0, p.r / 2, 0, 7); x.fill(); } else x.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); x.restore(); }); if (k < 1) requestAnimationFrame(f); else cv.remove(); })(t0); }
+  function milestone({ title, text, medal = '★', button = 'Brilliant' }) { confetti(); sound('fanfare'); const b = document.createElement('div'); b.className = 'cel-banner'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', title);
+    b.innerHTML = `<div class="card"><div class="medal">${medal}</div><h3></h3><p></p><button type="button"></button></div>`; b.querySelector('h3').textContent = title; b.querySelector('p').textContent = text; b.querySelector('button').textContent = button; document.body.appendChild(b);
+    const close = () => b.remove(); b.querySelector('button').onclick = close; b.querySelector('button').focus(); setTimeout(close, 6000); }
+  g.IMSCelebrate = { small, medium, morphNumber, flyTo, points, toast, confetti, milestone, sound, setScoreTarget,
+    setSound: v => { on = !!v; localStorage.setItem('ims.sound', on ? '1' : '0'); }, setVolume: v => { vol = Math.max(0, Math.min(1, v)); localStorage.setItem('ims.vol', vol); }, get soundOn() { return on; } };
+})(window);
+// celebrate:end --------------------------------------------------------
+
+/* ---------- demo wiring ---------- */
+const C = IMSCelebrate, $ = s => document.querySelector(s);
+let score = 73; const BANDS = [[850, 'A', '#12805C'], [700, 'B', '#3C9C6E'], [550, 'C', '#C7891A'], [400, 'D', '#C24E2E'], [0, 'E', '#DC2626']];
+function setScore(n, silent) { const from = score; score = n; C.morphNumber($('#scoreN'), from, n); $('#ringArc').setAttribute('stroke-dasharray', `${n} 1000`); const b = BANDS.find(x => n >= x[0]); $('#band').textContent = b[1]; $('#band').style.background = b[2];
+  const fb = BANDS.find(x => from >= x[0]); if (!silent && b[1] !== fb[1] && n > from) setTimeout(() => C.milestone({ title: `You're now Relyable ${b[1]}`, text: `Your rating crossed ${b[0]}. Buyers and insurers checking your Relyable now see band ${b[1]}.`, medal: b[1] }), 300); }
+C.setScoreTarget($('#scoreBox'), n => setScore(score + n));
+$('#snd').checked = C.soundOn; $('#snd').onchange = e => C.setSound(e.target.checked); $('#vol').oninput = e => C.setVolume(e.target.value / 100);
+document.querySelectorAll('#theme button').forEach(b => b.onclick = () => { document.documentElement.dataset.theme = b.dataset.t; document.querySelectorAll('#theme button').forEach(x => x.classList.toggle('on', x === b)); });
+
+function build() {
+  // heat map
+  const H = $('#heat'); H.innerHTML = ''; for (let L = 5; L >= 1; L--) for (let S = 1; S <= 5; S++) { const v = L * S, i = document.createElement('i'); i.style.background = v >= 15 ? 'color-mix(in srgb,var(--c-bad) 45%,transparent)' : v >= 8 ? 'color-mix(in srgb,var(--c-warn) 40%,transparent)' : 'color-mix(in srgb,var(--c-good) 35%,transparent)'; H.appendChild(i); }
+  const dot = document.createElement('div'); dot.className = 'dot'; dot.id = 'rdot'; H.appendChild(dot); placeDot(4, 4);
+  $('#riskN').textContent = 16; $('#riskS').className = 'chipS s-bad'; $('#riskS').textContent = 'High';
+  $('#cal').innerHTML = Array.from({ length: 21 }, (_, i) => `<span data-d="${i + 1}">${i + 1}</span>`).join('');
+  $('#ver').textContent = 'v8'; $('#rev').textContent = '1 Dec 2026';
+  $('#mx').innerHTML = [['Valid', 1], ['Valid', 1], ['Due', 0], ['Valid', 1]].map(([t, ok], i) => `<span id="mx${i}" style="background:${ok ? 'color-mix(in srgb,var(--c-good) 22%,transparent)' : 'color-mix(in srgb,var(--c-warn) 25%,transparent)'};color:${ok ? 'var(--c-good)' : 'var(--c-warn)'}">${['CSCS', 'Guarding', 'First aid', 'Manual h.'][i]}</span>`).join('');
+  $('#incS').className = 'chipS s-warn'; $('#incS').textContent = 'Actions open';
+  document.querySelectorAll('#tasks label').forEach(l => { l.classList.remove('done'); l.style.opacity = 1; l.style.transform = ''; l.querySelector('input').checked = false; });
+  $('#modArc').setAttribute('stroke-dasharray', '86 100'); $('#modN').textContent = '86%';
+  document.querySelectorAll('.card .btn').forEach(b => b.disabled = false); document.querySelectorAll('.cel-stamp').forEach(s => s.remove());
+}
+function placeDot(L, S) { const d = $('#rdot'); d.style.left = ((S - 1) * 25 + 1) + 'px'; d.style.top = ((5 - L) * 19 - 2) + 'px'; d.style.background = L * S >= 15 ? 'var(--c-bad)' : L * S >= 8 ? 'var(--c-warn)' : 'var(--c-good)'; }
+build();
+
+$('#bRisk').onclick = e => { e.target.disabled = true; placeDot(2, 3); C.morphNumber($('#riskN'), 16, 6); setTimeout(() => { $('#riskS').className = 'chipS s-good'; $('#riskS').textContent = 'Low · mitigated'; C.medium($('#cRisk'), { points: 18, toast: 'R-07 mitigated: score 16 → 6' }); }, 700); };
+$('#bAudit').onclick = async e => { e.target.disabled = true; const day = document.querySelector('#cal [data-d="14"]'); await C.flyTo($('#cAudit h4'), day); day.classList.add('on'); C.medium($('#cAudit'), { stamp: 'Scheduled', points: 9, toast: 'Internal audit scheduled for 14 Jan' }); };
+$('#bPol').onclick = e => { e.target.disabled = true; const v = $('#ver'); v.animate([{ transform: 'rotateX(0)' }, { transform: 'rotateX(90deg)' }], { duration: 200 }).onfinish = () => { v.textContent = 'v9'; v.animate([{ transform: 'rotateX(-90deg)' }, { transform: 'rotateX(0)' }], { duration: 220 }); };
+  const r = $('#rev'); r.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-10px)', opacity: 0 }], { duration: 250 }).onfinish = () => { r.textContent = '1 Dec 2027'; r.animate([{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300 }); };
+  setTimeout(() => C.medium($('#cPol'), { stamp: 'Renewed', points: 14, toast: 'H&S Policy v9 published · 47 staff asked to acknowledge' }), 350); };
+$('#bTrain').onclick = e => { e.target.disabled = true; const c = $('#mx2'); c.style.background = 'color-mix(in srgb,var(--c-good) 22%,transparent)'; c.style.color = 'var(--c-good)'; c.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 450, easing: 'ease-out' }); C.small(c.parentElement); C.toast('Ryan Cole: First aid recorded, valid to Nov 2029'); setTimeout(() => C.points($('#cTrain'), 4), 200); };
+$('#bInc').onclick = e => { e.target.disabled = true; const s = $('#incS'); s.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(30px)', opacity: 0 }], { duration: 220 }).onfinish = () => { s.className = 'chipS s-good'; s.textContent = 'Closed'; s.animate([{ transform: 'translateX(-30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260 }); }; C.medium($('#cInc'), { points: 6, toast: 'INC-221 closed with 3 actions completed' }); };
+document.querySelectorAll('#tasks input').forEach(i => i.onchange = () => { const l = i.closest('label'); if (i.checked) { l.classList.add('done'); C.small(l); setTimeout(() => { l.style.opacity = .45; }, 500); } else { l.classList.remove('done'); l.style.opacity = 1; } });
+$('#bMod').onclick = e => { e.target.disabled = true; $('#modArc').setAttribute('stroke-dasharray', '100 100'); C.morphNumber($('#modN'), 86, 100, 1000, v => Math.round(v) + '%'); setTimeout(() => C.milestone({ title: 'Training matrix complete', text: 'Everyone is competent and in date for their role. ISO 7.2 is fully evidenced.', medal: '100' }), 1050); };
+$('#bBand').onclick = e => { e.target.disabled = true; setScore(Math.max(score, 399)); setTimeout(() => setScore(412), 900); };
+$('#bClear').onclick = e => { e.target.disabled = true; C.milestone({ title: 'All clear', text: 'Nothing is overdue anywhere in your organisation. iMS OS will tell you before anything lapses.', medal: '✓' }); };
+$('#reset').onclick = () => { build(); score = 73; setScore(73, true); };
+</script>
+</body>
+</html>

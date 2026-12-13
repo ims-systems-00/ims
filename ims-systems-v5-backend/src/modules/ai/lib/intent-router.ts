@@ -41,11 +41,12 @@ const MODULE_PATTERNS: Array<{ module: AiIntentModule; re: RegExp }> = [
   },
   {
     module: "incidents",
-    re: /\b(incidents?|p1|p2|p3|breach(es)?|outage)\b/i,
+    // Indirect phrasing too: people describe what happened, not the module.
+    re: /\b(incidents?|p1|p2|p3|breach(es)?|outage|accidents?|injur(?:y|ies|ed)|near[- ]?miss(?:es)?|slipp?(?:ed|ing)|tripp?(?:ed|ing)|fell|spill(?:ed|s)?|riddor|first aid|hurt|keeps? (?:going wrong|happening))\b/i,
   },
   {
     module: "risks",
-    re: /\b(risks?|likelihood|consequence|mitigation|threat)\b/i,
+    re: /\b(risks?|likelihood|consequence|mitigation|threat|hazards?|risk matrix|heat ?map|could go wrong|unsafe|dangerous)\b/i,
   },
   {
     module: "audits",

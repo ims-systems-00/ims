@@ -17,7 +17,9 @@ import type {
   UpdateIncidentInput,
 } from "../types";
 import {
+  DEFAULT_INCIDENT_PRIORITY,
   INCIDENT_PRIORITIES,
+  INCIDENT_PRIORITY_LABELS,
   INCIDENT_PRIVACY,
   INCIDENT_TYPES,
   INVESTIGATION_LABELS,
@@ -28,12 +30,31 @@ import {
 
 type FieldErrors = Record<string, string>;
 
+/** Values ALICE suggested; they win over the record's own values. */
+export type IncidentDraftValues = Partial<{
+  title: string;
+  description: string;
+  businessUnitId: string;
+  priority: IncidentPriority;
+  ownerId: string;
+  incidentType: IncidentType;
+  occurredOn: string;
+  area: string;
+  investigationStatus: InvestigationStatus;
+  rootCause: string;
+  lessonsLearned: string;
+  resolution: string;
+  resolved: boolean;
+}>;
+
 type IncidentFormProps = {
   mode: "create" | "edit";
   formId: string;
   pending?: boolean;
   hideActions?: boolean;
   initialIncident?: Incident;
+  /** ALICE's suggested values (prefill only; the user saves). */
+  draft?: IncidentDraftValues;
   lockedFromSource?: boolean;
   onSubmit: (
     values: CreateIncidentInput | UpdateIncidentInput
@@ -48,22 +69,23 @@ export function IncidentForm({
   pending = false,
   hideActions = false,
   initialIncident,
+  draft,
   lockedFromSource = false,
   onSubmit,
   onCancel,
   submitLabel,
 }: IncidentFormProps) {
-  const [title, setTitle] = useState(initialIncident?.title ?? "");
+  const [title, setTitle] = useState(draft?.title ?? initialIncident?.title ?? "");
   const [description, setDescription] = useState(
-    initialIncident?.description ?? ""
+    draft?.description ?? initialIncident?.description ?? ""
   );
   const [businessUnitId, setBusinessUnitId] = useState(
-    initialIncident?.businessUnitId ?? ""
+    draft?.businessUnitId ?? initialIncident?.businessUnitId ?? ""
   );
   const [priority, setPriority] = useState<IncidentPriority>(
-    initialIncident?.priority ?? "P1"
+    draft?.priority ?? initialIncident?.priority ?? DEFAULT_INCIDENT_PRIORITY
   );
-  const [ownerId, setOwnerId] = useState(initialIncident?.ownerId ?? "");
+  const [ownerId, setOwnerId] = useState(draft?.ownerId ?? initialIncident?.ownerId ?? "");
   const [methodOfNotification, setMethodOfNotification] = useState(
     initialIncident?.methodOfNotification ?? ""
   );
@@ -77,29 +99,42 @@ export function IncidentForm({
     initialIncident?.categoryId ?? ""
   );
   const [resolution, setResolution] = useState(
-    initialIncident?.resolution ?? ""
+    draft?.resolution ?? initialIncident?.resolution ?? ""
   );
   const [resolved, setResolved] = useState(
-    Boolean(initialIncident?.resolved.status)
+    draft?.resolved ?? Boolean(initialIncident?.resolved.status)
   );
   const [incidentType, setIncidentType] = useState<IncidentType | "">(
-    initialIncident?.incidentType ?? ""
+    draft?.incidentType ?? initialIncident?.incidentType ?? ""
   );
   const [occurredOn, setOccurredOn] = useState(
-    (initialIncident?.occurredOn ?? initialIncident?.raisedOn ?? "").slice(0, 10)
+    (draft?.occurredOn ?? initialIncident?.occurredOn ?? initialIncident?.raisedOn ?? "").slice(0, 10)
   );
-  const [area, setArea] = useState(initialIncident?.area ?? "");
+  const [area, setArea] = useState(draft?.area ?? initialIncident?.area ?? "");
   const [investigationStatus, setInvestigationStatus] =
     useState<InvestigationStatus>(
-      initialIncident?.investigation.status ?? "not_started"
+      draft?.investigationStatus ?? initialIncident?.investigation.status ?? "not_started"
     );
   const [rootCause, setRootCause] = useState(
-    initialIncident?.investigation.rootCause ?? ""
+    draft?.rootCause ?? initialIncident?.investigation.rootCause ?? ""
+  );
+  const [lessonsLearned, setLessonsLearned] = useState(
+    draft?.lessonsLearned ?? initialIncident?.investigation.lessonsLearned ?? ""
   );
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
-  const unitsQuery = useFunctionalUnitsQuery({ page: 1, pageSize: 100 });
+  // Only units whose records this user can see: an incident filed elsewhere
+  // would vanish from their list as soon as it was saved.
+  const unitsQuery = useFunctionalUnitsQuery({
+    page: 1,
+    pageSize: 100,
+    scope: "mine",
+  });
+  const noUnits =
+    mode === "create" &&
+    unitsQuery.isSuccess &&
+    (unitsQuery.data?.items.length ?? 0) === 0;
 
   const ownerOptions = useMemo(
     () =>
@@ -189,7 +224,8 @@ export function IncidentForm({
 
     try {
       await onSubmit({
-        title: parsed.data.title,
+        // Locked titles (e.g. audit-sourced) are owned by the source record.
+        title: lockedFromSource ? undefined : parsed.data.title,
         description: parsed.data.description,
         ownerId: parsed.data.ownerId,
         priority: parsed.data.priority,
@@ -202,6 +238,7 @@ export function IncidentForm({
         area: area.trim() || null,
         investigationStatus,
         rootCause: rootCause.trim() || null,
+        lessonsLearned: lessonsLearned.trim() || null,
         resolution: parsed.data.resolution ?? null,
         resolved: parsed.data.resolved,
       });
@@ -241,7 +278,12 @@ export function IncidentForm({
           />
         </FormField>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Priority" required error={fieldErrors.priority}>
+          <FormField
+            label="Priority"
+            required
+            error={fieldErrors.priority}
+            description="New reports start at P3. Pick P1 only for RIDDOR-reportable events."
+          >
             <select
               className="ims-select"
               value={priority}
@@ -252,7 +294,7 @@ export function IncidentForm({
             >
               {INCIDENT_PRIORITIES.map((option) => (
                 <option key={option} value={option}>
-                  {option}
+                  {INCIDENT_PRIORITY_LABELS[option]}
                 </option>
               ))}
             </select>
@@ -365,6 +407,18 @@ export function IncidentForm({
               onChange={(event) => setRootCause(event.target.value)}
             />
           </FormField>
+          <FormField
+            label="Lessons learned"
+            description="What changes so it does not happen again, and who needs to know."
+          >
+            <textarea
+              className="ims-field min-h-[4.5rem] py-2 leading-relaxed"
+              value={lessonsLearned}
+              maxLength={4000}
+              disabled={pending}
+              onChange={(event) => setLessonsLearned(event.target.value)}
+            />
+          </FormField>
         </FormSection>
       ) : null}
 
@@ -402,13 +456,18 @@ export function IncidentForm({
           <FormField
             label="Business unit"
             required
-            description="Cannot be changed after the incident is raised."
-            error={fieldErrors.businessUnitId}
+            description="Only units you're a member of are listed. Cannot be changed after the incident is raised."
+            // Shown as the field's message so it stays visible after a submit.
+            error={
+              noUnits
+                ? "You aren't a member of any business unit yet, so you can't raise an incident. Ask a Super Admin to add you to the unit it belongs to."
+                : fieldErrors.businessUnitId
+            }
           >
             <select
               className="ims-select"
               value={businessUnitId}
-              disabled={pending || unitsQuery.isLoading}
+              disabled={pending || unitsQuery.isLoading || noUnits}
               onChange={(event) => setBusinessUnitId(event.target.value)}
             >
               <option value="">Select a unit</option>

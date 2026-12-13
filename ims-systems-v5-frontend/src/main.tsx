@@ -5,6 +5,24 @@ import { AppProviders } from "./providers";
 import { ErrorBoundary } from "@/shared/components/error-boundary";
 import "./index.css";
 
+// Open the native picker when clicking anywhere on a date/time input, not just the icon.
+const PICKER_TYPES = new Set(["date", "datetime-local", "month", "week", "time"]);
+document.addEventListener("click", (event) => {
+  const el = event.target;
+  if (
+    el instanceof HTMLInputElement &&
+    PICKER_TYPES.has(el.type) &&
+    !el.disabled &&
+    !el.readOnly
+  ) {
+    try {
+      el.showPicker?.();
+    } catch {
+      /* picker already open or unsupported */
+    }
+  }
+});
+
 const rootElement = document.getElementById("root");
 if (!rootElement) {
   throw new Error("Root element #root not found");

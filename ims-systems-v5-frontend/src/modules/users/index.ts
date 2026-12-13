@@ -17,3 +17,4 @@ export type {
   User,
   UpdateUserProfileInput,
 } from "./types";
+export { displayUserLabel } from "./lib/display-user";

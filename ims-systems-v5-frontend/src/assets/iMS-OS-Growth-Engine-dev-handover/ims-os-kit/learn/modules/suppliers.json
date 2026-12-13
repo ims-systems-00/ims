@@ -1,0 +1,63 @@
+{
+  "id": "suppliers",
+  "title": "Suppliers and contractors",
+  "route": "/suppliers",
+  "module": "Suppliers",
+  "clauses": [
+    "8.4"
+  ],
+  "what": "Your approved supplier list, their certificates and insurance, evaluations, and chasers sent before anything expires.",
+  "score": "Feeds clause 8.4. Applies to your score when your scope includes contractors or critical suppliers.",
+  "tabs": {
+    "Overview": "Live suppliers and what needs attention.",
+    "ASL": "Approved supplier list.",
+    "Documents": "Certificates and insurance.",
+    "Evaluations": "Supplier reviews.",
+    "Communications": "Chasers sent.",
+    "Auditor pack": "Evidence export.",
+    "Settings": "Rules and reminders."
+  },
+  "statuses": {
+    "Approved": "Cleared to use.",
+    "Conditional": "Usable with conditions or missing documents.",
+    "Critical": "Failure would stop your work."
+  },
+  "tips": [
+    "Start with the 5 to 10 suppliers you couldn't work without."
+  ],
+  "video": "iMS-OS-guide-suppliers.mp4",
+  "start": {
+    "label": "Add your critical suppliers",
+    "target": "suppliers.add"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "Your approved supplier list, their certificates and insurance, evaluations, and chasers sent before anything expires."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": [
+        "8.4"
+      ]
+    },
+    {
+      "h": "How it scores",
+      "body": "Feeds clause 8.4. Applies to your score when your scope includes contractors or critical suppliers."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Add your critical suppliers",
+        "target": "suppliers.add"
+      }
+    }
+  ],
+  "howTo": [
+    "Open Suppliers and add your critical suppliers to the ASL (approved supplier list).",
+    "Record each supplier's documents with expiry dates.",
+    "Evaluate them in Evaluations.",
+    "Let iMS OS chase them in Communications before documents expire.",
+    "Use Auditor pack for clause 8.4."
+  ]
+}

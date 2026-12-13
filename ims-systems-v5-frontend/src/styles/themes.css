@@ -19,6 +19,9 @@ html[data-theme="ims-os"] {
   --sidebar-accent-foreground: #fafafa;
   --sidebar-border: #00245c;
   --sidebar-primary: #ccd9ed;
+  --sidebar-good: #7fe0b0;
+  --sidebar-warn: #f0be62;
+  --sidebar-bad: #f28a85;
 }
 
 html.dark {

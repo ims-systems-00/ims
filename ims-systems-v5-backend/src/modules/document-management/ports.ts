@@ -2,8 +2,11 @@
  * Cross-module ports for Document Management.
  */
 
+import type { ByteRange, OpenedObject } from "../files/byte-range";
 import type {
   DocumentFileMeta,
+  EvidenceCandidate,
+  EvidenceClassification,
   RegisterModuleDocumentInput,
   RegisterModuleDocumentResult,
 } from "./types";
@@ -11,10 +14,31 @@ import type {
 /** Delete stored binaries when revising or hard-deleting documents. */
 export type DocumentFilesPort = {
   deleteStoredFile(meta: DocumentFileMeta): Promise<void>;
-  /** Signed view/download URL for a stored file. */
-  createViewUrl(meta: DocumentFileMeta): Promise<string>;
+  /**
+   * Signed view/download URL for a stored file. Defaults: inline, 12 hours
+   * (e-mailed links); browser endpoints pass a short expiry.
+   */
+  createViewUrl(
+    meta: DocumentFileMeta,
+    options?: {
+      disposition?: "inline" | "attachment";
+      expiresInSeconds?: number;
+    }
+  ): Promise<string>;
   /** Read raw bytes of a stored file (signature stamping). */
   readStoredFile(meta: DocumentFileMeta): Promise<Buffer>;
+  /**
+   * Stream a stored file (optionally one byte range) so the API serves it
+   * from its own origin. Throws StoredObjectNotFoundError /
+   * RangeNotSatisfiableError from files/byte-range.
+   */
+  openStoredFile(meta: DocumentFileMeta, range?: ByteRange): Promise<OpenedObject>;
+  /**
+   * Whether the stored file is really there (false only when storage says it
+   * is missing; other errors count as present). Optional: without it every
+   * file is assumed present.
+   */
+  storedFileExists?(meta: DocumentFileMeta): Promise<boolean>;
   /** Store raw bytes and return their file metadata (signed copies). */
   writeStoredFile(input: {
     fileName: string;
@@ -32,6 +56,9 @@ export class NoOpDocumentFilesAdapter implements DocumentFilesPort {
     throw new Error("File storage is not configured");
   }
   async readStoredFile(): Promise<Buffer> {
+    throw new Error("File storage is not configured");
+  }
+  async openStoredFile(): Promise<OpenedObject> {
     throw new Error("File storage is not configured");
   }
   async writeStoredFile(): Promise<DocumentFileMeta> {
@@ -112,6 +139,8 @@ export type DocumentNotificationRecipient = {
   title: string;
   message: string;
   referenceModuleId?: string;
+  /** In-app path the notification opens, e.g. the document page. */
+  href?: string;
 };
 
 export type DocumentNotificationPort = {
@@ -207,6 +236,26 @@ export class NoOpDocumentModuleLibraryAdapter
   implements DocumentModuleLibraryPort
 {
   async registerDocument(): Promise<RegisterModuleDocumentResult | null> {
+    return null;
+  }
+}
+
+/**
+ * ALICE classification of existing documents into Relyable evidence types.
+ * Returns null when ALICE is not configured or failed, so the service can
+ * fall back to keyword rules.
+ */
+export type DocumentEvidenceClassifierPort = {
+  classify(
+    organizationId: string,
+    candidates: EvidenceCandidate[]
+  ): Promise<EvidenceClassification[] | null>;
+};
+
+export class NoOpDocumentEvidenceClassifierAdapter
+  implements DocumentEvidenceClassifierPort
+{
+  async classify(): Promise<EvidenceClassification[] | null> {
     return null;
   }
 }

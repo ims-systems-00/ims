@@ -1,0 +1,51 @@
+{
+  "id": "data-import",
+  "title": "Data import",
+  "route": "/data-import",
+  "module": "Organisation",
+  "clauses": [],
+  "what": "Bring your spreadsheets in: assets, people, risks and more, in four steps.",
+  "score": "Imported records count as soon as they carry the evidence the score needs.",
+  "tabs": {},
+  "statuses": {
+    "Configure": "Choose the module.",
+    "Map": "Match columns.",
+    "Validate": "Fix bad rows.",
+    "Migrate": "Import running."
+  },
+  "tips": [
+    "Export a sample first to see the expected columns."
+  ],
+  "video": "iMS-OS-guide-data-import.mp4",
+  "start": {
+    "label": "Import a spreadsheet",
+    "target": "import.start"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "Bring your spreadsheets in: assets, people, risks and more, in four steps."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": []
+    },
+    {
+      "h": "How it scores",
+      "body": "Imported records count as soon as they carry the evidence the score needs."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Import a spreadsheet",
+        "target": "import.start"
+      }
+    }
+  ],
+  "howTo": [
+    "Open Data import and choose what you are importing (Configure).",
+    "Upload your CSV and match its columns to iMS fields (Map).",
+    "Check the rows that need fixing (Validate).",
+    "Start the import; it runs in the background (Migrate)."
+  ]
+}

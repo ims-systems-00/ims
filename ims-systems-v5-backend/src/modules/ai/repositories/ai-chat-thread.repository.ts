@@ -23,6 +23,7 @@ function mapMessage(
       reference: c.reference ?? null,
       title: c.title,
       href: c.href,
+      cite: (c as { cite?: AiChatMessage["citations"][number]["cite"] }).cite ?? null,
     })),
     createdAt: row.createdAt,
   };

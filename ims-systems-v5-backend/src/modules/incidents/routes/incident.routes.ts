@@ -13,6 +13,8 @@ import {
   type IncidentTaskPort,
 } from "../ports";
 import { createIncidentRepository } from "../repositories/incident.repository";
+import { getIncidentModel } from "../repositories/incident.model";
+import { createReferenceSequence } from "../../../shared/sequence/next-reference";
 import {
   createIncidentService,
   type IncidentService,
@@ -38,6 +40,10 @@ export function createIncidentModule(deps: IncidentRouterDeps): {
   const repository = createIncidentRepository();
   const service = createIncidentService({
     repository,
+    references: createReferenceSequence({
+      prefix: "INC",
+      model: () => getIncidentModel() as never,
+    }),
     authorizer: deps.authorizer,
     notifications:
       deps.notifications ?? new NoOpIncidentNotificationAdapter(),

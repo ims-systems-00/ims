@@ -1,0 +1,68 @@
+{
+  "id": "inventory",
+  "title": "Inventory and inspections",
+  "route": "/inventory",
+  "module": "Inventory",
+  "clauses": [
+    "7.1.5",
+    "8.1"
+  ],
+  "what": "Every asset, its inspections and calibration, QR labels to scan on site, stock and disposals.",
+  "score": "Inventory carries 167 points; PUWER inspections are worth up to 167.",
+  "tabs": {
+    "Overview": "Assets and checks at a glance.",
+    "Asset register": "Every asset.",
+    "Inspections & calibration": "Schedules and results.",
+    "QR labels": "Print labels.",
+    "Consumables & stock": "Stock levels.",
+    "Disposals": "Retired assets.",
+    "Compliance map": "Assets against clauses.",
+    "Auditor pack": "Evidence export.",
+    "Settings": "Rules and reminders."
+  },
+  "statuses": {
+    "In service": "In use and in date.",
+    "Under maintenance": "Being repaired or serviced.",
+    "Quarantined": "Out of use until inspected.",
+    "Overdue checks": "An inspection or calibration date has passed."
+  },
+  "tips": [
+    "Register CSV and Schedule CSV export everything."
+  ],
+  "video": "iMS-OS-guide-inventory.mp4",
+  "start": {
+    "label": "Import your asset register",
+    "target": "inventory.import"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "Every asset, its inspections and calibration, QR labels to scan on site, stock and disposals."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": [
+        "7.1.5",
+        "8.1"
+      ]
+    },
+    {
+      "h": "How it scores",
+      "body": "Inventory carries 167 points; PUWER inspections are worth up to 167."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Import your asset register",
+        "target": "inventory.import"
+      }
+    }
+  ],
+  "howTo": [
+    "Import your asset register with Data import, or add assets in Asset register.",
+    "Set inspection and calibration schedules in Inspections & calibration.",
+    "Print QR labels and stick them on the assets.",
+    "Record inspection results by scanning the label on site.",
+    "Use Auditor pack for evidence."
+  ]
+}

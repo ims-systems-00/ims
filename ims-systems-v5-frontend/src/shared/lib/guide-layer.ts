@@ -119,10 +119,26 @@ export function keepOpenForOverlayPortalLayer(
   }
 }
 
+/**
+ * Radix reports an outside press only once the click completes. If that click
+ * unmounted the pressed element (e.g. "Start analysis" swapping the footer), it
+ * has no ancestors left to match the layer selectors above, so a sheet behind
+ * would wrongly close. The backdrop stays mounted, so it still dismisses.
+ */
+export function keepOpenForUnmountedTarget(
+  event: OutsideInteractionEvent
+): void {
+  const target = resolveOutsideTarget(event);
+  if (target instanceof Node && !target.isConnected) {
+    event.preventDefault();
+  }
+}
+
 /** Combined dismiss guard for sheets/dialogs that sit beside Alice / the guide. */
 export function keepOpenForFloatingLayers(
   event: OutsideInteractionEvent
 ): void {
+  keepOpenForUnmountedTarget(event);
   keepOpenForGuideLayer(event);
   keepOpenForAliceFloat(event);
   keepOpenForMenuLayer(event);

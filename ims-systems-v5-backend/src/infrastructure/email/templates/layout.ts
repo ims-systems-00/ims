@@ -23,6 +23,17 @@ import {
 } from "./primitives";
 import type { EmailLayoutInput, RenderedEmail } from "./types";
 
+/** Delimit the card body so notification digests can lift it out. */
+const BODY_START = "<!--ims:body-->";
+const BODY_END = "<!--/ims:body-->";
+
+export function extractEmailBody(html: string): string | null {
+  const start = html.indexOf(BODY_START);
+  const end = html.lastIndexOf(BODY_END);
+  if (start < 0 || end < start) return null;
+  return html.slice(start + BODY_START.length, end).trim() || null;
+}
+
 function defaultHeroForMode(mode: EmailLayoutInput["mode"]): string | undefined {
   switch (mode) {
     case "invite":
@@ -99,7 +110,7 @@ export function renderEmailLayout(
           </tr>
           <tr>
             <td style="padding:28px 28px 12px;font-family:${EMAIL_FONT};color:${EMAIL_TEXT};background:${EMAIL_CARD_BG};">
-              ${bodyHtml}
+              ${BODY_START}${bodyHtml}${BODY_END}
             </td>
           </tr>
           <tr>

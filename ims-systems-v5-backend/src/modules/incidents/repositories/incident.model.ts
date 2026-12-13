@@ -72,6 +72,8 @@ const investigationSchema = new Schema(
     startedBy: { type: String, default: null },
     completedOn: { type: Date, default: null },
     rootCause: { type: String, trim: true },
+    /** What the organisation learned (ISO 45001 10.2, ISO 27001 A.5.27). */
+    lessonsLearned: { type: String, trim: true },
   },
   { _id: false }
 );

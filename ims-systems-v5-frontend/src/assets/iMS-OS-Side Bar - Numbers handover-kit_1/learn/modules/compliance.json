@@ -1,0 +1,58 @@
+{
+  "id": "compliance",
+  "title": "Live compliance",
+  "route": "/compliance/live",
+  "module": "Compliance",
+  "clauses": [
+    "All clauses"
+  ],
+  "what": "Watches every ISO clause you follow and marks it in place, at risk or lapsed from the records in your other modules. You never update it by hand.",
+  "score": "Does not earn points itself; it shows which modules will.",
+  "tabs": {},
+  "statuses": {
+    "In place": "Evidence is there and current.",
+    "Sustained": "In place and kept up over time.",
+    "In progress": "Some evidence, not complete.",
+    "At risk": "Evidence is going out of date or a check failed.",
+    "Lapsed": "Evidence has expired; the clause no longer counts.",
+    "Not started": "Nothing recorded yet."
+  },
+  "tips": [
+    "If a clause looks wrong, open its module: the clause follows the records there."
+  ],
+  "video": "iMS-OS-guide-compliance.mp4",
+  "start": {
+    "label": "Open Get ready for ISO",
+    "target": "compliance.journey"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "Watches every ISO clause you follow and marks it in place, at risk or lapsed from the records in your other modules. You never update it by hand."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": [
+        "All clauses"
+      ]
+    },
+    {
+      "h": "How it scores",
+      "body": "Does not earn points itself; it shows which modules will."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Open Get ready for ISO",
+        "target": "compliance.journey"
+      }
+    }
+  ],
+  "howTo": [
+    "Open Compliance, then Live compliance.",
+    "Read the score for each standard (for example ISO 9001 38%) and its in place, at risk and lapsed counts.",
+    "Work through \"Do next, across all modules\": each card opens the record that fixes it.",
+    "Use Live activity to see what changed and why.",
+    "Open Clause health to see every clause, its module and its live evidence."
+  ]
+}

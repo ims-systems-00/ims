@@ -47,7 +47,7 @@ export function renderContactDemoConfirmation(data: {
     title: "Your demo request is confirmed",
     greeting: `Hi ${data.name},`,
     paragraphs: [
-      `Thanks for booking a demo with iMS Systems. Your preferred date is ${data.bookedDate}.`,
+      `Thanks for booking a demo with iMS OS. Your preferred date is ${data.bookedDate}.`,
       "A member of our team will be in touch shortly to confirm the session details.",
     ],
     meta: [{ label: "Preferred date", value: data.bookedDate }],

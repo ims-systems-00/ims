@@ -212,6 +212,8 @@ export type ListRisksQuery = {
   types?: RiskType[];
   raisedFrom?: Date;
   raisedTo?: Date;
+  sourceModuleType?: string;
+  sourceModuleId?: string;
   sort?: "raisedOn" | "score" | "title" | "updatedAt";
   sortDir?: "asc" | "desc";
 };
@@ -231,6 +233,12 @@ export type RiskStats = {
   mitigated: number;
   accepted: number;
   byScoreBand: { low: number; medium: number; high: number };
+  /**
+   * Register quality (L13 / L24, kit riskDataIssues): scored 1 x 1, no next
+   * review date, and decided (accepted / mitigated / escalated) with no
+   * record of who or when.
+   */
+  dataIssues?: { unscored: number; noReview: number; noDecider: number };
 };
 
 export type SetComplianceLinksInput = {

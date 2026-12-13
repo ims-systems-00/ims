@@ -30,12 +30,23 @@ export function resolveNotificationLink(
   const screen = (notification.screenIdentifier ?? "").trim();
   const type = notification.referenceType;
 
+  // L26: action notifications carry the exact in-app path to open.
+  if (screen === "link") {
+    const href = notification.params?.href?.trim() ?? "";
+    if (/^\/(?!\/)/.test(href) && !/[\s\\]/.test(href)) return href;
+  }
+
   if (screen === "kpi-objectives" || type === "kpi-objectives") {
     const qs = new URLSearchParams();
     if (id) qs.set("kpi", id);
     if (businessUnitId) qs.set("unit", businessUnitId);
     const query = qs.toString();
     return query ? `/kpi-objectives?${query}` : "/kpi-objectives";
+  }
+
+  // Growth: params.id is the Growth page to open (only /growth paths).
+  if (screen === "growth") {
+    return /^\/growth(?:[/?#]|$)/.test(id) && !id.includes("//") ? id : "/growth";
   }
 
   // Live compliance: params.id is the live module that owns the clause.

@@ -1,0 +1,10 @@
+const { chromium } = require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:1000}});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push('console: '+m.text())});
+const u='file://'+process.cwd()+'/ims-os-fix-kit.html';await p.goto(u);await p.waitForTimeout(800);
+console.log('board',await p.textContent('#passn'));await p.screenshot({path:'shots/a.jpg',type:'jpeg',quality:70});
+await p.evaluate(()=>document.querySelector('#features').scrollIntoView());await p.waitForTimeout(300);await p.screenshot({path:'shots/b.jpg',type:'jpeg',quality:70});
+await p.click('#showme');await p.waitForTimeout(900);await p.screenshot({path:'shots/c.jpg',type:'jpeg',quality:70});await p.keyboard.press('Escape');
+await p.click('#openhelp');await p.waitForTimeout(500);await p.keyboard.type('limit');await p.waitForTimeout(300);await p.screenshot({path:'shots/d.jpg',type:'jpeg',quality:70});await p.keyboard.press('Escape');
+await p.evaluate(()=>document.querySelector('#guides').scrollIntoView());await p.click('[data-g=training]');await p.waitForTimeout(300);await p.screenshot({path:'shots/e.jpg',type:'jpeg',quality:70});
+await p.setViewportSize({width:400,height:900});await p.waitForTimeout(300);console.log('sw',await p.evaluate(()=>document.documentElement.scrollWidth));
+console.log(errs.join('\n')||'no errors');await b.close()})();

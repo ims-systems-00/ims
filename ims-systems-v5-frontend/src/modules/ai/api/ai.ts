@@ -1,6 +1,6 @@
 import { loadPublicEnv } from "@/shared/lib/env";
 import { getActiveOrganisationId } from "@/shared/lib/active-organisation";
-import { ApiClientError, mapStatusToCode } from "@/shared/lib/http/errors";
+import { ApiClientError, mapStatusToCode, plainStatusMessage } from "@/shared/lib/http/errors";
 import { apiRequest } from "@/shared/lib/http";
 import { getActiveAuthClient } from "@/security/runtime";
 import type {
@@ -15,6 +15,8 @@ import type {
 import type {
   AiChatThread,
   AiChatThreadSummary,
+  AiDocumentKnowledgeStatus,
+  AiOrganisationKnowledgeStatus,
   StreamChatHandlers,
   StreamChatInput,
 } from "../types-chat";
@@ -134,7 +136,7 @@ export async function streamGptResponse(
   }
 
   if (!response.ok) {
-    let message = `Request failed with status ${response.status}`;
+    let message = plainStatusMessage(response.status);
     let code: ReturnType<typeof mapStatusToCode> | string =
       mapStatusToCode(response.status);
     try {
@@ -173,7 +175,20 @@ export async function streamGptResponse(
   let fullText = "";
 
   while (true) {
-    const { value, done } = await reader.read();
+    let result: Awaited<ReturnType<typeof reader.read>>;
+    try {
+      result = await reader.read();
+    } catch (error) {
+      if (handlers.signal?.aborted) return "";
+      throw new ApiClientError({
+        message: "Alice's response was interrupted or cut off. Please try again.",
+        status: 0,
+        code: "NETWORK_ERROR",
+        details: error instanceof Error ? error.message : undefined,
+        correlationId,
+      });
+    }
+    const { value, done } = result;
     if (done) break;
     const chunk = decoder.decode(value, { stream: true });
     if (!chunk) continue;
@@ -199,6 +214,33 @@ export function createAiChatThread(body?: {
   return apiRequest<AiChatThread>("/ai/chat/threads", {
     method: "POST",
     body: body ?? {},
+  });
+}
+
+/** What ALICE can do with one document's file (anyone who can see it). */
+export function getDocumentKnowledgeStatus(nodeId: string): Promise<AiDocumentKnowledgeStatus> {
+  return apiRequest<AiDocumentKnowledgeStatus>(
+    `/ai/knowledge/documents/${encodeURIComponent(nodeId)}/status`
+  );
+}
+
+/** Organisation document reading status (admins). */
+export function getOrganisationKnowledgeStatus(): Promise<AiOrganisationKnowledgeStatus> {
+  return apiRequest<AiOrganisationKnowledgeStatus>("/ai/knowledge/status");
+}
+
+/** Re-read every document and attachment (admins). */
+export function reindexOrganisationKnowledge(): Promise<{ toIndex: number }> {
+  return apiRequest<{ toIndex: number }>("/ai/knowledge/reindex", { method: "POST", body: {} });
+}
+
+/** Turn ALICE document reading on or off. Off deletes everything ALICE read. */
+export function setOrganisationKnowledgeEnabled(
+  enabled: boolean
+): Promise<AiOrganisationKnowledgeStatus> {
+  return apiRequest<AiOrganisationKnowledgeStatus>("/ai/knowledge/enabled", {
+    method: "PUT",
+    body: { enabled },
   });
 }
 
@@ -258,7 +300,7 @@ export async function streamAliceChat(
   }
 
   if (!response.ok) {
-    let message = `Request failed with status ${response.status}`;
+    let message = plainStatusMessage(response.status);
     let code: ReturnType<typeof mapStatusToCode> | string =
       mapStatusToCode(response.status);
     try {

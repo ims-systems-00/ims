@@ -163,16 +163,49 @@ describe("Live compliance HTTP", () => {
     );
     expect(action.status).toBe(400);
 
+    const snoozeUrl = `/api/v1/live-compliance/advice/${encodeURIComponent(item.id)}/snooze`;
+    // L30: a reason and an end date are required; at most 90 days.
+    const noReason = await request(ctx!.app).post(snoozeUrl).send({ days: 7 });
+    expect(noReason.status).toBe(400);
+    const tooLong = await request(ctx!.app)
+      .post(snoozeUrl)
+      .send({ reason: "Later", until: addDaysIso(isoDay(), 120) });
+    expect(tooLong.status).toBe(400);
+    const past = await request(ctx!.app)
+      .post(snoozeUrl)
+      .send({ reason: "Later", until: addDaysIso(isoDay(), -1) });
+    expect(past.status).toBe(400);
+
+    const until = addDaysIso(isoDay(), 14);
     const snoozed = await request(ctx!.app)
-      .post(`/api/v1/live-compliance/advice/${encodeURIComponent(item.id)}/snooze`)
-      .send({ days: 7 });
+      .post(snoozeUrl)
+      .send({ reason: "Board meets on the 20th", until });
     expect(snoozed.status).toBe(200);
-    expect(snoozed.body.data.adviceId).toBe(item.id);
+    expect(snoozed.body.data).toMatchObject({ adviceId: item.id, reason: "Board meets on the 20th" });
 
     const after = await request(ctx!.app).get("/api/v1/live-compliance/advice?module=reviews&limit=5");
     expect(after.body.data.items.some((a: { id: string }) => a.id === item.id)).toBe(false);
 
-    const missing = await request(ctx!.app).post("/api/v1/live-compliance/advice/nope/snooze").send({});
+    const list = await request(ctx!.app).get("/api/v1/live-compliance/advice/snoozed");
+    expect(list.status).toBe(200);
+    expect(list.body.data.items).toEqual([
+      expect.objectContaining({ adviceId: item.id, reason: "Board meets on the 20th", snoozedBy: expect.any(String) }),
+    ]);
+    expect(list.body.data.items[0].snoozedUntil.slice(0, 10)).toBe(until);
+
+    const activity = await request(ctx!.app).get("/api/v1/live-compliance/activity?limit=10");
+    expect(
+      activity.body.data.some((a: { text: string }) => /Snoozed until .*Reason: Board meets on the 20th/.test(a.text))
+    ).toBe(true);
+
+    const resumed = await request(ctx!.app).delete(snoozeUrl);
+    expect(resumed.status).toBe(200);
+    const back = await request(ctx!.app).get("/api/v1/live-compliance/advice?module=reviews&limit=5");
+    expect(back.body.data.items.some((a: { id: string }) => a.id === item.id)).toBe(true);
+
+    const missing = await request(ctx!.app)
+      .post("/api/v1/live-compliance/advice/nope/snooze")
+      .send({ reason: "Testing", days: 3 });
     expect(missing.status).toBe(404);
   });
 

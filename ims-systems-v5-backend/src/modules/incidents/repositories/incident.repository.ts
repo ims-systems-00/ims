@@ -6,7 +6,6 @@ import { randomUUID } from "node:crypto";
 import type { IncidentListScope } from "../ports";
 import {
   deriveDisplayStatus,
-  STANDALONE_SOURCE_MODULE,
   type ComplianceLink,
   type CreateIncidentInput,
   type Incident,
@@ -25,6 +24,7 @@ import {
   type InvestigationStatus,
 } from "../types";
 import { getIncidentModel, type IncidentDocument } from "./incident.model";
+import { countIncidents, standaloneIncidentClause } from "../lib/incident-counts";
 
 function emptyLifecycle(): LifecycleFlag {
   return { status: false, by: null, on: null };
@@ -70,6 +70,7 @@ function toDomain(doc: IncidentDocument): Incident {
       startedBy: doc.investigation?.startedBy ?? null,
       completedOn: doc.investigation?.completedOn ?? null,
       rootCause: doc.investigation?.rootCause || undefined,
+      lessonsLearned: doc.investigation?.lessonsLearned || undefined,
     },
     privacy: (doc.privacy as IncidentPrivacy) ?? "Business unit",
     resolution: doc.resolution ?? undefined,
@@ -175,16 +176,7 @@ function applySourceFilter(
     filter["source.moduleType"] = query.sourceModuleType;
     return;
   }
-  filter.$and = [
-    ...((filter.$and as unknown[]) ?? []),
-    {
-      $or: [
-        { source: { $exists: false } },
-        { source: null },
-        { "source.moduleType": STANDALONE_SOURCE_MODULE },
-      ],
-    },
-  ];
+  filter.$and = [...((filter.$and as unknown[]) ?? []), standaloneIncidentClause()];
 }
 
 export type PersistIncidentCreate = CreateIncidentInput & {
@@ -224,6 +216,12 @@ export type PersistIncidentPatch = {
 };
 
 export type IncidentRepository = {
+  /** Dated events for the time machine, inside the caller's list scope. */
+  listForTimeline: (
+    organizationId: string,
+    range: { start: Date; end: Date },
+    scope: IncidentListScope
+  ) => Promise<Incident[]>;
   create: (
     organizationId: string,
     input: PersistIncidentCreate
@@ -244,6 +242,17 @@ export type IncidentRepository = {
     patch: PersistIncidentPatch
   ) => Promise<Incident | null>;
   softDelete: (organizationId: string, id: string) => Promise<boolean>;
+  /** Counts for the sidebar, inside the caller's list scope. */
+  navFacts: (
+    organizationId: string,
+    scope: IncidentListScope
+  ) => Promise<{
+    total: number;
+    open: number;
+    p1: number;
+    escalated: number;
+    notInvestigated: number;
+  }>;
   stats: (
     organizationId: string,
     scope: IncidentListScope
@@ -259,6 +268,23 @@ export function createIncidentRepository(): IncidentRepository {
   const model = getIncidentModel();
 
   return {
+    async listForTimeline(organizationId, range, scope) {
+      const within = { $gte: range.start, $lt: range.end };
+      const filter: Record<string, unknown> = {
+        organizationId,
+        deletedAt: null,
+        $or: [
+          { occurredOn: within },
+          { raisedOn: within },
+          { "resolved.status": true, "resolved.on": within },
+        ],
+      };
+      applyListScope(filter, scope);
+      applySourceFilter(filter, {});
+      const docs = await model.find(filter).limit(2000).exec();
+      return docs.map((doc) => toDomain(doc));
+    },
+
     async create(organizationId, input) {
       const created = await model.create({
         organizationId,
@@ -444,6 +470,37 @@ export function createIncidentRepository(): IncidentRepository {
       return result.modifiedCount === 1;
     },
 
+    async navFacts(organizationId, scope) {
+      const filter: Record<string, unknown> = {
+        organizationId,
+        deletedAt: null,
+      };
+      applyListScope(filter, scope);
+      applySourceFilter(filter, {});
+      const docs = await model
+        .find(filter)
+        .select({ resolved: 1, escalated: 1, priority: 1, "investigation.status": 1 })
+        .lean()
+        .exec();
+      // Same numbers as the page cards and clause 9.1 (L12): "open" excludes
+      // escalated, which has its own line.
+      const counts = countIncidents(
+        docs.map((doc) => ({
+          resolved: toLifecycle(doc.resolved).status,
+          escalated: toLifecycle(doc.escalated).status,
+          priority: doc.priority,
+          investigationStatus: doc.investigation?.status ?? null,
+        }))
+      );
+      return {
+        total: counts.total,
+        open: counts.open,
+        p1: counts.p1,
+        escalated: counts.escalated,
+        notInvestigated: counts.notInvestigated,
+      };
+    },
+
     async stats(organizationId, scope) {
       const filter: Record<string, unknown> = {
         organizationId,
@@ -462,6 +519,7 @@ export function createIncidentRepository(): IncidentRepository {
         total: docs.length,
         open: 0,
         escalated: 0,
+        unresolved: 0,
         resolved: 0,
         byPriority: { P1: 0, P2: 0, P3: 0, P4: 0 },
       };
@@ -473,6 +531,7 @@ export function createIncidentRepository(): IncidentRepository {
         if (status === "Resolved") result.resolved += 1;
         else if (status === "Escalated") result.escalated += 1;
         else result.open += 1;
+        if (status !== "Resolved") result.unresolved += 1;
 
         const priority = doc.priority as IncidentPriority;
         if (priority in result.byPriority) {

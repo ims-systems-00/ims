@@ -61,9 +61,9 @@ export function createAiController(service: AiService): AiController {
         next(error);
         return;
       }
-      // Headers already sent (partial stream) — close the body; FE should
-      // treat truncated/empty sections as incomplete.
-      res.end();
+      // Headers already sent (partial stream) — a clean end would look like a
+      // complete answer, so break the connection and let the client report it.
+      res.destroy();
     }
   };
 

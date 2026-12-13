@@ -1,3 +1,4 @@
+import type { ActivityNotifier } from "../../../shared/notify/activity-notifier";
 import { Router } from "express";
 import type { Authorizer } from "../../../security";
 import {
@@ -20,6 +21,8 @@ import { createInventoryStockRepository } from "../repositories/inventory-stock.
 import { createInventoryService } from "../services/inventory.service";
 
 export type InventoryRouterDeps = {
+  /** Notifications for completed actions (L26). */
+  activity?: ActivityNotifier;
   authorizer: Authorizer;
   clientUrl: string;
   tasks?: InventoryTaskPort;
@@ -37,6 +40,7 @@ export function createInventoryModule(deps: InventoryRouterDeps): {
   const settings = createInventorySettingsRepository();
   const stock = createInventoryStockRepository();
   const service = createInventoryService({
+    ...(deps.activity ? { activity: deps.activity } : {}),
     assets,
     settings,
     stock,

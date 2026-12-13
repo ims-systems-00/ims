@@ -1,0 +1,61 @@
+{
+  "id": "kpi-ofi-tasks",
+  "title": "KPI, OFI and Tasks",
+  "route": "/kpi-objectives",
+  "module": "Reviews",
+  "clauses": [
+    "6.2",
+    "10.3"
+  ],
+  "what": "Objectives you measure, opportunities for improvement you track, and one action queue for everything.",
+  "score": "KPIs feed clause 6.2 and OFIs clause 10.3; tasks update the module they came from.",
+  "tabs": {
+    "Organisation": "Organisation-wide objectives.",
+    "Business units": "Objectives per unit."
+  },
+  "statuses": {
+    "Pending": "Raised, not started.",
+    "In progress": "Being worked on.",
+    "Implemented": "Done and in use.",
+    "Complete": "Task finished."
+  },
+  "tips": [
+    "An OFI is an idea, not a fault: auditors like to see them."
+  ],
+  "video": "iMS-OS-guide-kpi-ofi-tasks.mp4",
+  "start": {
+    "label": "Add three objectives",
+    "target": "kpi.add"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "Objectives you measure, opportunities for improvement you track, and one action queue for everything."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": [
+        "6.2",
+        "10.3"
+      ]
+    },
+    {
+      "h": "How it scores",
+      "body": "KPIs feed clause 6.2 and OFIs clause 10.3; tasks update the module they came from."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Add three objectives",
+        "target": "kpi.add"
+      }
+    }
+  ],
+  "howTo": [
+    "In KPI/Objectives press Add KPI: one each for quality, safety and the environment.",
+    "In OFI press Raise OFI for ideas that would make things better; give each an owner.",
+    "Move OFIs from Pending to In progress to Implemented.",
+    "In Tasks, filter to \"Assigned to me\" and clear what's due this week.",
+    "Create tasks for anything not created by a module."
+  ]
+}

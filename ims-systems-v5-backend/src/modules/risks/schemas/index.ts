@@ -116,6 +116,9 @@ export const listRisksQuerySchema = z.object({
   types: csvList.pipe(z.array(riskTypeSchema).optional()),
   raisedFrom: z.coerce.date().optional(),
   raisedTo: z.coerce.date().optional(),
+  /** Records promoted from another module, e.g. an audit's embedded risks. */
+  sourceModuleType: z.string().trim().optional(),
+  sourceModuleId: z.string().trim().optional(),
   sort: z.enum(["raisedOn", "score", "title", "updatedAt"]).default("raisedOn"),
   sortDir: z.enum(["asc", "desc"]).default("desc"),
 });

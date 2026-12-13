@@ -1,4 +1,6 @@
+import type { SecurityIdentity } from "../../security";
 import type { DocumentModuleLibraryPort } from "../document-management";
+import type { LiveEvidence } from "./lib/live-facts";
 import type { TenderFileMeta } from "./types";
 
 export type { DocumentModuleLibraryPort };
@@ -33,7 +35,11 @@ export type TenderFilesPort = {
     contentType?: string;
     fileSize?: number;
   }): Promise<{ url: string; storageInfo: TenderFileMeta }>;
-  downloadBytes?(meta: TenderFileMeta): Promise<Buffer>;
+  /** Reads a stored file; refuses buckets outside the organisation. */
+  downloadBytes?(
+    organizationId: string,
+    meta: TenderFileMeta
+  ): Promise<Buffer>;
 };
 
 export class NoOpTenderFilesAdapter implements TenderFilesPort {
@@ -90,12 +96,24 @@ export class NoOpTenderNotificationAdapter implements TenderNotificationPort {
   }
 }
 
+/** Live figures from other modules, limited to what the user may read. */
+export type TenderLiveEvidencePort = {
+  load(
+    organizationId: string,
+    canRead: (resource: string) => Promise<boolean>
+  ): Promise<LiveEvidence>;
+};
+
+/** Nothing was sent: email is off or the organisation is paused. */
+export class TenderEmailNotSentError extends Error {}
+
 export type TenderAliceTask =
   | "draft"
   | "extract"
   | "assess"
   | "summary"
-  | "review";
+  | "review"
+  | "explain";
 
 export type TenderAlicePort = {
   run(
@@ -109,3 +127,25 @@ export class NoOpTenderAliceAdapter implements TenderAlicePort {
     return null;
   }
 }
+
+/** v2 (N4): turns a bid gap into a task owned by someone. */
+export type TenderTasksPort = {
+  create(
+    identity: SecurityIdentity,
+    input: {
+      name: string;
+      description: string;
+      dueDate?: Date;
+      assigneeIds?: string[];
+      source: { moduleType: "tender"; moduleId: string };
+    }
+  ): Promise<{ id: string; reference?: string }>;
+};
+
+/** v2 (N4): one exported or sent file, with the hash that proves its content. */
+export type TenderExportedEvent = {
+  organizationId: string;
+  actor: { id: string; name: string };
+  questionnaire: { id: string; title: string; buyer: string };
+  file: { name: string; format: string; sha256: string };
+};

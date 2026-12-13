@@ -1,0 +1,59 @@
+{
+  "id": "audits",
+  "title": "Audits and management reviews",
+  "route": "/audits/internal",
+  "module": "Audits",
+  "clauses": [
+    "9.2",
+    "9.3"
+  ],
+  "what": "Plan internal and external audits, carry them out with findings, close them; plan leadership reviews and record decisions.",
+  "score": "Audits & reviews carries 56 points.",
+  "tabs": {},
+  "statuses": {
+    "Planned": "On the schedule.",
+    "Due in 30 days": "Coming up.",
+    "Overdue": "The date has passed.",
+    "Needs a date": "No date set yet.",
+    "Completed": "Carried out and recorded."
+  },
+  "tips": [
+    "Every audit needs a date, or it can never be overdue or upcoming."
+  ],
+  "video": "iMS-OS-guide-audits.mp4",
+  "start": {
+    "label": "Schedule an audit with a date",
+    "target": "audits.schedule"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "Plan internal and external audits, carry them out with findings, close them; plan leadership reviews and record decisions."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": [
+        "9.2",
+        "9.3"
+      ]
+    },
+    {
+      "h": "How it scores",
+      "body": "Audits & reviews carries 56 points."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Schedule an audit with a date",
+        "target": "audits.schedule"
+      }
+    }
+  ],
+  "howTo": [
+    "Open Audits, then Internal, and press Schedule audit. Give it a date, unit and auditor.",
+    "Carry it out and record findings, risks and OFIs.",
+    "Mark it completed.",
+    "Open Reviews, then Schedule, and press Schedule review; choose the interval.",
+    "Attach the agenda and mark the review complete with minutes."
+  ]
+}

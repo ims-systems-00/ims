@@ -4,7 +4,7 @@ import { CheckCircle2, Loader2, Mail } from "lucide-react";
 import { AuthEntryLayout } from "@/modules/auth";
 import { Button } from "@/shared/components/ui/button";
 import { setActiveOrganisationContext } from "@/shared/lib/active-organisation";
-import { formatDateTime } from "@/shared/lib/format-date";
+import { formatDateLong, formatDateTime } from "@/shared/lib/format-date";
 import { isApiClientError } from "@/shared/lib/http/errors";
 import { notify } from "@/shared/lib/toast";
 import { useAuthClient } from "@/security";
@@ -192,6 +192,15 @@ export function AcceptInvitationPage() {
               Invitation for {preview.email} · Expires{" "}
               {formatDateTime(preview.expiresAt)}
             </p>
+            {preview.accessExpiresAt ? (
+              <p className="text-muted-foreground">
+                Temporary access until{" "}
+                <span className="font-medium text-foreground">
+                  {formatDateLong(preview.accessExpiresAt)}
+                </span>
+                .
+              </p>
+            ) : null}
           </div>
         </div>
 

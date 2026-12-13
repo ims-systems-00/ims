@@ -420,7 +420,7 @@ export const SETUP_STEPS: SetupStepDefinition[] = [
       text: "Ask Alice your first question. From now on she reviews your data daily and tells you what needs attention.",
       subs: [
         {
-          label: "Open Alice (bottom right)",
+          label: "Open Alice",
           target: "[data-tour='alice.fab']",
           spotLabel: "Open Alice",
           route: "/",

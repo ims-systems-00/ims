@@ -141,8 +141,9 @@ describe("AssetsCategoryPage", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/unable to load hardware assets/i)
+        screen.getByText(/hardware assets could not be loaded/i)
       ).toBeInTheDocument();
     });
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });

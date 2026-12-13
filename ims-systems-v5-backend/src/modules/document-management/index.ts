@@ -25,6 +25,7 @@ export {
   createDocumentMembershipAdapter,
   createDocumentUsersAdapter,
   createDocumentReviewReminderOrgAdapter,
+  createDocumentEvidenceClassifierAdapter,
 } from "./adapters";
 
 export {
@@ -62,6 +63,8 @@ export {
   DOCUMENT_COMPLIANCE_TOOLS,
   DOCUMENT_SOURCE_MODULES,
   DOCUMENT_SOURCE_MODULE_LABELS,
+  DOCUMENT_EVIDENCE_TYPES,
+  type DocumentEvidenceType,
   type DocumentRepository,
   type DocumentTreeNode,
   type DocumentOverviewCounts,
@@ -83,3 +86,25 @@ export { getDocumentRepositoryModel } from "./repositories/document-repository.m
 export { getDocumentTreeModel } from "./repositories/document-tree.model";
 export { getDocumentAccessTokenModel } from "./repositories/document-access-token.model";
 export { getDocumentSignatureModel } from "./repositories/document-signature.model";
+export {
+  getDocumentAuditEventModel,
+  getDocumentAuditHeadModel,
+} from "./repositories/document-audit.model";
+export {
+  createDocumentAuditStore,
+  createInMemoryDocumentAuditStore,
+  type DocumentAuditStore,
+} from "./repositories/document-audit.repository";
+export { verifyAuditChain, computeAuditHash } from "./lib/audit-chain";
+
+/** Repository privacy (shared with ALICE document retrieval). */
+export {
+  repositoryVisibilityOr,
+  listVisibleRepositoryIds,
+} from "./repositories/document-repository.repository";
+export {
+  documentReviewState,
+  listReviewableDocuments,
+  REVIEW_DUE_SOON_DAYS,
+  type DocumentReviewState,
+} from "./lib/review-state";

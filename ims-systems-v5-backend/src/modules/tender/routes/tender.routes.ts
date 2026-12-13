@@ -5,6 +5,7 @@ import {
   type DocumentModuleLibraryPort,
 } from "../../document-management";
 import { createTenderController } from "../controllers/tender.controller";
+import { createTenderV2Controller } from "../controllers/tender-v2.controller";
 import {
   NoOpTenderAliceAdapter,
   NoOpTenderEmailAdapter,
@@ -13,8 +14,11 @@ import {
   NoOpTenderOrgAdapter,
   NoOpTenderUsersAdapter,
   type TenderAlicePort,
+  type TenderExportedEvent,
+  type TenderTasksPort,
   type TenderEmailPort,
   type TenderFilesPort,
+  type TenderLiveEvidencePort,
   type TenderNotificationPort,
   type TenderOrgPort,
   type TenderUsersPort,
@@ -28,7 +32,9 @@ import { createTenderQuestionnaireRepository } from "../repositories/tender-ques
 import { createTenderRateRepository } from "../repositories/tender-rate.repository";
 import { createTenderServiceRepository } from "../repositories/tender-service.repository";
 import { createTenderSettingsRepository } from "../repositories/tender-settings.repository";
+import { createTenderUploadRepository } from "../repositories/tender-upload.repository";
 import { createTenderService } from "../services/tender.service";
+import type { TenderV2Env } from "../lib/tender-v2";
 
 export type TenderRouterDeps = {
   authorizer: Authorizer;
@@ -39,6 +45,12 @@ export type TenderRouterDeps = {
   notifications?: TenderNotificationPort;
   alice?: TenderAlicePort;
   documents?: DocumentModuleLibraryPort;
+  liveEvidence?: TenderLiveEvidencePort;
+  v2Env?: TenderV2Env;
+  tasks?: TenderTasksPort;
+  onExported?: (input: TenderExportedEvent) => Promise<void> | void;
+  onAliceFallback?: (input: { organizationId: string; task: string; why: string }) => void;
+  aliceTimeoutMs?: number;
 };
 
 export function createTenderModule(deps: TenderRouterDeps): {
@@ -65,6 +77,7 @@ export function createTenderModule(deps: TenderRouterDeps): {
     rates,
     questionnaires,
     auditLog,
+    uploads: createTenderUploadRepository(),
     authorizer: deps.authorizer,
     email: deps.email ?? new NoOpTenderEmailAdapter(),
     files: deps.files ?? new NoOpTenderFilesAdapter(),
@@ -72,11 +85,26 @@ export function createTenderModule(deps: TenderRouterDeps): {
     users: deps.users ?? new NoOpTenderUsersAdapter(),
     notifications: deps.notifications ?? new NoOpTenderNotificationAdapter(),
     alice: deps.alice ?? new NoOpTenderAliceAdapter(),
+    liveEvidence: deps.liveEvidence,
+    v2Env: deps.v2Env,
+    tasks: deps.tasks,
+    onExported: deps.onExported,
+    onAliceFallback: deps.onAliceFallback,
+    aliceTimeoutMs: deps.aliceTimeoutMs,
     documents: deps.documents ?? new NoOpDocumentModuleLibraryAdapter(),
   });
 
   const controller = createTenderController(service);
+  const v2 = createTenderV2Controller(service);
   const router = Router();
+
+  // Tender v2 (N4): every route checks the organisation's flag itself.
+  router.get("/flags", v2.flags);
+  router.post("/questionnaires/:id/sign-off", v2.signOff);
+  router.delete("/questionnaires/:id/sign-off", v2.withdrawSignOff);
+  router.get("/questionnaires/:id/gaps", v2.listGaps);
+  router.post("/questionnaires/:id/gaps/task", v2.makeGapTask);
+  router.post("/questionnaires/:id/alice/:task", v2.aliceBid);
 
   router.get("/settings", controller.getSettings);
   router.put("/settings", controller.updateSettings);
@@ -135,6 +163,8 @@ export function createTenderModule(deps: TenderRouterDeps): {
   router.put("/questionnaires/:id/pricing", controller.setPricing);
   router.get("/questionnaires/:id/gate", controller.getGate);
   router.get("/questionnaires/:id/bid", controller.getBid);
+  router.post("/questionnaires/:id/preview", controller.previewSubmission);
+  router.post("/questionnaires/:id/release-send", controller.releaseSend);
   router.post("/questionnaires/:id/submit", controller.submit);
   router.post("/questionnaires/:id/draft", controller.draftQuestionnaire);
   router.put("/questionnaires/:id/questions/:qid", controller.setAnswer);

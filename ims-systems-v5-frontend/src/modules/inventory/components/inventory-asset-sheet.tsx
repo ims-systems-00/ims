@@ -10,6 +10,7 @@ import {
 } from "@/modules/ai";
 import { useCurrentOrganisationQuery } from "@/modules/organisation";
 import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { formatWhen } from "../lib/inventory-display";
 import {
   useConfirmInventorySightingMutation,
@@ -33,6 +34,7 @@ import {
 import { InventoryChecksPanel } from "./inventory-checks-panel";
 import { InventoryLifecyclePanel } from "./inventory-lifecycle-panel";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { celebrate } from "@/shared/celebrate";
 
 export type InventoryAssetSheetMode = "create" | "view" | "edit";
 
@@ -41,6 +43,8 @@ type InventoryAssetSheetProps = {
   mode: InventoryAssetSheetMode;
   assetId?: string | null;
   initialTab?: string;
+  /** Check type to open the record form on (L3). */
+  initialCheck?: string | null;
   onOpenChange: (open: boolean) => void;
   onModeChange: (mode: InventoryAssetSheetMode) => void;
   canCreate?: boolean;
@@ -58,6 +62,7 @@ export function InventoryAssetSheet({
   mode,
   assetId,
   initialTab = "details",
+  initialCheck,
   onOpenChange,
   onModeChange,
   canCreate = true,
@@ -89,6 +94,7 @@ export function InventoryAssetSheet({
   const faultMutation = useReportInventoryFaultMutation(assetId ?? "");
   const moveMutation = useMoveInventoryLocationMutation(assetId ?? "");
   const sightMutation = useConfirmInventorySightingMutation(assetId ?? "");
+  const action = useSheetAction();
 
   const asset = assetQuery.data;
   const categories = categoriesQuery.data ?? [];
@@ -102,13 +108,17 @@ export function InventoryAssetSheet({
   async function handleCreate(
     values: CreateInventoryAssetInput | UpdateInventoryAssetInput
   ) {
-    try {
-      await createMutation.mutateAsync(values as CreateInventoryAssetInput);
-      notify.success("Asset created");
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to create asset");
-    }
+    await action.run("inventory.asset.create", {
+      save: () => createMutation.mutateAsync(values as CreateInventoryAssetInput),
+      fromSaved: (saved) => ({
+        tag: saved.tag,
+        stage: saved.stage,
+        category: saved.category,
+      }),
+      subtitle: (saved) => saved.name,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to create asset",
+    });
   }
 
   async function handleUpdate(
@@ -128,18 +138,17 @@ export function InventoryAssetSheet({
       notify.error("Fault note is required");
       return;
     }
-    try {
-      const saved = await faultMutation.mutateAsync({ note: faultNote.trim() });
-      if (saved.incidentId) {
-        notify.success("Fault reported — NCR raised in Incidents");
-      } else {
-        notify.success("Fault reported — asset under maintenance");
-      }
-      setFaultNote("");
-      setFaultOpen(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to report fault");
-    }
+    await action.run("inventory.fault", {
+      save: () => faultMutation.mutateAsync({ note: faultNote.trim() }),
+      fromSaved: (saved) => ({ tag: saved.tag, ncr: Boolean(saved.incidentId) }),
+      subtitle: asset?.name,
+      close: () => {
+        setFaultNote("");
+        setFaultOpen(false);
+        onOpenChange(false);
+      },
+      errorMessage: "Unable to report fault",
+    });
   }
 
   const aliceContext = useMemo(() => {
@@ -167,7 +176,7 @@ export function InventoryAssetSheet({
   async function handleSighting() {
     try {
       await sightMutation.mutateAsync({ note: sightNote.trim() });
-      notify.success("Sighting confirmed");
+      celebrate.small(null, { toast: "Sighting confirmed" });
       setSightNote("");
       setSightOpen(false);
     } catch (error) {
@@ -458,7 +467,11 @@ export function InventoryAssetSheet({
               ) : null}
 
               {panelTab === "checks" ? (
-                <InventoryChecksPanel asset={asset} canEdit={canCreate} />
+                <InventoryChecksPanel
+                  asset={asset}
+                  canEdit={canCreate}
+                  initialCheck={initialCheck}
+                />
               ) : null}
 
               {panelTab === "history" ? (

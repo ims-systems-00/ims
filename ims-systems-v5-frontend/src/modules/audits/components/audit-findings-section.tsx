@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
+import { askConfirm } from "@/shared/components/confirm-store";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import {
   useEmbeddedRiskMutations,
   useIdentificationMutations,
@@ -13,14 +15,23 @@ import {
   identificationFormSchema,
   ofiFormSchema,
 } from "../schemas";
-import type {
-  Audit,
-  AuditIdentification,
-  CreateIdentificationInput,
-  SetFindingStatusInput,
+import {
+  AUDIT_SOURCE_MODULE,
+  type Audit,
+  type AuditIdentification,
+  type CreateIdentificationInput,
 } from "../types";
 import { formatDate } from "@/shared/lib/format-date";
 import { StatusBadge } from "@/shared/components/status-badge";
+import { IncidentSheet } from "@/modules/incidents";
+import { useIncidentsQuery } from "@/modules/incidents/hooks/use-incidents";
+import { IncidentStatusBadge } from "@/modules/incidents/components/incident-badges";
+import { RiskSheet } from "@/modules/risks";
+import { useRisksQuery } from "@/modules/risks/hooks/use-risks";
+import { RiskStatusBadge } from "@/modules/risks/components/risk-badges";
+import { OfiSheet } from "@/modules/ofi";
+import { useOfisQuery } from "@/modules/ofi/hooks/use-ofi";
+import { OfiStatusBadge } from "@/modules/ofi/components/ofi-badges";
 
 type FieldErrors = Record<string, string>;
 
@@ -36,6 +47,58 @@ export function AuditFindingsSection({
   const identificationMutations = useIdentificationMutations(audit.id);
   const riskMutations = useEmbeddedRiskMutations(audit.id);
   const ofiMutations = useOfiMutations(audit.id);
+  const action = useSheetAction();
+  const linked = useLinkedRecords(audit);
+  const [openRecord, setOpenRecord] = useState<OpenRecord | null>(null);
+  const [recordEditing, setRecordEditing] = useState(false);
+
+  function openLinked(record: OpenRecord) {
+    setRecordEditing(false);
+    setOpenRecord(record);
+  }
+
+  function closeLinked(open: boolean) {
+    if (open) return;
+    setOpenRecord(null);
+    setRecordEditing(false);
+  }
+
+  const recordMode = recordEditing ? "edit" : "view";
+
+  /**
+   * Records a finding. The sheet stays open (the audit is still in progress);
+   * the first finding of each kind explains what happens to it on completion.
+   */
+  async function record(
+    type: "audit.finding.nc" | "audit.finding.risk" | "audit.finding.ofi",
+    save: () => Promise<unknown>,
+    extra: Record<string, unknown> = {}
+  ): Promise<boolean> {
+    const result = await action.run(type, {
+      save,
+      record: { ref: audit.reference, ...extra },
+      subtitle: audit.title,
+      errorMessage: "Unable to add finding",
+    });
+    return result.status === "saved";
+  }
+
+  async function removeFinding(
+    kind: string,
+    title: string | undefined,
+    remove: () => Promise<unknown>,
+    becomes: string
+  ): Promise<void> {
+    const ok = await askConfirm({
+      title: `Remove this ${kind}?`,
+      description: `${title ? `"${title}" ` : "It "}is taken off the audit and won't become ${becomes} when the audit is completed.`,
+      confirmLabel: "Remove",
+      tone: "danger",
+    });
+    if (!ok) return;
+    await remove();
+    notify.success(`${kind.charAt(0).toUpperCase()}${kind.slice(1)} removed`);
+  }
 
   return (
     <div className="space-y-6">
@@ -46,24 +109,21 @@ export function AuditFindingsSection({
           identificationMutations.add.isPending ||
           identificationMutations.remove.isPending
         }
-        onAdd={async (values) => {
-          await identificationMutations.add.mutateAsync(values);
-          notify.success("Non-conformity added");
-        }}
-        onRemove={async (id) => {
-          await identificationMutations.remove.mutateAsync(id);
-          notify.success("Non-conformity removed");
-        }}
-        statusPending={identificationMutations.setStatus.isPending}
-        onSetStatus={async (id, body) => {
-          await identificationMutations.setStatus.mutateAsync({
-            identificationId: id,
-            body,
-          });
-          notify.success(
-            body.status === "closed" ? "Finding closed" : "Finding reopened"
-          );
-        }}
+        onAdd={(values) =>
+          record("audit.finding.nc", () => identificationMutations.add.mutateAsync(values), {
+            clause: values.clause,
+          })
+        }
+        onRemove={(id) =>
+          removeFinding(
+            "non-conformity",
+            audit.identifications.find((i) => i.id === id)?.nonConformity,
+            () => identificationMutations.remove.mutateAsync(id),
+            "an incident"
+          )
+        }
+        linked={linked.incidents}
+        onOpenLinked={(id) => openLinked({ kind: "incident", id })}
       />
       <RisksBlock
         audit={audit}
@@ -71,119 +131,213 @@ export function AuditFindingsSection({
         pending={
           riskMutations.add.isPending || riskMutations.remove.isPending
         }
-        onAdd={async (values) => {
-          await riskMutations.add.mutateAsync(values);
-          notify.success("Risk added");
-        }}
-        onRemove={async (id) => {
-          await riskMutations.remove.mutateAsync(id);
-          notify.success("Risk removed");
-        }}
+        onAdd={(values) =>
+          record("audit.finding.risk", () => riskMutations.add.mutateAsync(values))
+        }
+        onRemove={(id) =>
+          removeFinding(
+            "risk",
+            audit.risks.find((r) => r.id === id)?.title,
+            () => riskMutations.remove.mutateAsync(id),
+            "a risk on the register"
+          )
+        }
+        linked={linked.risks}
+        onOpenLinked={(id) => openLinked({ kind: "risk", id })}
       />
       <OfisBlock
         audit={audit}
         editable={editable}
         pending={ofiMutations.add.isPending || ofiMutations.remove.isPending}
-        onAdd={async (values) => {
-          await ofiMutations.add.mutateAsync(values);
-          notify.success("OFI added");
-        }}
-        onRemove={async (id) => {
-          await ofiMutations.remove.mutateAsync(id);
-          notify.success("OFI removed");
-        }}
+        onAdd={(values) =>
+          record("audit.finding.ofi", () => ofiMutations.add.mutateAsync(values))
+        }
+        onRemove={(id) =>
+          removeFinding(
+            "improvement opportunity",
+            audit.ofis.find((o) => o.id === id)?.title,
+            () => ofiMutations.remove.mutateAsync(id),
+            "an improvement"
+          )
+        }
+        linked={linked.ofis}
+        onOpenLinked={(id) => openLinked({ kind: "ofi", id })}
+      />
+
+      <IncidentSheet
+        open={openRecord?.kind === "incident"}
+        mode={recordMode}
+        incidentId={openRecord?.kind === "incident" ? openRecord.id : null}
+        onOpenChange={closeLinked}
+        onModeChange={(mode) => setRecordEditing(mode === "edit")}
+        onDeleted={() => closeLinked(false)}
+      />
+      <RiskSheet
+        open={openRecord?.kind === "risk"}
+        mode={recordMode}
+        riskId={openRecord?.kind === "risk" ? openRecord.id : null}
+        onOpenChange={closeLinked}
+        onModeChange={(mode) => setRecordEditing(mode === "edit")}
+        onDeleted={() => closeLinked(false)}
+      />
+      <OfiSheet
+        open={openRecord?.kind === "ofi"}
+        mode={recordMode}
+        ofiId={openRecord?.kind === "ofi" ? openRecord.id : null}
+        onOpenChange={closeLinked}
+        onModeChange={(mode) => setRecordEditing(mode === "edit")}
+        onDeleted={() => closeLinked(false)}
       />
     </div>
   );
 }
 
-/**
- * Clause, due date and open/closed status of a finding. Closing needs a
- * note on the corrective action / evidence and works after completion.
- */
-function FindingTracking({
-  item,
-  pending,
-  onSetStatus,
-}: {
-  item: AuditIdentification;
-  pending: boolean;
-  onSetStatus: (body: SetFindingStatusInput) => Promise<void>;
-}) {
-  const [closing, setClosing] = useState(false);
-  const [note, setNote] = useState("");
-  const closed = item.status === "closed";
-  const today = new Date().toISOString().slice(0, 10);
-  const overdue = !closed && Boolean(item.dueDate) && item.dueDate!.slice(0, 10) < today;
+type OpenRecord = { kind: "incident" | "risk" | "ofi"; id: string };
 
+/** A record in its own module that an audit finding was promoted into. */
+type LinkedRecord = { id: string; reference: string; status: ReactNode };
+
+/** Finding id → linked record; `undefined` while loading or before completion. */
+type LinkedMap = Map<string, LinkedRecord> | undefined;
+
+const normalise = (value: string) => value.trim().toLowerCase();
+
+/**
+ * Pairs each finding with the record completion created from it. Promotion
+ * stores only the audit as the record's source, so findings are matched to
+ * the audit's sourced records by title (in order, for duplicate titles).
+ */
+function matchByTitle<T extends { id: string; title: string }>(
+  findings: Array<{ id: string; title: string }>,
+  records: T[] | undefined,
+  toLinked: (record: T) => LinkedRecord
+): LinkedMap {
+  if (!records) return undefined;
+  const pool = [...records];
+  const map = new Map<string, LinkedRecord>();
+  for (const finding of findings) {
+    const index = pool.findIndex(
+      (record) => normalise(record.title) === normalise(finding.title)
+    );
+    if (index === -1) continue;
+    const [record] = pool.splice(index, 1);
+    map.set(finding.id, toLinked(record!));
+  }
+  return map;
+}
+
+function useLinkedRecords(audit: Audit) {
+  const completed = audit.completed.status;
+  const source = {
+    page: 1,
+    pageSize: 100,
+    sourceModuleType: AUDIT_SOURCE_MODULE,
+    sourceModuleId: audit.id,
+  };
+  const options = { enabled: completed };
+  const incidentsQuery = useIncidentsQuery(source, options);
+  const risksQuery = useRisksQuery(source, options);
+  const ofisQuery = useOfisQuery(source, options);
+
+  const incidents = useMemo(
+    () =>
+      completed
+        ? matchByTitle(
+            audit.identifications.map((item) => ({
+              id: item.id,
+              title: item.nonConformity,
+            })),
+            incidentsQuery.data?.items,
+            (record) => ({
+              id: record.id,
+              reference: record.reference,
+              status: <IncidentStatusBadge status={record.displayStatus} />,
+            })
+          )
+        : undefined,
+    [completed, audit.identifications, incidentsQuery.data]
+  );
+  const risks = useMemo(
+    () =>
+      completed
+        ? matchByTitle(audit.risks, risksQuery.data?.items, (record) => ({
+            id: record.id,
+            reference: record.reference,
+            status: <RiskStatusBadge status={record.displayStatus} />,
+          }))
+        : undefined,
+    [completed, audit.risks, risksQuery.data]
+  );
+  const ofis = useMemo(
+    () =>
+      completed
+        ? matchByTitle(audit.ofis, ofisQuery.data?.items, (record) => ({
+            id: record.id,
+            reference: record.reference,
+            status: <OfiStatusBadge status={record.displayStatus} />,
+          }))
+        : undefined,
+    [completed, audit.ofis, ofisQuery.data]
+  );
+
+  return { incidents, risks, ofis };
+}
+
+/**
+ * Wraps a finding's body: once the audit is completed and the finding has a
+ * linked record, the body opens that record, where it is managed.
+ */
+function FindingBody({
+  linked,
+  label,
+  onOpenLinked,
+  children,
+}: {
+  linked: LinkedRecord | undefined;
+  label: string;
+  onOpenLinked: (id: string) => void;
+  children: ReactNode;
+}) {
+  if (!linked) return <div className="min-w-0 space-y-1">{children}</div>;
   return (
-    <div className="space-y-2 pt-1">
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        {item.clause ? <StatusBadge>ISO {item.clause}</StatusBadge> : null}
-        <StatusBadge tone={closed ? "success" : overdue ? "destructive" : "warning"}>
-          {closed ? "Closed" : overdue ? "Overdue" : "Open"}
-        </StatusBadge>
-        {!closed && item.dueDate ? (
-          <span className={overdue ? "font-medium text-destructive" : "text-muted-foreground"}>
-            Due {formatDate(item.dueDate)}
+    <button
+      type="button"
+      aria-label={`Open ${label} ${linked.reference}`}
+      className="group -mx-1 flex w-[calc(100%+0.5rem)] min-w-0 items-start justify-between gap-2 rounded-sm px-1 text-left focus-visible:outline-2 focus-visible:outline-ring"
+      onClick={() => onOpenLinked(linked.id)}
+    >
+      <div className="min-w-0 space-y-1">
+        {children}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
+          <span className="font-medium text-muted-foreground group-hover:text-foreground">
+            {linked.reference}
           </span>
-        ) : null}
-        {closed && item.closedOn ? (
-          <span className="text-muted-foreground">on {formatDate(item.closedOn)}</span>
-        ) : null}
-        {!closing ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-6 px-2 text-xs"
-            disabled={pending}
-            onClick={() =>
-              closed
-                ? void onSetStatus({ status: "open" }).catch((error) =>
-                    notify.fromError(error, "Unable to reopen")
-                  )
-                : setClosing(true)
-            }
-          >
-            {closed ? "Reopen" : "Close with evidence"}
-          </Button>
-        ) : null}
-      </div>
-      {closed && item.closureNote ? (
-        <p className="text-xs text-muted-foreground">Evidence: {item.closureNote}</p>
-      ) : null}
-      {closing ? (
-        <div className="space-y-2">
-          <textarea
-            aria-label="Corrective action and evidence"
-            placeholder="What was done, and where is the evidence?"
-            className="ims-field min-h-[3rem] py-2 text-[0.8125rem]"
-            value={note}
-            disabled={pending}
-            onChange={(event) => setNote(event.target.value)}
-          />
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              disabled={pending || !note.trim()}
-              onClick={() =>
-                void onSetStatus({ status: "closed", closureNote: note.trim() })
-                  .then(() => {
-                    setClosing(false);
-                    setNote("");
-                  })
-                  .catch((error) => notify.fromError(error, "Unable to close finding"))
-              }
-            >
-              Close finding
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setClosing(false)}>
-              Cancel
-            </Button>
-          </div>
+          {linked.status}
         </div>
+      </div>
+      <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
+    </button>
+  );
+}
+
+function NotLinkedNote() {
+  return (
+    <p className="pt-1 text-xs text-muted-foreground">
+      No linked record found
+    </p>
+  );
+}
+
+/** Clause and corrective-action due date recorded with a non-conformity. */
+function FindingMeta({ item }: { item: AuditIdentification }) {
+  if (!item.clause && !item.dueDate) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
+      {item.clause ? <StatusBadge>ISO {item.clause}</StatusBadge> : null}
+      {item.dueDate ? (
+        <span className="text-muted-foreground">
+          Due {formatDate(item.dueDate)}
+        </span>
       ) : null}
     </div>
   );
@@ -195,16 +349,16 @@ function IdentificationsBlock({
   pending,
   onAdd,
   onRemove,
-  statusPending,
-  onSetStatus,
+  linked,
+  onOpenLinked,
 }: {
   audit: Audit;
   editable: boolean;
   pending: boolean;
-  onAdd: (values: CreateIdentificationInput) => Promise<void>;
+  onAdd: (values: CreateIdentificationInput) => Promise<boolean>;
   onRemove: (id: string) => Promise<void>;
-  statusPending: boolean;
-  onSetStatus: (id: string, body: SetFindingStatusInput) => Promise<void>;
+  linked: LinkedMap;
+  onOpenLinked: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [nonConformity, setNonConformity] = useState("");
@@ -228,21 +382,18 @@ function IdentificationsBlock({
       setErrors(next);
       return;
     }
-    try {
-      await onAdd({
-        ...parsed.data,
-        clause: clause.trim() || undefined,
-        dueDate: dueDate || null,
-      });
-      setNonConformity("");
-      setRootCause("");
-      setClause("");
-      setDueDate("");
-      setErrors({});
-      setOpen(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to add non-conformity");
-    }
+    const ok = await onAdd({
+      ...parsed.data,
+      clause: clause.trim() || undefined,
+      dueDate: dueDate || null,
+    });
+    if (!ok) return;
+    setNonConformity("");
+    setRootCause("");
+    setClause("");
+    setDueDate("");
+    setErrors({});
+    setOpen(false);
   }
 
   return (
@@ -272,17 +423,20 @@ function IdentificationsBlock({
               className="rounded-md border border-border bg-surface px-3 py-2.5"
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1">
+                <FindingBody
+                  linked={linked?.get(item.id)}
+                  label="incident"
+                  onOpenLinked={onOpenLinked}
+                >
                   <p className="text-sm font-medium">{item.nonConformity}</p>
                   <p className="text-xs text-muted-foreground">
                     Root cause: {item.rootCause}
                   </p>
-                  <FindingTracking
-                    item={item}
-                    pending={statusPending}
-                    onSetStatus={(body) => onSetStatus(item.id, body)}
-                  />
-                </div>
+                  <FindingMeta item={item} />
+                  {linked && !linked.has(item.id) ? (
+                    <NotLinkedNote />
+                  ) : null}
+                </FindingBody>
                 {editable ? (
                   <Button
                     type="button"
@@ -365,6 +519,8 @@ function RisksBlock({
   pending,
   onAdd,
   onRemove,
+  linked,
+  onOpenLinked,
 }: {
   audit: Audit;
   editable: boolean;
@@ -374,8 +530,10 @@ function RisksBlock({
     description: string;
     likelihood: number;
     consequence: number;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   onRemove: (id: string) => Promise<void>;
+  linked: LinkedMap;
+  onOpenLinked: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -401,17 +559,14 @@ function RisksBlock({
       setErrors(next);
       return;
     }
-    try {
-      await onAdd(parsed.data);
-      setTitle("");
-      setDescription("");
-      setLikelihood("3");
-      setConsequence("3");
-      setErrors({});
-      setOpen(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to add risk");
-    }
+    const ok = await onAdd(parsed.data);
+    if (!ok) return;
+    setTitle("");
+    setDescription("");
+    setLikelihood("3");
+    setConsequence("3");
+    setErrors({});
+    setOpen(false);
   }
 
   return (
@@ -441,7 +596,11 @@ function RisksBlock({
               className="rounded-md border border-border bg-surface px-3 py-2.5"
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1">
+                <FindingBody
+                  linked={linked?.get(item.id)}
+                  label="risk"
+                  onOpenLinked={onOpenLinked}
+                >
                   <p className="text-sm font-medium">{item.title}</p>
                   <p className="text-xs text-muted-foreground">
                     {item.description}
@@ -449,7 +608,10 @@ function RisksBlock({
                   <p className="text-xs tabular-nums text-muted-foreground">
                     Score {item.total} (L{item.likelihood} × C{item.consequence})
                   </p>
-                </div>
+                  {linked && !linked.has(item.id) ? (
+                    <NotLinkedNote />
+                  ) : null}
+                </FindingBody>
                 {editable ? (
                   <Button
                     type="button"
@@ -539,6 +701,8 @@ function OfisBlock({
   pending,
   onAdd,
   onRemove,
+  linked,
+  onOpenLinked,
 }: {
   audit: Audit;
   editable: boolean;
@@ -546,8 +710,10 @@ function OfisBlock({
   onAdd: (values: {
     title: string;
     opportunityForImprovement: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   onRemove: (id: string) => Promise<void>;
+  linked: LinkedMap;
+  onOpenLinked: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -569,15 +735,12 @@ function OfisBlock({
       setErrors(next);
       return;
     }
-    try {
-      await onAdd(parsed.data);
-      setTitle("");
-      setOpportunity("");
-      setErrors({});
-      setOpen(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to add OFI");
-    }
+    const ok = await onAdd(parsed.data);
+    if (!ok) return;
+    setTitle("");
+    setOpportunity("");
+    setErrors({});
+    setOpen(false);
   }
 
   return (
@@ -609,12 +772,19 @@ function OfisBlock({
               className="rounded-md border border-border bg-surface px-3 py-2.5"
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1">
+                <FindingBody
+                  linked={linked?.get(item.id)}
+                  label="OFI"
+                  onOpenLinked={onOpenLinked}
+                >
                   <p className="text-sm font-medium">{item.title}</p>
                   <p className="text-xs text-muted-foreground">
                     {item.opportunityForImprovement}
                   </p>
-                </div>
+                  {linked && !linked.has(item.id) ? (
+                    <NotLinkedNote />
+                  ) : null}
+                </FindingBody>
                 {editable ? (
                   <Button
                     type="button"

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -30,11 +30,32 @@ import { clearSessionCaches } from "@/security/clear-session-caches";
 import { loadPublicEnv } from "@/shared/lib/env";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { notify } from "@/shared/lib/toast";
+import { SoundPreferencesMenuItem } from "./sound-preferences-menu-item";
+
+type UserMenuProps = {
+  /** Replaces the default avatar button. Must render a single button. */
+  renderTrigger?: (profile: {
+    name: string;
+    email: string;
+    imageUrl: string | null | undefined;
+  }) => ReactElement;
+  side?: "top" | "right" | "bottom";
+  align?: "start" | "end";
+  onNavigate?: () => void;
+  /** Further menu items, after the account links. */
+  extraItems?: ReactNode;
+};
 
 /**
- * Navbar account menu — profile / organisation / logout (Auth0 when enabled).
+ * Account menu (navbar, sidebar footer) — profile / organisation / logout (Auth0 when enabled).
  */
-export function UserMenu() {
+export function UserMenu({
+  renderTrigger,
+  side = "bottom",
+  align = "end",
+  onNavigate,
+  extraItems,
+}: UserMenuProps = {}) {
   const authClient = useAuthClient();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -81,22 +102,30 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="rounded-md"
-          aria-label="Open account menu"
-        >
-          <UserAvatar
-            name={displayName}
-            imageUrl={profileImageUrl}
-            size="sm"
-            className="size-7 rounded-sm"
-          />
-        </Button>
+        {renderTrigger ? (
+          renderTrigger({
+            name: displayName,
+            email: displayEmail,
+            imageUrl: profileImageUrl,
+          })
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-md"
+            aria-label="Open account menu"
+          >
+            <UserAvatar
+              name={displayName}
+              imageUrl={profileImageUrl}
+              size="sm"
+              className="size-7 rounded-sm"
+            />
+          </Button>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent side={side} align={align} className="w-56">
         <DropdownMenuLabel className="normal-case tracking-normal">
           <div className="flex items-center gap-2.5 py-0.5">
             <UserAvatar
@@ -115,18 +144,21 @@ export function UserMenu() {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild onSelect={onNavigate}>
           <Link to="/profile">
             <UserRound />
             My Profile
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild onSelect={onNavigate}>
           <Link to="/organisation">
             <Building2 />
             My organisation
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {extraItems}
+        <SoundPreferencesMenuItem />
         <DropdownMenuSeparator />
         <DropdownMenuItem
           disabled={provider === "development-stub" || !user?.email}

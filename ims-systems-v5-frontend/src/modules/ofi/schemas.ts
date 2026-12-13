@@ -42,12 +42,3 @@ export const addOfiActivityFormSchema = z.object({
   message: z.string().trim().min(1, "Activity message is required"),
 });
 
-export const attachmentFormSchema = z.object({
-  fileName: z.string().trim().min(1, "File name is required"),
-  url: z
-    .string()
-    .trim()
-    .url("Must be a valid URL")
-    .optional()
-    .or(z.literal("")),
-});

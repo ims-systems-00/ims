@@ -18,6 +18,8 @@ import { UserDetailsSheet } from "../components/user-details-sheet";
 import { signalTourAction, useTourAction } from "@/modules/setup-guide";
 import { useSessionUserQuery, useUsersQuery } from "../hooks/use-users";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { accessExpiryState } from "@/shared/components/access-period-field";
+import { formatDate } from "@/shared/lib/format-date";
 
 type UsersTab = "members" | "invitations";
 
@@ -208,7 +210,10 @@ export function UsersListPage() {
                     {membership?.jobTitle ?? "—"}
                   </td>
                   <td className="text-muted-foreground">
-                    {membership?.role ?? "—"}
+                    <div>{membership?.role ?? "—"}</div>
+                    <AccessPeriodHint
+                      accessExpiresAt={membership?.accessExpiresAt}
+                    />
                   </td>
                   <td>
                     <StatusBadge
@@ -231,9 +236,7 @@ export function UsersListPage() {
                           icon: <Eye />,
                           onSelect: () => openUser(user.id),
                         },
-                        ...(isSuperAdmin &&
-                        user.id !== selfId &&
-                        membership?.role !== "Super Admin"
+                        ...(isSuperAdmin && user.id !== selfId
                           ? [
                               {
                                 id: "remove",
@@ -322,6 +325,28 @@ export function UsersListPage() {
           }}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** Temporary-access note under the role (External roles with an end date). */
+function AccessPeriodHint({
+  accessExpiresAt,
+}: {
+  accessExpiresAt: string | null | undefined;
+}) {
+  const state = accessExpiryState(accessExpiresAt);
+  if (state === "permanent") return null;
+  if (state === "ended") {
+    return <div className="text-xs text-destructive">Access ended</div>;
+  }
+  return (
+    <div
+      className={
+        state === "ending-soon" ? "text-xs text-warning-foreground" : "text-xs"
+      }
+    >
+      Access until {formatDate(accessExpiresAt)}
     </div>
   );
 }

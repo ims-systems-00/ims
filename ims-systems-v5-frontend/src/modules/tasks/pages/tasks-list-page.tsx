@@ -3,26 +3,29 @@ import { useSearchParams } from "react-router-dom";
 import {
   CheckCircle2,
   Eye,
-  ListTodo,
   Plus,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
-import { EmptyState } from "@/shared/components/empty-state";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
+import { celebrate } from "@/shared/celebrate";
 import { RowActionsMenu } from "@/shared/components/row-actions-menu";
 import { SearchInput } from "@/shared/components/search-input";
 import { PageHeader } from "@/shared/layout";
 import { isApiClientError } from "@/shared/lib/http/errors";
-import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { useSessionSubjectId } from "@/security";
-import { useUsersQuery, useUserQuery } from "@/modules/users/hooks/use-users";
+import { useUsersQuery } from "@/modules/users/hooks/use-users";
+import { UserLabel } from "@/modules/users";
 import { TaskSheet, type TaskSheetMode } from "../components/task-sheet";
 import {
   TaskPriorityBadge,
   TaskStatusBadge,
+  TaskDueBadge,
 } from "../components/task-badges";
+import { taskDueState } from "../lib/task-due";
 import {
   useCompleteTaskMutation,
   useDeleteTaskMutation,
@@ -50,20 +53,11 @@ function AssigneeSummary({
     return <span className="text-muted-foreground">—</span>;
   }
   if (assignees.length === 1) {
-    return <AssigneeName userId={assignees[0]!.userId} />;
+    return <UserLabel userId={assignees[0]!.userId} className="truncate" />;
   }
   return (
     <span className="text-muted-foreground">
       {assignees.length} assignees
-    </span>
-  );
-}
-
-function AssigneeName({ userId }: { userId: string }) {
-  const query = useUserQuery(userId, Boolean(userId));
-  return (
-    <span className="truncate">
-      {query.data?.user.name ?? userId.slice(0, 8)}
     </span>
   );
 }
@@ -130,7 +124,15 @@ export function TasksListPage() {
   const listQuery = useTasksQuery(queryParams);
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
   const deleteMutation = useDeleteTaskMutation();
-  const completeMutation = useCompleteTaskMutation();
+  const action = useSheetAction();
+  const completeMutation = useCompleteTaskMutation({
+    onConfirmed: async (task) => {
+      // Tick the row and let it settle before the refetch moves it.
+      setPendingComplete(null);
+      celebrate.small(celebrate.target(task.id), { settle: true });
+      await celebrate.settle();
+    },
+  });
 
   const hasFilters = Boolean(
     search || statusPreset || priority || assigneeId || dueBefore
@@ -171,31 +173,42 @@ export function TasksListPage() {
     setPage(1);
   }
 
+  function rowRecord(id: string) {
+    return listQuery.data?.items.find((item) => item.id === id);
+  }
+
   async function confirmDelete() {
     if (!pendingDelete) return;
-    const { id } = pendingDelete;
-    try {
-      await deleteMutation.mutateAsync(id);
-      setPendingDelete(null);
-      notify.success("Task deleted successfully");
-      if (taskId === id) closeSheet();
-    } catch (error) {
-      setPendingDelete(null);
-      notify.fromError(error, "Unable to delete task");
-    }
+    const { id, label } = pendingDelete;
+    const row = rowRecord(id);
+    const result = await action.run("task.delete", {
+      save: () => deleteMutation.mutateAsync(id),
+      confirmed: true,
+      record: { ref: row?.reference },
+      subtitle: row?.name ?? label,
+      close: () => {
+        setPendingDelete(null);
+        if (taskId === id) closeSheet();
+      },
+      errorMessage: "Unable to delete task",
+    });
+    if (result.status === "error") setPendingDelete(null);
   }
 
   async function confirmComplete() {
     if (!pendingComplete) return;
-    const { id } = pendingComplete;
-    try {
-      await completeMutation.mutateAsync(id);
-      setPendingComplete(null);
-      notify.success("Task marked complete");
-    } catch (error) {
-      setPendingComplete(null);
-      notify.fromError(error, "Unable to complete task");
-    }
+    const { id, label } = pendingComplete;
+    const row = rowRecord(id);
+    // The row ticks first (onConfirmed), then the popup says what happened.
+    const result = await action.run("task.complete", {
+      save: () => completeMutation.mutateAsync(id),
+      confirmed: true,
+      record: { ref: row?.reference },
+      subtitle: row?.name ?? label,
+      close: () => setPendingComplete(null),
+      errorMessage: "Unable to complete task",
+    });
+    if (result.status === "error") setPendingComplete(null);
   }
 
   return (
@@ -291,35 +304,12 @@ export function TasksListPage() {
       {listQuery.isError ? <ErrorState error={listQuery.error} /> : null}
 
       {listQuery.isSuccess && listQuery.data.total === 0 ? (
-        <EmptyState
-          icon={<ListTodo />}
-          title={
-            hasFilters
-              ? "No tasks match your filters"
-              : "No tasks in the register yet"
-          }
-          description={
-            hasFilters
-              ? "Try clearing filters or adjusting your search."
-              : "Create a task to start tracking assigned work."
-          }
-          action={
-            hasFilters ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={clearFilters}
-              >
-                Clear filters
-              </Button>
-            ) : (
-              <Button type="button" size="sm" onClick={openCreate}>
-                <Plus />
-                Create task
-              </Button>
-            )
-          }
+        <ModuleEmptyState
+          module="tasks"
+          state={hasFilters ? "no-results" : "first-use"}
+          query={search || undefined}
+          onPrimary={openCreate}
+          onClearFilters={clearFilters}
         />
       ) : null}
 
@@ -350,6 +340,7 @@ export function TasksListPage() {
                 return (
                   <EntityTableRow
                     key={task.id}
+                    celebrateId={task.id}
                     onOpen={() => openTask(task.id)}
                   >
                     <td className="font-mono text-xs text-muted-foreground">
@@ -369,6 +360,11 @@ export function TasksListPage() {
                     </td>
                     <td className="text-muted-foreground whitespace-nowrap">
                       {formatDate(task.dueDate)}
+                      {taskDueState(task) === "overdue" ? (
+                        <span className="ml-2 align-middle">
+                          <TaskDueBadge task={task} />
+                        </span>
+                      ) : null}
                     </td>
                     <td className="max-w-[10rem]">
                       <AssigneeSummary assignees={task.assignees} />
@@ -462,9 +458,6 @@ export function TasksListPage() {
           if (!open) closeSheet();
         }}
         onModeChange={handleModeChange}
-        onCreated={() => notify.success("Task created successfully")}
-        onDeleted={() => notify.success("Task deleted successfully")}
-        onActionMessage={(message) => notify.success(message)}
       />
 
       <ConfirmDialog
@@ -489,6 +482,7 @@ export function TasksListPage() {
           if (!open) setPendingComplete(null);
         }}
         title="Mark task complete?"
+        tone="default"
         description={
           pendingComplete
             ? `“${pendingComplete.label}” will be locked from further edits.`

@@ -5,12 +5,18 @@ import {
   downloadFile,
   uploadFileViaHandler,
 } from "../api/files";
-import type { FileMetaInfo } from "../types";
+import {
+  isSignedFileSource,
+  type FileMetaInfo,
+  type PreviewableFile,
+} from "../types";
 
 export const fileKeys = {
   all: ["files"] as const,
   view: (bucket: string, key: string) =>
     [...fileKeys.all, "view", bucket, key] as const,
+  signedView: (sourceId: string) =>
+    [...fileKeys.all, "signed-view", sourceId] as const,
 };
 
 /**
@@ -40,21 +46,34 @@ function safeViewFileName(
 }
 
 export function useFileViewUrlQuery(
-  meta: Pick<FileMetaInfo, "Bucket" | "Key" | "key" | "Name"> | null | undefined,
+  meta:
+    | Pick<FileMetaInfo, "Bucket" | "Key" | "key" | "Name">
+    | PreviewableFile
+    | null
+    | undefined,
   enabled = true
 ) {
-  const bucket = meta?.Bucket ?? "";
-  const key = meta?.Key || meta?.key || "";
+  const signed = isSignedFileSource(meta as PreviewableFile) ? (meta as Extract<PreviewableFile, { getUrl: unknown }>) : null;
+  const plain = signed ? null : (meta as Pick<FileMetaInfo, "Bucket" | "Key" | "key" | "Name"> | null | undefined);
+  const bucket = plain?.Bucket ?? "";
+  const key = plain?.Key || plain?.key || "";
   return useQuery({
-    queryKey: fileKeys.view(bucket, key),
+    queryKey: signed
+      ? fileKeys.signedView(signed.sourceId)
+      : fileKeys.view(bucket, key),
     queryFn: () =>
-      createViewUrl({
-        bucket,
-        key,
-        fileName: safeViewFileName(meta),
-      }),
-    enabled: enabled && Boolean(bucket && key),
-    staleTime: 5 * 60 * 1000,
+      signed
+        ? signed.getUrl("inline")
+        : createViewUrl({
+            bucket,
+            key,
+            fileName: safeViewFileName(plain),
+          }),
+    // An empty bucket means the organisation's private bucket (server default).
+    enabled: enabled && (signed ? true : Boolean(key)),
+    // A signed URL lives 5 minutes; reuse it within 4. No interval refetch:
+    // that reloaded open previews (and reset placement to page 1).
+    staleTime: 4 * 60 * 1000,
   });
 }
 
@@ -82,6 +101,6 @@ export function useDeleteStoredFileMutation() {
 
 export function useDownloadFileMutation() {
   return useMutation({
-    mutationFn: (meta: FileMetaInfo) => downloadFile(meta),
+    mutationFn: (meta: PreviewableFile) => downloadFile(meta),
   });
 }

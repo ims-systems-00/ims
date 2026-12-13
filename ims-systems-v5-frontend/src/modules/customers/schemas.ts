@@ -178,12 +178,3 @@ export const updateCustomerFormSchema = z
 
 export type UpdateCustomerFormValues = z.infer<typeof updateCustomerFormSchema>;
 
-export const attachmentFormSchema = z.object({
-  fileName: z.string().trim().min(1, "File name is required"),
-  url: z
-    .string()
-    .trim()
-    .url("Must be a valid URL")
-    .optional()
-    .or(z.literal("")),
-});

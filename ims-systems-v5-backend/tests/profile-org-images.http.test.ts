@@ -101,6 +101,25 @@ describe("Profile picture + organisation logo HTTP", () => {
     expect(cleared.body.data.logoStorage).toBeNull();
   });
 
+  it("never stores an expiring signed view URL as logoSrc (L32)", async () => {
+    const created = await request(ctx!.app)
+      .post("/api/v1/organisations")
+      .send(createOrgPayload);
+    const orgId = created.body.data.organisation.id as string;
+
+    const updated = await request(ctx!.app)
+      .put("/api/v1/organisations/current/logo")
+      .set("x-org-id", orgId)
+      .send({
+        logoSrc:
+          "https://org-bucket.s3.eu-west-2.amazonaws.com/general/logo.png?X-Amz-Expires=300&X-Amz-Signature=abc",
+        logoStorage: { bucket: "org-bucket", key: "general/logo.png", fileName: "logo.png" },
+      });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.logoSrc).toBeNull();
+    expect(updated.body.data.logoStorage.key).toBe("general/logo.png");
+  });
+
   it("PUT /users/:id/profile-image stores bucket for the owner only", async () => {
     const owner = await seedUser("dev-stub@example.local");
     const other = await seedUser("someone-else@example.com");

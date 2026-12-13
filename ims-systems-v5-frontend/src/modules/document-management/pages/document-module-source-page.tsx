@@ -16,12 +16,16 @@ import {
   type DocumentSourceModule,
 } from "../types";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { DocumentGridPager } from "../components/document-grid-pager";
+
+const PAGE_SIZE = 48;
 
 /** Module-sourced published documents (training / inventory / supplier / tender). */
 export function DocumentModuleSourcePage() {
   const { sourceModule: rawModule } = useParams<{ sourceModule: string }>();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const sourceModule = (DOCUMENT_SOURCE_MODULES as readonly string[]).includes(
     rawModule ?? ""
   )
@@ -29,8 +33,8 @@ export function DocumentModuleSourcePage() {
     : null;
 
   const query = usePublishedDocumentsQuery({
-    page: 1,
-    pageSize: 100,
+    page,
+    pageSize: PAGE_SIZE,
     sourceModule: sourceModule ?? undefined,
     search: search.trim() || undefined,
   });
@@ -68,7 +72,10 @@ export function DocumentModuleSourcePage() {
 
       <SearchInput
         value={search}
-        onChange={(event) => setSearch(event.target.value)}
+        onChange={(event) => {
+          setSearch(event.target.value);
+          setPage(1);
+        }}
         placeholder={`Search ${label.toLowerCase()} documents…`}
       />
 
@@ -140,6 +147,15 @@ export function DocumentModuleSourcePage() {
           </div>
         </div>
       )}
+
+      {query.data && query.data.items.length > 0 ? (
+        <DocumentGridPager
+          page={page}
+          totalPages={query.data.totalPages}
+          total={query.data.total}
+          onPageChange={setPage}
+        />
+      ) : null}
     </div>
   );
 }

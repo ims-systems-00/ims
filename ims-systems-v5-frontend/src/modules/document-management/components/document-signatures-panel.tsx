@@ -1,4 +1,6 @@
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { useState } from "react";
+import { signErrorMessage } from "../lib/sign-error";
 import {
   Download,
   Eye,
@@ -9,8 +11,12 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { StatusBadge } from "@/shared/components/status-badge";
 import { notify } from "@/shared/lib/toast";
-import { downloadFile, FilePreviewModal } from "@/modules/files";
-import type { DocumentFileMeta } from "../types";
+import {
+  downloadFile,
+  FilePreviewModal,
+  type SignedFileSource,
+} from "@/modules/files";
+import { signedCopySource } from "../lib/document-files";
 import { useSessionSubjectId } from "@/security";
 import type { DocumentSignature, DocumentTreeNode } from "../types";
 import {
@@ -49,9 +55,10 @@ export function DocumentSignaturesPanel({
   const resendMutation = useResendSignatureMutation(repositoryId);
   const removeMutation = useRemoveSignatureMutation(repositoryId);
   const signMutation = useSignDocumentMutation(repositoryId);
+  const action = useSheetAction();
   const currentUserId = useSessionSubjectId();
   const [signing, setSigning] = useState<DocumentSignature | null>(null);
-  const [previewFile, setPreviewFile] = useState<DocumentFileMeta | null>(
+  const [previewFile, setPreviewFile] = useState<SignedFileSource | null>(
     null
   );
 
@@ -158,7 +165,7 @@ export function DocumentSignaturesPanel({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        onClick={() => setPreviewFile(row.signedCopy!)}
+                        onClick={() => setPreviewFile(signedCopySource(row))}
                       >
                         <Eye className="size-3.5" />
                         Preview
@@ -168,7 +175,7 @@ export function DocumentSignaturesPanel({
                         size="sm"
                         variant="ghost"
                         onClick={() =>
-                          void downloadFile(row.signedCopy!).catch(() =>
+                          void downloadFile(signedCopySource(row)!).catch(() =>
                             notify.error("Could not download the signed copy")
                           )
                         }
@@ -184,16 +191,14 @@ export function DocumentSignaturesPanel({
                     variant="ghost"
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     disabled={removeMutation.isPending}
+                    aria-label={`Cancel the signature request for ${row.displayName}`}
                     onClick={() =>
-                      removeMutation.mutate(
-                        { nodeId: node.id, signatureId: row.id },
-                        {
-                          onSuccess: () =>
-                            notify.success("Signature request removed"),
-                          onError: () =>
-                            notify.error("Could not remove the request"),
-                        }
-                      )
+                      void action.run("document.sign.cancel", {
+                        save: () =>
+                          removeMutation.mutateAsync({ nodeId: node.id, signatureId: row.id }),
+                        record: { name: row.displayName },
+                        errorMessage: "Could not remove the request",
+                      })
                     }
                   >
                     <Trash2 className="size-3.5" />
@@ -223,19 +228,17 @@ export function DocumentSignaturesPanel({
         submitting={signMutation.isPending}
         onSign={async (input) => {
           if (!signing) return;
-          try {
-            await signMutation.mutateAsync({
-              nodeId: node.id,
-              signatureId: signing.id,
-              body: input,
-            });
-            notify.success("Document signed — signed copy stored");
-            setSigning(null);
-          } catch {
-            notify.error(
-              "Could not sign this document. Only PDF documents can be stamped."
-            );
-          }
+          const row = signing;
+          await action.run("document.sign", {
+            // The signing dialog is the confirmation: the signer typed their name.
+            confirmed: true,
+            save: () =>
+              signMutation.mutateAsync({ nodeId: node.id, signatureId: row.id, body: input }),
+            record: { title: node.name, emailed: Boolean(row.email) },
+            subtitle: node.reference,
+            close: () => setSigning(null),
+            errorText: signErrorMessage,
+          });
         }}
       />
     </div>

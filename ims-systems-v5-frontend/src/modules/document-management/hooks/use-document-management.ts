@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addDocumentVersion,
+  reviewDocument,
   changeNodeRepository,
   copyFolderStructure,
   createDocumentRepository,
@@ -44,10 +45,19 @@ import {
   softDeleteNode,
   updateDocumentNode,
   updateDocumentRepository,
+  confirmEvidenceTypes,
+  addDocumentAuthoriser,
+  listUnapprovedDocuments,
+  listCertificates,
+  listBinnedNodes,
+  getEvidenceCoverage,
+  listEvidenceSuggestions,
+  suggestEvidenceTypes,
 } from "../api/document-management";
 import type {
   CreateDocumentRepositoryInput,
   DocumentApplicableModule,
+  DocumentEvidenceType,
   DocumentFileMeta,
   DocumentPurpose,
   DocumentSourceModule,
@@ -87,6 +97,14 @@ export const documentManagementKeys = {
     [...documentManagementKeys.all, "signature-requests", params] as const,
   publicSignature: (token: string) =>
     [...documentManagementKeys.all, "public-signature", token] as const,
+  unapproved: () => [...documentManagementKeys.all, "unapproved"] as const,
+  certificates: () => [...documentManagementKeys.all, "certificates"] as const,
+  bin: (search: string) =>
+    [...documentManagementKeys.all, "bin", search] as const,
+  evidenceCoverage: () =>
+    [...documentManagementKeys.all, "evidence", "coverage"] as const,
+  evidenceSuggestions: (params: Record<string, unknown>) =>
+    [...documentManagementKeys.all, "evidence", "suggestions", params] as const,
 };
 
 async function invalidateDocumentQueries(
@@ -117,9 +135,15 @@ export function useDocumentOverviewQuery() {
   return useQuery({
     queryKey: documentManagementKeys.overview(),
     queryFn: async () => {
-      // Best-effort backfill so module uploads appear even if registered before DM wiring.
+      // Module uploads register themselves on upload; the backfill sync is a
+      // safety net, so page views trigger it at most once an hour.
+      const key = "dm:module-sync-at";
+      const last = Number(localStorage.getItem(key) ?? 0);
+      if (Date.now() - last < 60 * 60 * 1000) return getDocumentOverview();
       try {
-        return await syncModuleDocuments();
+        const overview = await syncModuleDocuments();
+        localStorage.setItem(key, String(Date.now()));
+        return overview;
       } catch {
         return getDocumentOverview();
       }
@@ -324,6 +348,7 @@ export function useCreateFileNodesMutation(repositoryId: string) {
         authorisation?: string[];
         owners?: string[];
         reviewDate?: string | null;
+        evidenceType?: DocumentEvidenceType | null;
       }>;
     }) => createFileNodes(repositoryId, body),
     onSuccess: async () => {
@@ -345,6 +370,7 @@ export function useUpdateDocumentNodeMutation(repositoryId: string) {
         owners?: string[];
         applicableModules?: DocumentApplicableModule[];
         reviewDate?: string | null;
+        evidenceType?: DocumentEvidenceType | null;
       };
     }) => updateDocumentNode(repositoryId, nodeId, body),
     onSuccess: async () => {
@@ -392,15 +418,18 @@ export function useAddDocumentVersionMutation(repositoryId: string) {
       storageInfo: DocumentFileMeta;
       owners?: string[];
       authorisation?: string[];
+      changeNote: string;
     }) =>
       addDocumentVersion(repositoryId, input.nodeId, {
         parentNodeId: input.parentNodeId,
         storageInfo: input.storageInfo,
         owners: input.owners,
         authorisation: input.authorisation,
+        changeNote: input.changeNote,
       }),
-    onSuccess: async () => {
-      await invalidateDocumentQueries(queryClient, repositoryId);
+    // Don't hold the sheet open for the refetch (L20).
+    onSuccess: () => {
+      void invalidateDocumentQueries(queryClient, repositoryId);
     },
   });
 }
@@ -619,12 +648,17 @@ export function useDecideAuthorisationMutation(repositoryId: string) {
       authorisationId: string;
       status: "Approved" | "Rejected";
       message?: string;
+      evidenceType?: DocumentEvidenceType;
     }) =>
       decideNodeAuthorisation(
         repositoryId,
         input.nodeId,
         input.authorisationId,
-        { status: input.status, message: input.message }
+        {
+          status: input.status,
+          message: input.message,
+          evidenceType: input.evidenceType,
+        }
       ),
     onSuccess: async () => {
       await invalidateDocumentQueries(queryClient, repositoryId);
@@ -671,6 +705,195 @@ export function useClearDocumentComplianceMutation(repositoryId: string) {
         queryClient.invalidateQueries({ queryKey: ["compliance"] }),
         queryClient.invalidateQueries({ queryKey: ["stats"] }),
       ]);
+    },
+  });
+}
+
+export function useEvidenceCoverageQuery() {
+  return useQuery({
+    queryKey: documentManagementKeys.evidenceCoverage(),
+    queryFn: getEvidenceCoverage,
+  });
+}
+
+export function useEvidenceSuggestionsQuery(
+  params: { page?: number; pageSize?: number; kind?: "evidence" | "none" },
+  enabled = true
+) {
+  return useQuery({
+    queryKey: documentManagementKeys.evidenceSuggestions(params),
+    queryFn: () => listEvidenceSuggestions(params),
+    enabled,
+  });
+}
+
+/**
+ * Runs ALICE over every unclassified document, a batch at a time, until
+ * nothing is left. Reports progress after each batch.
+ */
+export function useSuggestEvidenceMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (
+      onProgress?: (done: number, remaining: number) => void
+    ) => {
+      let done = 0;
+      let source: "alice" | "rules" = "rules";
+      for (let round = 0; round < 50; round += 1) {
+        const result = await suggestEvidenceTypes(100);
+        if (result.scanned === 0) break;
+        done += result.suggested;
+        if (result.source === "alice") source = "alice";
+        onProgress?.(done, result.remaining);
+        if (result.remaining === 0) break;
+      }
+      return { suggested: done, source };
+    },
+    onSuccess: async () => {
+      await invalidateDocumentQueries(queryClient);
+    },
+  });
+}
+
+export function useConfirmEvidenceMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      items: Array<{ nodeId: string; evidenceType: DocumentEvidenceType }>
+    ) => confirmEvidenceTypes(items),
+    onSuccess: async () => {
+      await invalidateDocumentQueries(queryClient);
+    },
+  });
+}
+
+export function useBinnedNodesQuery(search = "") {
+  return useQuery({
+    queryKey: documentManagementKeys.bin(search),
+    queryFn: () => listBinnedNodes({ search: search || undefined }),
+  });
+}
+
+/** Restore / permanently delete from the org-wide bin (any repository). */
+export function useBinnedNodeActionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      action: "restore" | "delete";
+      repositoryId: string;
+      nodeId: string;
+    }): Promise<unknown> =>
+      input.action === "restore"
+        ? restoreNode(input.repositoryId, input.nodeId)
+        : hardDeleteNode(input.repositoryId, input.nodeId),
+    onSuccess: async (_data, input) => {
+      await invalidateDocumentQueries(queryClient, input.repositoryId);
+    },
+  });
+}
+
+export function useUnapprovedDocumentsQuery() {
+  return useQuery({
+    queryKey: documentManagementKeys.unapproved(),
+    queryFn: listUnapprovedDocuments,
+  });
+}
+
+export function useCertificatesQuery() {
+  return useQuery({
+    queryKey: documentManagementKeys.certificates(),
+    queryFn: listCertificates,
+  });
+}
+
+export function useRequestApprovalMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      repositoryId: string;
+      nodeId: string;
+      userId: string;
+    }) => addDocumentAuthoriser(input.repositoryId, input.nodeId, input.userId),
+    onSuccess: async (_data, input) => {
+      await invalidateDocumentQueries(queryClient, input.repositoryId);
+    },
+  });
+}
+
+/** One document in a multi-document "reviewed, no change" (ALICE proposal). */
+export type ReviewManyDocument = {
+  documentId: string;
+  repositoryId: string;
+  reference: string | null;
+  title: string;
+};
+
+export type ReviewManyResult = {
+  nextReviewDate: string;
+  reviewed: ReviewManyDocument[];
+  failed: Array<ReviewManyDocument & { reason: string }>;
+};
+
+/**
+ * Marks exactly these documents "reviewed, no change", one at a time, then
+ * reads each back and counts it only when the server shows the new review
+ * date. The server checks the user's rights for each document. Throws when
+ * none was reviewed.
+ */
+export function useReviewDocumentsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      documents: ReviewManyDocument[];
+      nextReviewDate: string;
+      note?: string;
+    }): Promise<ReviewManyResult> => {
+      const reviewed: ReviewManyDocument[] = [];
+      const failed: ReviewManyResult["failed"] = [];
+      for (const doc of input.documents) {
+        try {
+          await reviewDocument(doc.repositoryId, doc.documentId, {
+            outcome: "no-change",
+            nextReviewDate: input.nextReviewDate,
+            note: input.note,
+          });
+          const after = await getDocumentTreeNode(doc.documentId);
+          const saved = after.documentData?.reviewDate?.slice(0, 10) ?? null;
+          if (saved === input.nextReviewDate) reviewed.push(doc);
+          else failed.push({ ...doc, reason: "the new review date did not save" });
+        } catch (error) {
+          failed.push({
+            ...doc,
+            reason: error instanceof Error && error.message ? error.message : "it could not be updated",
+          });
+        }
+      }
+      await invalidateDocumentQueries(queryClient);
+      if (!reviewed.length) {
+        throw new Error(
+          failed.length === 1
+            ? `${failed[0]!.reference ?? failed[0]!.title} was not marked reviewed: ${failed[0]!.reason}`
+            : `None of the ${failed.length} documents was marked reviewed. ${failed
+                .map((f) => `${f.reference ?? f.title}: ${f.reason}`)
+                .join("; ")}`
+        );
+      }
+      return { nextReviewDate: input.nextReviewDate, reviewed, failed };
+    },
+  });
+}
+
+export function useReviewDocumentMutation(repositoryId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { nodeId: string; nextReviewDate: string; note?: string }) =>
+      reviewDocument(repositoryId, input.nodeId, {
+        outcome: "no-change",
+        nextReviewDate: input.nextReviewDate,
+        note: input.note,
+      }),
+    onSuccess: () => {
+      void invalidateDocumentQueries(queryClient, repositoryId);
     },
   });
 }

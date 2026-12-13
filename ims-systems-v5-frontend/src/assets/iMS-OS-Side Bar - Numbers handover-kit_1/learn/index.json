@@ -1,0 +1,438 @@
+[
+  {
+    "kind": "guide",
+    "id": "start-here",
+    "title": "Start here: your first ten minutes",
+    "summary": "The first screen after you sign up. It asks what you want to achieve, sets up your organisation, and gives you a short plan of quick wins.",
+    "route": "/"
+  },
+  {
+    "kind": "guide",
+    "id": "score",
+    "title": "Why is my score?",
+    "summary": "Your score (0 to 1,000) is a trust rating built only from evidence: certificates, records and public registers. It updates as your records change.",
+    "route": "/"
+  },
+  {
+    "kind": "guide",
+    "id": "compliance",
+    "title": "Live compliance",
+    "summary": "Watches every ISO clause you follow and marks it in place, at risk or lapsed from the records in your other modules. You never update it by hand.",
+    "route": "/compliance/live"
+  },
+  {
+    "kind": "guide",
+    "id": "journey",
+    "title": "Get ready for ISO",
+    "summary": "Twelve steps from scope to readiness check. Each step says what the standard asks, what good evidence looks like, and opens the module that holds it.",
+    "route": "/compliance/journey"
+  },
+  {
+    "kind": "guide",
+    "id": "legal-register",
+    "title": "Legal register",
+    "summary": "Lists the laws and regulations that apply to you, who owns each, and the evidence that you meet it.",
+    "route": "/compliance/legal-register"
+  },
+  {
+    "kind": "guide",
+    "id": "documents",
+    "title": "Documents, signatures and version control",
+    "summary": "Your controlled library: policies, procedures, records and certificates, each with an owner, versions, approval, signatures, review dates and a full audit trail.",
+    "route": "/documents"
+  },
+  {
+    "kind": "guide",
+    "id": "risks",
+    "title": "Risks",
+    "summary": "Your risk register: raise a risk, score it, give it an owner and treat it. Types: hardware, software, people, premises, organisational and clinical.",
+    "route": "/risks"
+  },
+  {
+    "kind": "guide",
+    "id": "incidents",
+    "title": "Incidents and 5 whys",
+    "summary": "Record what went wrong, investigate it, find the root cause with ALICE's 5 whys, and close it with actions.",
+    "route": "/incidents"
+  },
+  {
+    "kind": "guide",
+    "id": "training",
+    "title": "Training and competency",
+    "summary": "Each role lists the competencies it needs; people inherit them. The matrix shows who holds what, and staff acknowledge policies themselves.",
+    "route": "/training"
+  },
+  {
+    "kind": "guide",
+    "id": "inventory",
+    "title": "Inventory and inspections",
+    "summary": "Every asset, its inspections and calibration, QR labels to scan on site, stock and disposals.",
+    "route": "/inventory"
+  },
+  {
+    "kind": "guide",
+    "id": "suppliers",
+    "title": "Suppliers and contractors",
+    "summary": "Your approved supplier list, their certificates and insurance, evaluations, and chasers sent before anything expires.",
+    "route": "/suppliers"
+  },
+  {
+    "kind": "guide",
+    "id": "audits",
+    "title": "Audits and management reviews",
+    "summary": "Plan internal and external audits, carry them out with findings, close them; plan leadership reviews and record decisions.",
+    "route": "/audits/internal"
+  },
+  {
+    "kind": "guide",
+    "id": "kpi-ofi-tasks",
+    "title": "KPI, OFI and Tasks",
+    "summary": "Objectives you measure, opportunities for improvement you track, and one action queue for everything.",
+    "route": "/kpi-objectives"
+  },
+  {
+    "kind": "guide",
+    "id": "tender",
+    "title": "Tender Autopilot",
+    "summary": "Import a questionnaire; ALICE drafts every answer from your library and evidence with a confidence score; you review, approve and submit.",
+    "route": "/tender"
+  },
+  {
+    "kind": "guide",
+    "id": "users",
+    "title": "Users and roles",
+    "summary": "Invite people and give each a role, so managers act and staff acknowledge from their phones.",
+    "route": "/users"
+  },
+  {
+    "kind": "guide",
+    "id": "data-import",
+    "title": "Data import",
+    "summary": "Bring your spreadsheets in: assets, people, risks and more, in four steps.",
+    "route": "/data-import"
+  },
+  {
+    "kind": "term",
+    "id": "Band A to E",
+    "title": "Band A to E",
+    "summary": "Assured, Strong, Developing, At risk, Unverified."
+  },
+  {
+    "kind": "term",
+    "id": "Tier 0 to 3",
+    "title": "Tier 0 to 3",
+    "summary": "How much has been checked: public record, connected systems, verified certificates, auditor sealed."
+  },
+  {
+    "kind": "term",
+    "id": "Limit",
+    "title": "Limit",
+    "summary": "A ceiling your score cannot pass until the cause is fixed."
+  },
+  {
+    "kind": "term",
+    "id": "In place",
+    "title": "In place",
+    "summary": "Evidence is there and current."
+  },
+  {
+    "kind": "term",
+    "id": "Sustained",
+    "title": "Sustained",
+    "summary": "In place and kept up over time."
+  },
+  {
+    "kind": "term",
+    "id": "In progress",
+    "title": "In progress",
+    "summary": "Some evidence, not complete."
+  },
+  {
+    "kind": "term",
+    "id": "At risk",
+    "title": "At risk",
+    "summary": "Evidence is going out of date or a check failed."
+  },
+  {
+    "kind": "term",
+    "id": "Lapsed",
+    "title": "Lapsed",
+    "summary": "Evidence has expired; the clause no longer counts."
+  },
+  {
+    "kind": "term",
+    "id": "Not started",
+    "title": "Not started",
+    "summary": "Nothing recorded yet."
+  },
+  {
+    "kind": "term",
+    "id": "Implemented",
+    "title": "Implemented",
+    "summary": "The clauses for this step are in place."
+  },
+  {
+    "kind": "term",
+    "id": "Done",
+    "title": "Done",
+    "summary": "Step finished."
+  },
+  {
+    "kind": "term",
+    "id": "Met",
+    "title": "Met",
+    "summary": "Evidence shows the duty is met."
+  },
+  {
+    "kind": "term",
+    "id": "Review due",
+    "title": "Review due",
+    "summary": "The planned review date has passed."
+  },
+  {
+    "kind": "term",
+    "id": "Draft",
+    "title": "Draft",
+    "summary": "Not yet approved."
+  },
+  {
+    "kind": "term",
+    "id": "Awaiting approval",
+    "title": "Awaiting approval",
+    "summary": "Sent to an approver."
+  },
+  {
+    "kind": "term",
+    "id": "Published",
+    "title": "Published",
+    "summary": "Approved and visible to the people who need it."
+  },
+  {
+    "kind": "term",
+    "id": "Past review",
+    "title": "Past review",
+    "summary": "Its review date has passed."
+  },
+  {
+    "kind": "term",
+    "id": "Signature pending",
+    "title": "Signature pending",
+    "summary": "Waiting for signers; reminders go out on day 3 and 7."
+  },
+  {
+    "kind": "term",
+    "id": "Signature expired",
+    "title": "Signature expired",
+    "summary": "Not signed within 30 days; resend or cancel."
+  },
+  {
+    "kind": "term",
+    "id": "Signed",
+    "title": "Signed",
+    "summary": "Every invited signer has signed this version."
+  },
+  {
+    "kind": "term",
+    "id": "Open",
+    "title": "Open",
+    "summary": "Raised and being worked on."
+  },
+  {
+    "kind": "term",
+    "id": "Escalated",
+    "title": "Escalated",
+    "summary": "Sent above the owner for a decision; turns the pulse Hazardous."
+  },
+  {
+    "kind": "term",
+    "id": "Mitigated",
+    "title": "Mitigated",
+    "summary": "Controls bring it to an acceptable level."
+  },
+  {
+    "kind": "term",
+    "id": "Accepted",
+    "title": "Accepted",
+    "summary": "Leadership has decided to live with it."
+  },
+  {
+    "kind": "term",
+    "id": "P1 to P4",
+    "title": "P1 to P4",
+    "summary": "P1 needs action today; P4 can wait for the next review."
+  },
+  {
+    "kind": "term",
+    "id": "Resolved",
+    "title": "Resolved",
+    "summary": "Closed with actions recorded."
+  },
+  {
+    "kind": "term",
+    "id": "Not set up",
+    "title": "Not set up",
+    "summary": "No roles or competencies defined yet."
+  },
+  {
+    "kind": "term",
+    "id": "Fully compliant",
+    "title": "Fully compliant",
+    "summary": "Holds every competency their roles need, all in date."
+  },
+  {
+    "kind": "term",
+    "id": "Due soon",
+    "title": "Due soon",
+    "summary": "Expires within 30 days."
+  },
+  {
+    "kind": "term",
+    "id": "Expired",
+    "title": "Expired",
+    "summary": "Past its date; renew it."
+  },
+  {
+    "kind": "term",
+    "id": "Missing",
+    "title": "Missing",
+    "summary": "Required by a role, never recorded."
+  },
+  {
+    "kind": "term",
+    "id": "In service",
+    "title": "In service",
+    "summary": "In use and in date."
+  },
+  {
+    "kind": "term",
+    "id": "Under maintenance",
+    "title": "Under maintenance",
+    "summary": "Being repaired or serviced."
+  },
+  {
+    "kind": "term",
+    "id": "Quarantined",
+    "title": "Quarantined",
+    "summary": "Out of use until inspected."
+  },
+  {
+    "kind": "term",
+    "id": "Overdue checks",
+    "title": "Overdue checks",
+    "summary": "An inspection or calibration date has passed."
+  },
+  {
+    "kind": "term",
+    "id": "Approved",
+    "title": "Approved",
+    "summary": "Cleared to use."
+  },
+  {
+    "kind": "term",
+    "id": "Conditional",
+    "title": "Conditional",
+    "summary": "Usable with conditions or missing documents."
+  },
+  {
+    "kind": "term",
+    "id": "Critical",
+    "title": "Critical",
+    "summary": "Failure would stop your work."
+  },
+  {
+    "kind": "term",
+    "id": "Planned",
+    "title": "Planned",
+    "summary": "On the schedule."
+  },
+  {
+    "kind": "term",
+    "id": "Due in 30 days",
+    "title": "Due in 30 days",
+    "summary": "Coming up."
+  },
+  {
+    "kind": "term",
+    "id": "Overdue",
+    "title": "Overdue",
+    "summary": "The date has passed."
+  },
+  {
+    "kind": "term",
+    "id": "Needs a date",
+    "title": "Needs a date",
+    "summary": "No date set yet."
+  },
+  {
+    "kind": "term",
+    "id": "Completed",
+    "title": "Completed",
+    "summary": "Carried out and recorded."
+  },
+  {
+    "kind": "term",
+    "id": "Pending",
+    "title": "Pending",
+    "summary": "Raised, not started."
+  },
+  {
+    "kind": "term",
+    "id": "Complete",
+    "title": "Complete",
+    "summary": "Task finished."
+  },
+  {
+    "kind": "term",
+    "id": "Active",
+    "title": "Active",
+    "summary": "Has signed in."
+  },
+  {
+    "kind": "term",
+    "id": "Invited",
+    "title": "Invited",
+    "summary": "Invitation sent."
+  },
+  {
+    "kind": "term",
+    "id": "Configure",
+    "title": "Configure",
+    "summary": "Choose the module."
+  },
+  {
+    "kind": "term",
+    "id": "Map",
+    "title": "Map",
+    "summary": "Match columns."
+  },
+  {
+    "kind": "term",
+    "id": "Validate",
+    "title": "Validate",
+    "summary": "Fix bad rows."
+  },
+  {
+    "kind": "term",
+    "id": "Migrate",
+    "title": "Migrate",
+    "summary": "Import running."
+  },
+  {
+    "kind": "term",
+    "id": "Verified evidence",
+    "title": "Verified evidence",
+    "summary": "The share of your points checked at source (a register, a connected system or an auditor) rather than uploaded by hand. Below 50% your score cannot pass 749."
+  },
+  {
+    "kind": "term",
+    "id": "Escalated risks",
+    "title": "Escalated risks",
+    "summary": "Risks sent above the owner for a decision; they turn the pulse Hazardous."
+  },
+  {
+    "kind": "term",
+    "id": "Organisational pulse",
+    "title": "Organisational pulse",
+    "summary": "Overall posture from every module: escalated risks, open incidents and non-compliant suppliers."
+  }
+]

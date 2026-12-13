@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { QueryErrorState } from "@/shared/components/query-error-state";
 import { useSearchParams } from "react-router-dom";
 import { Building2, Eye, Plus, Trash2 } from "lucide-react";
 import { useCurrentOrganisationQuery } from "@/modules/organisation/hooks/use-organisations";
@@ -159,7 +160,7 @@ export function FunctionalUnitsListPage() {
           <PageLoader label="Loading functional units…" />
         ) : null}
 
-        {listQuery.isError ? <ErrorState error={listQuery.error} /> : null}
+        {listQuery.isError ? <ErrorState error={listQuery.error} onRetry={() => listQuery.refetch()} retrying={listQuery.isFetching} /> : null}
 
         {listQuery.isSuccess && listQuery.data.total === 0 ? (
           <EmptyState
@@ -317,7 +318,15 @@ export function FunctionalUnitsListPage() {
   );
 }
 
-function ErrorState({ error }: { error: unknown }) {
+function ErrorState({
+  error,
+  onRetry,
+  retrying,
+}: {
+  error: unknown;
+  onRetry: () => unknown;
+  retrying: boolean;
+}) {
   if (isApiClientError(error)) {
     if (error.code === "FORBIDDEN" || error.status === 403) {
       return (
@@ -326,15 +335,13 @@ function ErrorState({ error }: { error: unknown }) {
         </p>
       );
     }
-    return (
-      <p className="ims-alert ims-alert-error" role="alert">
-        {error.message}
-      </p>
-    );
   }
   return (
-    <p className="ims-alert ims-alert-error" role="alert">
-      Unable to load functional units.
-    </p>
+    <QueryErrorState
+      what="functional units"
+      error={error}
+      onRetry={onRetry}
+      retrying={retrying}
+    />
   );
 }

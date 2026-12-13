@@ -22,6 +22,7 @@ export const LIST_STATUS_PRESETS = [
   "in_progress",
   "pending",
   "assigned_to_me",
+  "overdue",
 ] as const;
 export type ListStatusPreset = (typeof LIST_STATUS_PRESETS)[number];
 
@@ -32,6 +33,7 @@ export const LIST_STATUS_PRESET_LABELS: Record<ListStatusPreset, string> = {
   in_progress: "In progress",
   pending: "Pending",
   assigned_to_me: "Assigned to me",
+  overdue: "Overdue",
 };
 
 export type TaskAssignee = {

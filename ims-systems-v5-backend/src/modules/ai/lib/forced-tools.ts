@@ -12,6 +12,7 @@ export type AliceAnalyticsKind =
   | "compliance_concerns"
   | "org_health"
   | "person_filter"
+  | "register_view"
   | null;
 
 export type ForcedAliceTool = {
@@ -236,6 +237,30 @@ export function emptyRetryTool(
       args: { includeClosed: true, sortBy: "raisedOn", sortDir: "asc", limit: 8 },
       analyticsKind: "oldest_risk",
     };
+  }
+  return null;
+}
+
+/**
+ * Clear register asks that always need the same view (query layer on).
+ * The model still writes the answer; the numbers are fetched first.
+ */
+const REGISTER_VIEW_RULES: Array<[RegExp, string, Record<string, unknown>?]> = [
+  [/\b(risk\s+matrix|heat\s?map)\b/i, "risk_matrix"],
+  [/\b(audit[- ]?read(y|iness)|ready for (the |an |our )?audit|what would an auditor (find|flag|say))\b/i, "audit_readiness"],
+  [/\b(keeps? (going wrong|happening)|repeat(ed|ing)? incidents?|same (thing|incident) again|recurring)\b/i, "repeat_incidents"],
+  [/\b(incident trends?|trend(s)? (in|of) incidents?|incidents? (over time|by month|per month))\b/i, "incident_trends"],
+  [/\b(resolution (time|performance|targets?)|resolved (on|within) (time|target)|mttr)\b/i, "resolution_performance"],
+  [/\b(reviews? (due|overdue)|overdue reviews?|(not|n.t) been reviewed|due for review)\b/i, "review_due"],
+];
+
+export function resolveRegisterForcedTool(message: string): ForcedAliceTool | null {
+  const text = message.trim();
+  if (/\b(documents?|polic(y|ies)|procedures?|sops?)\b/i.test(text)) return null;
+  for (const [re, view, extra] of REGISTER_VIEW_RULES) {
+    if (re.test(text)) {
+      return { name: "analytics_registers", args: { view, ...(extra ?? {}) }, analyticsKind: "register_view" };
+    }
   }
   return null;
 }

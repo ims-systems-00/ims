@@ -5,6 +5,19 @@
 export const INCIDENT_PRIORITIES = ["P1", "P2", "P3", "P4"] as const;
 export type IncidentPriority = (typeof INCIDENT_PRIORITIES)[number];
 
+/**
+ * What each priority means (R3, release 4 Dec 2026: the report form defaulted
+ * to P1, which escalates). New reports start at P3.
+ */
+export const INCIDENT_PRIORITY_LABELS: Record<IncidentPriority, string> = {
+  P1: "P1: serious injury or dangerous occurrence (RIDDOR)",
+  P2: "P2: injury needing treatment, or a major near miss",
+  P3: "P3: minor injury or near miss",
+  P4: "P4: no injury, observation",
+};
+
+export const DEFAULT_INCIDENT_PRIORITY: IncidentPriority = "P3";
+
 export const INCIDENT_PRIVACY = ["Organisational", "Business unit"] as const;
 export type IncidentPrivacy = (typeof INCIDENT_PRIVACY)[number];
 
@@ -38,6 +51,7 @@ export type IncidentInvestigation = {
   startedBy: string | null;
   completedOn: string | null;
   rootCause?: string;
+  lessonsLearned?: string;
 };
 
 export type LifecycleFlag = {
@@ -150,6 +164,7 @@ export type UpdateIncidentInput = {
   area?: string | null;
   investigationStatus?: InvestigationStatus;
   rootCause?: string | null;
+  lessonsLearned?: string | null;
   privacy?: IncidentPrivacy;
   resolution?: string | null;
   resolved?: boolean;
@@ -182,8 +197,11 @@ export type PaginatedIncidents = {
 
 export type IncidentStats = {
   total: number;
+  /** Unresolved and not escalated (the "Open" card). */
   open: number;
   escalated: number;
+  /** open + escalated. Optional: older APIs do not send it. */
+  unresolved?: number;
   resolved: number;
   byPriority: Record<IncidentPriority, number>;
 };

@@ -5,10 +5,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -22,6 +19,18 @@ import {
   CHART_GRID_STROKE,
   seriesColor,
 } from "../lib/chart-theme";
+
+/** Axis ticks stay short; tooltips carry the exact value. */
+function axisFormatter(valueFormat: "integer" | "currency") {
+  const format = new Intl.NumberFormat("en-GB", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+    ...(valueFormat === "currency"
+      ? { style: "currency" as const, currency: "GBP" }
+      : {}),
+  });
+  return (value: number) => format.format(value);
+}
 
 type BarItem = {
   label: string;
@@ -37,6 +46,9 @@ type DashboardBarListProps = {
   ariaLabel: string;
   /** Currency formatting for values (CRM / inventory). */
   valueFormat?: "integer" | "currency";
+  /** Full-scale value. Defaults to the largest item. */
+  max?: number;
+  unit?: string;
 };
 
 type TooltipEntry = {
@@ -66,7 +78,7 @@ function ChartTooltipContent({
   };
 
   return (
-    <div className="rounded-md border border-border bg-surface-elevated px-3 py-2 shadow-md">
+    <div className="rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5 shadow-lg">
       {label != null ? (
         <p className="mb-1.5 text-[0.6875rem] font-medium text-foreground">
           {label}
@@ -104,8 +116,10 @@ export function DashboardBarList({
   className,
   ariaLabel,
   valueFormat = "integer",
+  max: fullScale,
+  unit = "",
 }: DashboardBarListProps) {
-  const max = Math.max(0, ...items.map((item) => item.value));
+  const max = fullScale ?? Math.max(0, ...items.map((item) => item.value));
 
   if (items.length === 0) {
     return (
@@ -120,36 +134,28 @@ export function DashboardBarList({
 
   return (
     <ul className={cn("space-y-3", className)} aria-label={ariaLabel}>
-      {items.map((item, index) => {
-        const pct = max > 0 ? Math.round((item.value / max) * 100) : 0;
+      {items.map((item) => {
+        const pct =
+          max > 0 ? Math.min(100, Math.round((item.value / max) * 100)) : 0;
         const display =
           valueFormat === "currency"
             ? formatCurrency(item.value)
             : formatInteger(item.value);
         return (
           <li key={item.label} className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-2 text-[0.75rem]">
+            <div className="flex items-baseline justify-between gap-2 text-[0.8125rem]">
               <span className="flex min-w-0 items-baseline gap-1.5 font-medium text-foreground">
-                <span className="shrink-0 tabular-nums text-muted-foreground">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
                 <span className="truncate">{item.label}</span>
               </span>
               <span className="shrink-0 tabular-nums text-muted-foreground">
                 {display}
+                {unit}
                 {item.hint ? ` · ${item.hint}` : ""}
               </span>
             </div>
-            <div
-              className="h-2 overflow-hidden rounded-sm bg-surface-muted"
-              role="presentation"
-            >
-              <div
-                className="h-full rounded-sm transition-[width] duration-500 ease-out"
-                style={{
-                  width: `${pct}%`,
-                  background: `color-mix(in oklch, ${seriesColor(0)} ${55 + Math.min(35, pct / 3)}%, transparent)`,
-                }}
+            <div className="ld-track" role="presentation">
+              <span
+                style={{ width: `${pct}%`, background: "var(--ld-accent)" }}
               />
             </div>
           </li>
@@ -165,6 +171,7 @@ type SeriesChartProps = {
   ariaLabel: string;
   className?: string;
   height?: number;
+  valueFormat?: "integer" | "currency";
 };
 
 /**
@@ -176,6 +183,7 @@ export function DashboardSeriesChart({
   ariaLabel,
   className,
   height = 240,
+  valueFormat = "integer",
 }: SeriesChartProps) {
   const gradientId = useId().replace(/:/g, "");
   const keys = useMemo(() => Object.keys(series), [series]);
@@ -225,7 +233,7 @@ export function DashboardSeriesChart({
                 <stop
                   offset="0%"
                   stopColor={seriesColor(index)}
-                  stopOpacity={0.28}
+                  stopOpacity={0.16}
                 />
                 <stop
                   offset="100%"
@@ -237,7 +245,6 @@ export function DashboardSeriesChart({
           </defs>
           <CartesianGrid
             stroke={CHART_GRID_STROKE}
-            strokeDasharray="3 6"
             vertical={false}
           />
           <XAxis
@@ -252,28 +259,30 @@ export function DashboardSeriesChart({
             tick={CHART_AXIS_TICK}
             axisLine={false}
             tickLine={false}
-            width={36}
+            width={valueFormat === "currency" ? 52 : 36}
             allowDecimals={false}
+            tickFormatter={axisFormatter(valueFormat)}
           />
           <Tooltip
-            content={<ChartTooltipContent />}
+            content={<ChartTooltipContent valueFormat={valueFormat} />}
             cursor={{
               stroke: "var(--border)",
               strokeWidth: 1,
               strokeDasharray: "4 4",
             }}
           />
+          {keys.length > 1 ? (
           <Legend
             verticalAlign="bottom"
             height={28}
             iconType="circle"
-            iconSize={7}
-            wrapperStyle={{
-              fontSize: 11,
-              color: "var(--muted-foreground)",
-              paddingTop: 8,
-            }}
+            iconSize={8}
+            formatter={(name: string) => (
+              <span className="text-muted-foreground">{name}</span>
+            )}
+            wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
           />
+          ) : null}
           {keys.map((key, index) => (
             <Area
               key={key}
@@ -284,7 +293,7 @@ export function DashboardSeriesChart({
               strokeWidth={2}
               fill={`url(#${gradientId}-${index})`}
               dot={false}
-              activeDot={{ r: 3.5, strokeWidth: 0 }}
+              activeDot={{ r: 4.5, strokeWidth: 2, stroke: "var(--surface)" }}
             />
           ))}
         </AreaChart>
@@ -333,7 +342,7 @@ export function DashboardCategoryBarChart({
   return (
     <div
       className={cn("w-full", className)}
-      style={{ height }}
+      style={{ height: Math.max(height, data.length * 30 + 30) }}
       role="img"
       aria-label={ariaLabel}
     >
@@ -345,11 +354,11 @@ export function DashboardCategoryBarChart({
         >
           <CartesianGrid
             stroke={CHART_GRID_STROKE}
-            strokeDasharray="3 6"
             horizontal={false}
           />
           <XAxis
             type="number"
+            tickFormatter={axisFormatter(valueFormat)}
             tick={CHART_AXIS_TICK}
             axisLine={false}
             tickLine={false}
@@ -367,100 +376,114 @@ export function DashboardCategoryBarChart({
             cursor={{ fill: "var(--surface-muted)" }}
             content={<ChartTooltipContent valueFormat={valueFormat} />}
           />
-          <Bar dataKey="value" name="Value" radius={[0, 3, 3, 0]} barSize={14}>
-            {data.map((_, index) => (
-              <Cell key={index} fill={seriesColor(index)} fillOpacity={0.85} />
-            ))}
-          </Bar>
+          <Bar dataKey="value" name="Value" radius={[0, 4, 4, 0]}
+            barSize={14}
+            fill="var(--ld-accent)"
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-type DonutSlice = {
-  label: string;
-  value: number;
-};
-
-type DonutChartProps = {
-  slices: DonutSlice[];
+type PairedColumnsProps = {
+  items: Array<{ label: string; first: number; second: number }>;
+  firstLabel: string;
+  secondLabel: string;
   ariaLabel: string;
-  className?: string;
-  centerLabel?: string;
-  centerValue?: string;
   height?: number;
 };
 
-/**
- * Compact donut for part-to-whole KPIs (e.g. audit status mix).
- */
-export function DashboardDonutChart({
-  slices,
-  ariaLabel,
-  className,
-  centerLabel,
-  centerValue,
-  height = 180,
-}: DonutChartProps) {
-  const data = slices.filter((slice) => slice.value > 0);
-  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+const MAX_COLUMNS = 6;
 
-  if (total === 0) {
-    return (
-      <p className="py-8 text-center text-sm text-muted-foreground">
-        No audit data available.
-      </p>
-    );
-  }
+/**
+ * Two measures side by side per category. Past the column limit, the smallest
+ * categories fold into one "Other" column so totals stay complete.
+ */
+export function DashboardPairedColumns({
+  items,
+  firstLabel,
+  secondLabel,
+  ariaLabel,
+  height = 250,
+}: PairedColumnsProps) {
+  const data = useMemo(() => {
+    const sorted = [...items].sort((a, b) => b.first - a.first);
+    if (sorted.length <= MAX_COLUMNS) return sorted;
+    const rest = sorted.slice(MAX_COLUMNS - 1);
+    return [
+      ...sorted.slice(0, MAX_COLUMNS - 1),
+      {
+        label: `Other (${rest.length})`,
+        first: rest.reduce((sum, row) => sum + row.first, 0),
+        second: rest.reduce((sum, row) => sum + row.second, 0),
+      },
+    ];
+  }, [items]);
 
   return (
     <div
-      className={cn("relative w-full", className)}
-      style={{ height }}
+      className="w-full flex-1"
+      style={{ minHeight: height, height }}
       role="img"
       aria-label={ariaLabel}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
-          <Pie
-            data={data}
-            dataKey="value"
-            nameKey="label"
-            innerRadius="62%"
-            outerRadius="82%"
-            paddingAngle={2}
-            stroke="var(--surface)"
-            strokeWidth={2}
-          >
-            {data.map((_, index) => (
-              <Cell key={index} fill={seriesColor(index)} />
-            ))}
-          </Pie>
-          <Tooltip content={<ChartTooltipContent />} />
-          <Legend
-            verticalAlign="bottom"
-            iconType="circle"
-            iconSize={7}
-            wrapperStyle={{
-              fontSize: 11,
-              color: "var(--muted-foreground)",
-            }}
+        <BarChart
+          data={data}
+          barGap={2}
+          margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
+        >
+          <CartesianGrid stroke={CHART_GRID_STROKE} vertical={false} />
+          <XAxis
+            dataKey="label"
+            tick={CHART_AXIS_TICK}
+            tickFormatter={(label: string) =>
+              label.length > 12 ? `${label.slice(0, 11)}…` : label
+            }
+            interval={0}
+            angle={-32}
+            textAnchor="end"
+            height={62}
+            axisLine={{ stroke: CHART_AXIS_STROKE }}
+            tickLine={false}
           />
-        </PieChart>
+          <YAxis
+            tick={CHART_AXIS_TICK}
+            axisLine={false}
+            tickLine={false}
+            width={30}
+            allowDecimals={false}
+          />
+          <Tooltip
+            cursor={{ fill: "var(--surface-muted)" }}
+            content={<ChartTooltipContent />}
+          />
+          <Legend
+            iconType="circle"
+            iconSize={8}
+            itemSorter={null}
+            formatter={(name: string) => (
+              <span className="text-muted-foreground">{name}</span>
+            )}
+            wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
+          />
+          <Bar
+            dataKey="first"
+            name={firstLabel}
+            fill="var(--ld-c4)"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={18}
+          />
+          <Bar
+            dataKey="second"
+            name={secondLabel}
+            fill="var(--ld-c1)"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={18}
+          />
+        </BarChart>
       </ResponsiveContainer>
-      {centerValue ? (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-6">
-          <p className="text-xl font-semibold tabular-nums tracking-tight text-foreground">
-            {centerValue}
-          </p>
-          {centerLabel ? (
-            <p className="text-[0.6875rem] text-muted-foreground">
-              {centerLabel}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
     </div>
   );
 }

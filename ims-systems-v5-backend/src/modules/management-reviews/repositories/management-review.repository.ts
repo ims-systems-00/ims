@@ -21,6 +21,11 @@ import {
   getManagementReviewModel,
   type ManagementReviewDocument,
 } from "./management-review.model";
+import {
+  scheduleFilter,
+  startOfUtcDay,
+  summarizeSchedule,
+} from "../../../shared/schedule/schedule-state";
 
 function emptyLifecycle(): LifecycleFlag {
   return { status: false, by: null, on: null };
@@ -133,6 +138,18 @@ export type PersistManagementReviewPatch = {
 };
 
 export type ManagementReviewRepository = {
+  /** What is scheduled ahead, inside the caller's list scope. */
+  listUpcoming: (
+    organizationId: string,
+    range: { start: Date; end: Date },
+    scope: ManagementReviewListScope
+  ) => Promise<ManagementReview[]>;
+  /** Dated events for the time machine, inside the caller's list scope. */
+  listForTimeline: (
+    organizationId: string,
+    range: { start: Date; end: Date },
+    scope: ManagementReviewListScope
+  ) => Promise<ManagementReview[]>;
   createMany: (
     organizationId: string,
     inputs: PersistManagementReviewCreate[]
@@ -153,6 +170,18 @@ export type ManagementReviewRepository = {
     patch: PersistManagementReviewPatch
   ) => Promise<ManagementReview | null>;
   softDelete: (organizationId: string, id: string) => Promise<boolean>;
+  /** Counts for the sidebar, inside the caller's list scope. */
+  navFacts: (
+    organizationId: string,
+    scope: ManagementReviewListScope,
+    today: Date
+  ) => Promise<{
+    completed: number;
+    overdue: number;
+    needsDate: number;
+    upcoming: number;
+    next: Date | null;
+  }>;
   stats: (
     organizationId: string,
     scope: ManagementReviewListScope
@@ -163,6 +192,33 @@ export function createManagementReviewRepository(): ManagementReviewRepository {
   const model = getManagementReviewModel();
 
   return {
+    async listUpcoming(organizationId, range, scope) {
+      const within = { $gte: range.start, $lt: range.end };
+      const filter: Record<string, unknown> = {
+        organizationId,
+        deletedAt: null,
+        "completed.status": { $ne: true },
+        date: within,
+      };
+      applyListScope(filter, scope);
+      const docs = await model.find(filter).limit(500).exec();
+      return docs.map((doc) => toDomain(doc));
+    },
+
+    async listForTimeline(organizationId, range, scope) {
+      const within = { $gte: range.start, $lt: range.end };
+      const filter: Record<string, unknown> = {
+        organizationId,
+        deletedAt: null,
+        $or: [
+          { "completed.status": true, "completed.on": within },
+        ],
+      };
+      applyListScope(filter, scope);
+      const docs = await model.find(filter).limit(2000).exec();
+      return docs.map((doc) => toDomain(doc));
+    },
+
     async createMany(organizationId, inputs) {
       if (inputs.length === 0) return [];
       const docs = await model.insertMany(
@@ -218,6 +274,12 @@ export function createManagementReviewRepository(): ManagementReviewRepository {
         if (query.dateFrom) range.$gte = query.dateFrom;
         if (query.dateTo) range.$lte = query.dateTo;
         filter.date = range;
+      }
+      if (query.schedule) {
+        filter.$and = [
+          ...((filter.$and as unknown[]) ?? []),
+          scheduleFilter(query.schedule, "date", startOfUtcDay()),
+        ];
       }
 
       if (query.search && query.search.length > 0) {
@@ -302,6 +364,33 @@ export function createManagementReviewRepository(): ManagementReviewRepository {
       return result.modifiedCount === 1;
     },
 
+    async navFacts(organizationId, scope, today) {
+      const filter: Record<string, unknown> = {
+        organizationId,
+        deletedAt: null,
+      };
+      applyListScope(filter, scope);
+      const docs = await model
+        .find(filter)
+        .select({ completed: 1, date: 1 })
+        .lean()
+        .exec();
+      const summary = summarizeSchedule(
+        docs.map((doc) => ({
+          completed: toLifecycle(doc.completed).status,
+          date: doc.date,
+        })),
+        today
+      );
+      return {
+        completed: summary.completed,
+        overdue: summary.overdue,
+        needsDate: summary.needsDate,
+        upcoming: summary.upcoming,
+        next: summary.next,
+      };
+    },
+
     async stats(organizationId, scope) {
       const filter: Record<string, unknown> = {
         organizationId,
@@ -315,26 +404,21 @@ export function createManagementReviewRepository(): ManagementReviewRepository {
         .lean()
         .exec();
 
-      const now = Date.now();
-      const result: ManagementReviewStats = {
+      const summary = summarizeSchedule(
+        docs.map((doc) => ({
+          completed: toLifecycle(doc.completed).status,
+          date: doc.date,
+        })),
+        startOfUtcDay()
+      );
+      return {
         total: docs.length,
-        scheduled: 0,
-        completed: 0,
-        upcoming: 0,
+        scheduled: summary.scheduled,
+        completed: summary.completed,
+        upcoming: summary.upcoming,
+        overdue: summary.overdue,
+        needsDate: summary.needsDate,
       };
-
-      for (const doc of docs) {
-        const completed = toLifecycle(doc.completed);
-        if (completed.status) result.completed += 1;
-        else {
-          result.scheduled += 1;
-          if (doc.date && new Date(doc.date).getTime() >= now) {
-            result.upcoming += 1;
-          }
-        }
-      }
-
-      return result;
     },
   };
 }

@@ -1,3 +1,4 @@
+import { SCHEDULE_FILTERS } from "../../../shared/schedule/schedule-state";
 import { z } from "zod";
 import { REVIEW_INTERVALS, REVIEW_PRIVACY, REVIEW_INPUT_KEYS } from "../types";
 
@@ -86,6 +87,7 @@ export const listManagementReviewsQuerySchema = z.object({
   interval: z.enum(REVIEW_INTERVALS).optional(),
   dateFrom: z.coerce.date().optional(),
   dateTo: z.coerce.date().optional(),
+  schedule: z.enum(SCHEDULE_FILTERS).optional(),
   sort: z
     .enum(["date", "title", "updatedAt", "reference"])
     .default("date"),

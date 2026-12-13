@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   aggregateAslCriticalApproved,
   aggregateAslEvidence,
+  aggregateCertificateEvidence,
   aggregateInventoryEvidence,
   aggregateInventorySchedule,
   aggregateManagementReviewEvidence,
@@ -19,6 +20,7 @@ import {
 } from "../src/modules/training/lib/training-rules";
 import type { ScheduleRow } from "../src/modules/inventory/types";
 import type { AslSupplier } from "../src/modules/supplier/types";
+import type { TenderCertificate } from "../src/modules/tender/types";
 import type {
   TrainingModel,
   TrainingRecord,
@@ -356,5 +358,65 @@ describe("collector emit score sensitivity", () => {
     expect(strong.every((e) => !String(e.source).includes("bootstrap"))).toBe(
       true
     );
+  });
+});
+
+describe("certificate evidence", () => {
+  const cert = (over: Partial<TenderCertificate> = {}): TenderCertificate => ({
+    id: "c1",
+    name: "ISO 9001",
+    evidenceType: "cert.iso9001",
+    expires: "2027-11-24",
+    fileMeta: { Name: "a.pdf", Bucket: "b", Key: "k" },
+    ...over,
+  });
+
+  it("counts a stored in-date certificate and raises the rating", () => {
+    const items = aggregateCertificateEvidence(
+      [cert({ evidenceType: "fin.insurance.el" })],
+      [],
+      now
+    );
+    expect(items).toMatchObject([{ type: "fin.insurance.el", status: "valid" }]);
+    const scope = defaultScope();
+    const score = (list: typeof items) =>
+      compute({ scope, now, items: list.map((i) => ({ ...i })) }).score;
+    expect(score(items)).toBeGreaterThan(score([]));
+  });
+
+  it("ignores certificates with no file, type or expiry", () => {
+    expect(
+      aggregateCertificateEvidence(
+        [
+          cert({ fileMeta: null }),
+          cert({ evidenceType: undefined }),
+          cert({ expires: undefined }),
+        ],
+        [],
+        now
+      )
+    ).toEqual([]);
+  });
+
+  it("is valid through its expiry day and expired after it", () => {
+    const status = (expires: string) =>
+      aggregateCertificateEvidence([cert({ expires })], [], now)[0]!.status;
+    expect(status("2026-11-24")).toBe("valid");
+    expect(status("2026-11-23")).toBe("expired");
+  });
+
+  it("keeps the renewal over the old certificate", () => {
+    const [item] = aggregateCertificateEvidence(
+      [cert({ id: "new" }), cert({ id: "old", expires: "2025-01-01" })],
+      [],
+      now
+    );
+    expect(item!.payload).toEqual({ certificateId: "new" });
+  });
+
+  it("withdraws a certificate that was deleted", () => {
+    expect(
+      aggregateCertificateEvidence([], ["cert.iso9001"], now)
+    ).toMatchObject([{ type: "cert.iso9001", status: "expired" }]);
   });
 });

@@ -13,6 +13,12 @@ export const CALENDAR_EVENT_REFERENCES = [
   "incident",
   "task",
   "leave",
+  // L28: projected from their modules (not stored).
+  "risk",
+  "asset",
+  "training",
+  "document",
+  "ofi",
 ] as const;
 export type CalendarEventReference =
   (typeof CALENDAR_EVENT_REFERENCES)[number];
@@ -50,6 +56,10 @@ export type CalendarEvent = {
   deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  /** L28: read live from a module for this range, not stored. */
+  projected?: boolean;
+  /** In-app path of the source record (projected items). */
+  href?: string;
 };
 
 export type CreateCalendarEventInput = {

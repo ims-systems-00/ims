@@ -45,3 +45,10 @@ export function organisationalStateTone(
       return "neutral";
   }
 }
+
+/** The API reports "No Critical Area" rather than null when nothing stands out. */
+export function isOrganisationalCriticalArea(
+  area: string | null | undefined
+): area is string {
+  return Boolean(area) && area !== "No Critical Area";
+}

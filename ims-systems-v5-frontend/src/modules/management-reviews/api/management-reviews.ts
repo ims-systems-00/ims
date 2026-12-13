@@ -26,6 +26,7 @@ function toQuery(params: ListManagementReviewsParams = {}): string {
   if (params.interval) search.set("interval", params.interval);
   if (params.dateFrom) search.set("dateFrom", params.dateFrom);
   if (params.dateTo) search.set("dateTo", params.dateTo);
+  if (params.schedule) search.set("schedule", params.schedule);
   if (params.sort) search.set("sort", params.sort);
   if (params.sortDir) search.set("sortDir", params.sortDir);
   const qs = search.toString();

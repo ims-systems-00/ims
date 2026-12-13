@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { useTimeMachineStore } from "@/modules/time-machine/store/time-machine-store";
 
 /**
  * Drop all React Query data when the Auth0/BFF principal changes.
@@ -8,4 +9,5 @@ import type { QueryClient } from "@tanstack/react-query";
  */
 export function clearSessionCaches(queryClient: QueryClient): void {
   queryClient.clear();
+  useTimeMachineStore.getState().reset();
 }

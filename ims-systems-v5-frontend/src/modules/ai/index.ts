@@ -8,6 +8,12 @@ export { FloatingAliceButton } from "./components/floating-alice-button";
 export { AliceChatPanel } from "./components/alice-chat-panel";
 export { AliceChatSheet } from "./components/alice-chat-sheet";
 export { AliceProposalCard } from "./components/alice-proposal-card";
+export { AliceDraftNotice } from "./components/alice-draft-notice";
+export {
+  useAliceDraftStore,
+  useRegisterDraft,
+  registerDraftKey,
+} from "./store/use-alice-draft-store";
 export { AliceCitationChip } from "./components/alice-citation-chip";
 export { useAliceChatStore } from "./store/use-alice-chat-store";
 export {

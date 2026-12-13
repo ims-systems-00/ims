@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FolderInput, Loader2, X } from "lucide-react";
+import { FolderInput, FolderOpen, Loader2, X } from "lucide-react";
 import { AppSheet } from "@/shared/components/app-sheet";
 import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
@@ -27,14 +27,22 @@ import { useInvalidateDocumentQueries } from "../hooks/use-document-management";
 import { fromDateInputValue } from "../lib/format";
 import {
   buildImportSelection,
+  buildImportSelectionFromSource,
+  droppedEntries,
+  emptyFolderPaths,
   formatBytes,
   IMPORT_FILE_BATCH_SIZE,
+  pickFolderTree,
+  readDroppedEntries,
   removeImportEntry,
   supportsDirectoryPicker,
+  supportsFolderTreePicker,
   validateImportSelection,
   type ImportFileEntry,
   type ImportSelectionStats,
+  type ImportSource,
 } from "../lib/import-folder";
+import { isZipFile, readZip } from "../lib/read-zip";
 import { uploadDocumentFormSchema } from "../schemas";
 import {
   COMPLIANCE_TOOLKIT_TO_DOCUMENT_TOOL,
@@ -43,6 +51,7 @@ import {
   DOCUMENT_COMPLIANCE_TOOL_LABELS,
   DOCUMENT_PURPOSE_LABELS,
   DOCUMENT_PURPOSES,
+  purposeRequiresApproval,
   type DocumentApplicableModule,
   type DocumentComplianceTool,
   type DocumentPurpose,
@@ -92,6 +101,7 @@ export function ImportFolderSheet({
     loadPublicEnv().VITE_SECURITY_PROVIDER === "auth0-openfga";
   const orgQuery = useCurrentOrganisationQuery(isAuth0Mode);
   const directorySupported = useMemo(() => supportsDirectoryPicker(), []);
+  const treePicker = useMemo(() => supportsFolderTreePicker(), []);
 
   const [selection, setSelection] = useState<ImportSelectionStats | null>(
     null
@@ -105,12 +115,20 @@ export function ImportFolderSheet({
   const [reviewDate, setReviewDate] = useState("");
   const [requireAuthorisation, setRequireAuthorisation] = useState(false);
   const [authoriserId, setAuthoriserId] = useState("");
+  // Policies, procedures, processes and legal documents always need one.
+  const approvalRequired = purposeRequiresApproval(purpose);
+  const authorisationOn = requireAuthorisation || approvalRequired;
   const [formError, setFormError] = useState<string | undefined>();
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState<ProgressState>(idleProgress);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const dirInputRef = useRef<HTMLInputElement>(null);
+  const zipInputRef = useRef<HTMLInputElement>(null);
   const cancelledRef = useRef(false);
+  /** Bumped on reset so a folder read that finishes after closing is dropped. */
+  const scanRef = useRef(0);
 
   const complianceSelected = modules.includes("compliancecontrols");
 
@@ -156,6 +174,8 @@ export function ImportFolderSheet({
 
   function reset() {
     cancelledRef.current = true;
+    scanRef.current += 1;
+    setScanning(false);
     setSelection(null);
     setPurpose("Document");
     setModules([]);
@@ -171,12 +191,70 @@ export function ImportFolderSheet({
     if (dirInputRef.current) dirInputRef.current.value = "";
   }
 
-  function onDirectoryChosen(list: FileList | null) {
-    if (!list || list.length === 0) return;
-    const next = buildImportSelection(list);
-    setSelection(next);
+  function applySelection(next: ImportSelectionStats) {
+    setSelection(next.fileCount + next.folderCount > 0 ? next : null);
     setSummary(null);
-    setFormError(undefined);
+    setFormError(
+      next.fileCount + next.folderCount > 0
+        ? undefined
+        : "Nothing to import (hidden files and folders are skipped)."
+    );
+  }
+
+  /** Fallback picker: lists files only, so folders with no files are lost. */
+  function onDirectoryChosen(list: FileList | null) {
+    if (!list) return;
+    if (list.length === 0) {
+      // The browser reports a folder with no files as an empty choice.
+      setFormError(
+        "This browser cannot see folders that have no files. Drag the folder here, or choose a .zip of it."
+      );
+      return;
+    }
+    applySelection(buildImportSelection(list));
+  }
+
+  function onZipChosen(file: File | undefined) {
+    if (file) void readTree(() => readZip(file));
+  }
+
+  async function readTree(read: () => Promise<ImportSource | null>) {
+    const scan = ++scanRef.current;
+    setScanning(true);
+    try {
+      const source = await read();
+      if (scan !== scanRef.current) return;
+      if (source) applySelection(buildImportSelectionFromSource(source));
+    } catch (error) {
+      if (scan !== scanRef.current) return;
+      setFormError(
+        error instanceof Error ? error.message : "Unable to read that folder"
+      );
+    } finally {
+      if (scan === scanRef.current) setScanning(false);
+      if (dirInputRef.current) dirInputRef.current.value = "";
+      if (zipInputRef.current) zipInputRef.current.value = "";
+    }
+  }
+
+  function chooseFolder() {
+    if (treePicker) void readTree(pickFolderTree);
+    else dirInputRef.current?.click();
+  }
+
+  function onDrop(event: React.DragEvent) {
+    event.preventDefault();
+    setDragging(false);
+    if (pending) return;
+    // Entries must be taken before the handler returns.
+    const entries = droppedEntries(event.dataTransfer.items);
+    const zip = event.dataTransfer.files[0];
+    if (entries.length <= 1 && zip && isZipFile(zip)) {
+      void readTree(() => readZip(zip));
+      return;
+    }
+    if (entries.length === 0) return;
+    void readTree(() => readDroppedEntries(entries));
   }
 
   function clearSelection() {
@@ -190,7 +268,7 @@ export function ImportFolderSheet({
     setSelection((current) => {
       if (!current) return current;
       const next = removeImportEntry(current, relativePath);
-      return next.fileCount === 0 ? null : next;
+      return next.fileCount + next.folderCount === 0 ? null : next;
     });
     setSummary(null);
     setFormError(undefined);
@@ -228,7 +306,7 @@ export function ImportFolderSheet({
       complianceTools: complianceSelected ? complianceTools : [],
       owners: owners.length > 0 ? owners : [defaultOwnerId],
       reviewDate: reviewDate.trim() ? reviewDate : null,
-      requireAuthorisation,
+      requireAuthorisation: authorisationOn,
       authoriserId,
     });
     if (!parsed.success) {
@@ -484,8 +562,13 @@ export function ImportFolderSheet({
       if (cancelledRef.current) {
         notify.error("Import stopped — partial results were kept");
       } else if (failures.length === 0 && filesSkipped === 0) {
+        const folders = `${foldersCreated.count} folder${foldersCreated.count === 1 ? "" : "s"} created`;
         notify.success(
-          `Imported ${filesCreated} file${filesCreated === 1 ? "" : "s"} (${foldersCreated.count} folder${foldersCreated.count === 1 ? "" : "s"} created)`
+          filesCreated > 0
+            ? `Imported ${filesCreated} file${filesCreated === 1 ? "" : "s"} (${folders})`
+            : foldersCreated.count > 0
+              ? `Folder structure imported (${folders})`
+              : "Nothing new to import (all folders already existed)"
         );
       } else if (filesCreated > 0 || foldersCreated.count > 0) {
         notify.success(
@@ -503,7 +586,8 @@ export function ImportFolderSheet({
     }
   }
 
-  const pending = importing;
+  const pending = importing || scanning;
+  const emptyFolders = selection ? emptyFolderPaths(selection) : [];
 
   return (
     <AppSheet
@@ -518,7 +602,7 @@ export function ImportFolderSheet({
         onOpenChange(next);
       }}
       title="Import folder"
-      description="Import a local folder tree into this location. Existing folder names are merged; duplicate file names are skipped."
+      description="Import a local folder tree, including empty folders, into this location. Existing folder names are merged; duplicate file names are skipped."
       footer={
         <>
           <Button
@@ -537,9 +621,8 @@ export function ImportFolderSheet({
             onClick={() => void handleSubmit()}
             disabled={
               pending ||
-              !directorySupported ||
               !selection ||
-              selection.fileCount === 0
+              selection.fileCount + selection.folderCount === 0
             }
           >
             {pending ? (
@@ -553,10 +636,10 @@ export function ImportFolderSheet({
       }
     >
       <div className="space-y-5">
-        {!directorySupported ? (
+        {!directorySupported && !treePicker ? (
           <p className="rounded-md border border-border-subtle bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
-            Your browser does not support folder selection. Use Chrome, Edge, or
-            Safari, or upload files individually instead.
+            Your browser cannot open a folder picker. Drag the folder onto the
+            box below instead.
           </p>
         ) : null}
 
@@ -571,9 +654,61 @@ export function ImportFolderSheet({
               ? formError
               : undefined
           }
-          description="Select a folder on your computer. Nested folders and files are preserved under this location."
+          description="Its nested folders, including empty ones, and files are recreated under this location."
         >
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            className={cn(
+              "flex flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-6 text-center transition-colors",
+              dragging ? "border-primary bg-primary/10" : "border-border",
+              pending && "opacity-60"
+            )}
+            onDragOver={(event) => {
+              event.preventDefault();
+              if (!pending) setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+          >
+            {scanning ? (
+              <Loader2 className="size-5 animate-spin text-muted-foreground" />
+            ) : (
+              <FolderOpen className="size-5 text-muted-foreground" />
+            )}
+            <p className="text-sm text-muted-foreground">
+              {scanning ? "Reading folder…" : "Drag a folder or .zip here, or"}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={pending || (!treePicker && !directorySupported)}
+                onClick={chooseFolder}
+              >
+                Choose folder
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={pending}
+                onClick={() => zipInputRef.current?.click()}
+              >
+                Choose .zip
+              </Button>
+              {selection ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={clearSelection}
+                >
+                  <X className="size-3.5" />
+                  Clear
+                </Button>
+              ) : null}
+            </div>
             <Input
               ref={(el) => {
                 dirInputRef.current = el;
@@ -585,24 +720,33 @@ export function ImportFolderSheet({
               }}
               id="import-folder-input"
               type="file"
+              tabIndex={-1}
+              aria-hidden
               disabled={pending || !directorySupported}
-              className="max-w-full"
+              className="hidden"
               multiple
               onChange={(event) => onDirectoryChosen(event.target.files)}
             />
-            {selection ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={pending}
-                onClick={clearSelection}
-              >
-                <X className="size-3.5" />
-                Clear
-              </Button>
-            ) : null}
+            <input
+              ref={zipInputRef}
+              type="file"
+              accept=".zip,application/zip"
+              tabIndex={-1}
+              aria-hidden
+              className="hidden"
+              data-testid="import-zip-input"
+              onChange={(event) => onZipChosen(event.target.files?.[0])}
+            />
           </div>
+          {!treePicker ? (
+            <p className="ims-text-meta">
+              {typeof window !== "undefined" && !window.isSecureContext
+                ? "On this non-https address, browsers cannot see folders that have no files when you click Choose folder."
+                : "In this browser, Choose folder cannot see folders that have no files."}{" "}
+              To keep empty folders, drag the folder here or choose a .zip of
+              it.
+            </p>
+          ) : null}
         </FormField>
 
         {selection ? (
@@ -615,7 +759,7 @@ export function ImportFolderSheet({
             </p>
             {selection.skippedHidden > 0 ? (
               <p className="text-muted-foreground">
-                Skipped {selection.skippedHidden} hidden file
+                Skipped {selection.skippedHidden} hidden item
                 {selection.skippedHidden === 1 ? "" : "s"}.
               </p>
             ) : null}
@@ -644,6 +788,17 @@ export function ImportFolderSheet({
                   >
                     <X className="size-3.5" />
                   </button>
+                </li>
+              ))}
+              {emptyFolders.map((path) => (
+                <li
+                  key={`folder:${path}`}
+                  className="flex items-center gap-2 rounded-sm pr-0.5"
+                  title={path}
+                >
+                  <FileTypeIcon type="folder" size="sm" />
+                  <span className="min-w-0 flex-1 truncate">{path}/</span>
+                  <span className="shrink-0 text-[0.6875rem]">empty</span>
                 </li>
               ))}
             </ul>
@@ -804,9 +959,11 @@ export function ImportFolderSheet({
             <input
               type="checkbox"
               className="mt-0.5 size-3.5 accent-primary"
-              checked={requireAuthorisation}
+              checked={authorisationOn}
+              aria-disabled={approvalRequired}
               disabled={pending}
               onChange={(event) => {
+                if (approvalRequired) return;
                 const checked = event.target.checked;
                 setRequireAuthorisation(checked);
                 if (!checked) setAuthoriserId("");
@@ -816,12 +973,14 @@ export function ImportFolderSheet({
             <span>
               <span className="block font-medium">Require authorisation</span>
               <span className="mt-0.5 block text-[0.75rem] text-muted-foreground">
-                All imported documents stay pending until approved.
+                {approvalRequired
+                  ? "Required: policies, procedures, processes and legal documents are only published once approved."
+                  : "All imported documents stay pending until approved."}
               </span>
             </span>
           </label>
 
-          {requireAuthorisation ? (
+          {authorisationOn ? (
             <FormField
               label="Send authorisation to"
               htmlFor="import-authoriser"

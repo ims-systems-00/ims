@@ -991,15 +991,41 @@ function csvEscape(value: string): string {
   return value;
 }
 
+/**
+ * One rule for calibration, shared by the module and clause 7.1.5 (L11,
+ * release 4 Dec 2026). Before, the module only counted the "Measuring & test
+ * equipment" category with a hard-coded 12-month "Calibration" check, and
+ * the clause never matched anything: the two disagreed.
+ *
+ *   measuring equipment  any asset with a scheduled check named like "Calibration"
+ *   not in calibration   that check overdue or never done, or the asset quarantined
+ */
+export function isCalibrationCheck(checkName: string): boolean {
+  return /calibrat/i.test(checkName);
+}
+
+export function calibrationOverview(
+  rows: readonly Pick<ScheduleRow, "assetId" | "tag" | "stage" | "checkName" | "state">[]
+): { instruments: number; outOfCalibration: string[] } {
+  const calibration = rows.filter(
+    (r) => isCalibrationCheck(r.checkName) && r.stage !== "Disposed" && r.stage !== "Retired"
+  );
+  const instruments = new Set(calibration.map((r) => r.assetId)).size;
+  const bad = new Map<string, string>();
+  for (const r of calibration) {
+    if (r.stage === "Quarantined" || r.state === "over" || r.state === "none") {
+      bad.set(r.assetId, r.tag);
+    }
+  }
+  return { instruments, outOfCalibration: [...bad.values()] };
+}
+
 export function readiness(
   assets: InventoryAsset[],
   settings: InventoryRulesContext = DEFAULT_SETTINGS,
   today = startOfToday()
 ): ReadinessItem[] {
   const active = assets.filter((a) => a.stage !== "Disposed");
-  const measuring = active.filter(
-    (a) => a.category === "Measuring & test equipment"
-  );
   const lifting = active.filter((a) => a.category === "Lifting equipment");
   const fire = active.filter((a) => a.category === "Fire & safety");
   const electrical = active.filter(
@@ -1019,16 +1045,7 @@ export function readiness(
   const infoDisposedWithoutWipe = disposed.filter(
     (a) => a.informationAsset && !a.disposal?.wipeCert?.trim()
   );
-  const measuringUncalibrated = measuring.filter((a) => {
-    const cal = a.checks["Calibration"];
-    if (!cal) return true;
-    const nd = nextDue(
-      a,
-      { name: "Calibration", intervalMonths: 12, basis: "" },
-      today
-    );
-    return nd.state === "over" || nd.state === "none";
-  });
+  const calibration = calibrationOverview(buildSchedule(active, {}, today, settings));
 
   return [
     {
@@ -1043,13 +1060,13 @@ export function readiness(
     {
       id: "iso-calibration",
       label: "ISO 9001 7.1.5 — Measuring equipment in calibration",
-      ok: measuring.length === 0 || measuringUncalibrated.length === 0,
+      ok: calibration.outOfCalibration.length === 0,
       detail:
-        measuring.length === 0
+        calibration.instruments === 0
           ? "No measuring equipment"
-          : measuringUncalibrated.length === 0
-            ? "All calibrated"
-            : `${measuringUncalibrated.length} out of calibration / never calibrated`,
+          : calibration.outOfCalibration.length === 0
+            ? `All ${calibration.instruments} calibrated`
+            : `${calibration.outOfCalibration.length} of ${calibration.instruments} out of calibration, never calibrated or quarantined: ${calibration.outOfCalibration.join(", ")}`,
     },
     {
       id: "iso-quarantine",

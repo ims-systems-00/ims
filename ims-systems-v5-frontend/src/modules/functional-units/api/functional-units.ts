@@ -15,6 +15,7 @@ function toQuery(params: ListFunctionalUnitsParams = {}): string {
   if (params.pageSize) search.set("pageSize", String(params.pageSize));
   if (params.search) search.set("search", params.search);
   if (params.accessType) search.set("accessType", params.accessType);
+  if (params.scope) search.set("scope", params.scope);
   const qs = search.toString();
   return qs ? `?${qs}` : "";
 }

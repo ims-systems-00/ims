@@ -22,10 +22,11 @@ function toParams(value: unknown): NotificationParams {
   if (!value || typeof value !== "object") {
     return { id: null, businessUnitId: null };
   }
-  const raw = value as { id?: string | null; businessUnitId?: string | null };
+  const raw = value as { id?: string | null; businessUnitId?: string | null; href?: string | null };
   return {
     id: raw.id ?? null,
     businessUnitId: raw.businessUnitId ?? null,
+    ...(raw.href ? { href: raw.href } : {}),
   };
 }
 
@@ -99,6 +100,7 @@ export function createNotificationRepository() {
           params: {
             id: recipient.params?.id ?? null,
             businessUnitId: recipient.params?.businessUnitId ?? null,
+            href: recipient.params?.href ?? null,
           },
           icon: recipient.icon,
           channels: recipient.channels ?? ["in_app"],
@@ -156,13 +158,16 @@ export function createNotificationRepository() {
       const sortDir = query.sortDir === "asc" ? 1 : -1;
       const skip = (query.page - 1) * query.pageSize;
 
-      const [total, docs] = await Promise.all([
+      const own = query.actor ? null : { organizationId, recipientUserId };
+      const [total, docs, unsent, unread] = await Promise.all([
         Model.countDocuments(filter),
         Model.find(filter)
           .sort({ createdOn: sortDir, _id: sortDir })
           .skip(skip)
           .limit(query.pageSize)
           .lean(),
+        own ? Model.countDocuments({ ...own, "sent.status": "unsent" }) : Promise.resolve(undefined),
+        own ? Model.countDocuments({ ...own, "read.status": "unread" }) : Promise.resolve(undefined),
       ]);
 
       return {
@@ -171,6 +176,7 @@ export function createNotificationRepository() {
         pageSize: query.pageSize,
         total,
         totalPages: Math.max(1, Math.ceil(total / query.pageSize) || 1),
+        ...(unsent === undefined ? {} : { unsent, unread }),
       };
     },
 

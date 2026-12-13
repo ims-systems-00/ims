@@ -1,3 +1,5 @@
+import { decisionAction } from "../lib/outcomes";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownAZ,
@@ -55,8 +57,8 @@ import {
   MAX_PINNED_FOLDERS,
   usePinnedFoldersStore,
 } from "../store/use-pinned-folders-store";
-import type { DocumentTreeNode } from "../types";
-import { DOCUMENT_PURPOSE_LABELS } from "../types";
+import type { DocumentEvidenceType, DocumentTreeNode } from "../types";
+import { BIN_RETENTION_DAYS, DOCUMENT_PURPOSE_LABELS } from "../types";
 import { ChangeRepositoryDialog } from "./change-repository-dialog";
 import { CopyFolderStructureDialog } from "./copy-folder-structure-dialog";
 import { CreateFolderDialog } from "./create-folder-dialog";
@@ -66,10 +68,14 @@ import { FileTypeIcon } from "./file-type-icon";
 import { MoveNodeDialog } from "./move-node-dialog";
 import { NewVersionSheet } from "./new-version-sheet";
 import { NodeDetailsDialog } from "./node-details-dialog";
+import { PublishEvidenceDialog } from "./publish-evidence-dialog";
 import { RepositoryDetailsPanel } from "./repository-details-panel";
 import { ImportFolderSheet } from "./import-folder-sheet";
 import { UploadDocumentSheet } from "./upload-document-sheet";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { useCelebrate } from "@/shared/celebrate";
+import { ReviewStateBadge } from "./review-state-badge";
+import { effectiveReviewDate } from "../lib/review-state";
 
 type RepositoryWorkspaceProps = {
   repositoryId: string;
@@ -158,6 +164,9 @@ export function RepositoryWorkspace({ repositoryId }: RepositoryWorkspaceProps) 
   const [pendingDelete, setPendingDelete] = useState<DocumentTreeNode | null>(
     null
   );
+  const [publishTarget, setPublishTarget] = useState<DocumentTreeNode | null>(
+    null
+  );
 
   const repoQuery = useDocumentRepositoryQuery(repositoryId);
   const nodesQuery = useRepoNodesQuery(repositoryId, {
@@ -173,7 +182,9 @@ export function RepositoryWorkspace({ repositoryId }: RepositoryWorkspaceProps) 
     parentNodeId ?? undefined
   );
   const softDeleteMutation = useSoftDeleteNodeMutation(repositoryId);
+  const action = useSheetAction();
   const decideMutation = useDecideAuthorisationMutation(repositoryId);
+  const c = useCelebrate();
   const downloadZipMutation = useDownloadRepoNodesZipMutation(repositoryId);
   const sessionSubjectId = useSessionSubjectId();
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
@@ -234,39 +245,63 @@ export function RepositoryWorkspace({ repositoryId }: RepositoryWorkspaceProps) 
 
   async function handleSoftDelete() {
     if (!pendingDelete) return;
+    const target = pendingDelete;
     const withdrawingVersion =
-      pendingDelete.type === "document" &&
-      (pendingDelete.status === "Pending" ||
-        pendingDelete.status === "Rejected");
-    try {
-      await softDeleteMutation.mutateAsync(pendingDelete.id);
-      notify.success(
-        withdrawingVersion
-          ? "Pending version withdrawn"
-          : "Moved to bin"
-      );
-      if (selectedId === pendingDelete.id) setSelectedId(null);
-      setCheckedIds((current) => {
-        if (!current.has(pendingDelete.id)) return current;
-        const next = new Set(current);
-        next.delete(pendingDelete.id);
-        return next;
-      });
-      setPendingDelete(null);
-    } catch (error) {
-      notify.fromError(
-        error,
-        withdrawingVersion
-          ? "Unable to withdraw this version"
-          : "Unable to move item to bin"
-      );
-    }
+      target.type === "document" &&
+      (target.status === "Pending" || target.status === "Rejected");
+    const result = await action.run(withdrawingVersion ? "document.withdraw" : "document.delete", {
+      // The bin dialog has asked already.
+      confirmed: true,
+      save: () => softDeleteMutation.mutateAsync(target.id),
+      record: {
+        title: target.name,
+        status: target.status.toLowerCase(),
+        folder: target.type === "folder",
+        document: target.type === "document",
+        days: String(BIN_RETENTION_DAYS),
+      },
+      subtitle: target.reference,
+      close: () => setPendingDelete(null),
+      errorMessage: withdrawingVersion
+        ? "Unable to withdraw this version"
+        : "Unable to move item to bin",
+    });
+    if (result.status !== "saved") return;
+    if (selectedId === target.id) setSelectedId(null);
+    setCheckedIds((current) => {
+      if (!current.has(target.id)) return current;
+      const next = new Set(current);
+      next.delete(target.id);
+      return next;
+    });
+  }
+
+  /** A live document whose current version I have been asked to approve. */
+  function awaitsMyApproval(node: DocumentTreeNode): boolean {
+    return (
+      node.type === "document" &&
+      node.status === "Published" &&
+      sessionSubjectId != null &&
+      (node.documentData?.authorisation ?? []).some(
+        (item) => item.status === "Pending" && item.userId === sessionSubjectId
+      )
+    );
   }
 
   async function handleDecide(
     node: DocumentTreeNode,
-    status: "Approved" | "Rejected"
+    status: "Approved" | "Rejected",
+    evidenceType?: DocumentEvidenceType
   ) {
+    // Publishing an untyped document: ask what it proves first.
+    if (
+      status === "Approved" &&
+      !evidenceType &&
+      !node.documentData?.evidenceType
+    ) {
+      setPublishTarget(node);
+      return;
+    }
     try {
       const entry = node.documentData?.authorisation.find(
         (item) =>
@@ -278,12 +313,33 @@ export function RepositoryWorkspace({ repositoryId }: RepositoryWorkspaceProps) 
         notify.error("No pending authorisation assigned to you on this document");
         return;
       }
-      await decideMutation.mutateAsync({
-        nodeId: node.id,
-        authorisationId: entry.id,
-        status,
+      // N2: a decision is recorded, so confirm it first, unless the publish
+      // dialog (what does it prove?) has just asked.
+      const decision = decisionAction(node, status);
+      const result = await action.run(decision.type, {
+        save: () =>
+          decideMutation.mutateAsync({
+            nodeId: node.id,
+            authorisationId: entry.id,
+            status,
+            evidenceType,
+          }),
+        record: decision.record,
+        as: decision.as,
+        fromSaved: decision.fromSaved,
+        subtitle: node.reference,
+        confirmed: Boolean(evidenceType),
+        close: () => setPublishTarget(null),
+        // Medium moment: "Approved" stamp on the document row.
+        afterOutcome: () => {
+          if (status !== "Approved") return;
+          void c.nextFrame().then(() =>
+            c.medium(c.target(node.id), { stamp: "Approved", points: true, silent: true })
+          );
+        },
+        errorMessage: "Unable to update authorisation",
       });
-      notify.success(status === "Approved" ? "Approved" : "Rejected");
+      if (result.status !== "saved") return;
     } catch (error) {
       notify.fromError(error, "Unable to update authorisation");
     }
@@ -717,6 +773,7 @@ export function RepositoryWorkspace({ repositoryId }: RepositoryWorkspaceProps) 
                   {documents.map((node) => (
                     <EntityTableRow
                       key={node.id}
+                      celebrateId={node.id}
                       className={cn(
                         selectedId === node.id && "bg-muted/40",
                         checkedIds.has(node.id) && "bg-primary/5"
@@ -781,6 +838,19 @@ export function RepositoryWorkspace({ repositoryId }: RepositoryWorkspaceProps) 
                         >
                           {node.status}
                         </StatusBadge>
+                        {node.status === "Published" ? (
+                          <ReviewStateBadge
+                            className="ml-1.5"
+                            reviewDate={
+                              effectiveReviewDate(
+                                node,
+                                visitingFolderQuery.data?.type === "folder"
+                                  ? visitingFolderQuery.data
+                                  : null
+                              ).date
+                            }
+                          />
+                        ) : null}
                       </td>
                       <td className="px-3 py-2.5 font-mono text-[0.75rem]">
                         {node.reference}
@@ -812,8 +882,16 @@ export function RepositoryWorkspace({ repositoryId }: RepositoryWorkspaceProps) 
                             setVersionMode("revision");
                             setVersionOpen(true);
                           }}
-                          onApprove={() => void handleDecide(node, "Approved")}
-                          onReject={() => void handleDecide(node, "Rejected")}
+                          onApprove={
+                            node.status === "Pending" || awaitsMyApproval(node)
+                              ? () => void handleDecide(node, "Approved")
+                              : undefined
+                          }
+                          onReject={
+                            node.status === "Pending" || awaitsMyApproval(node)
+                              ? () => void handleDecide(node, "Rejected")
+                              : undefined
+                          }
                         />
                       </td>
                     </EntityTableRow>
@@ -836,6 +914,7 @@ export function RepositoryWorkspace({ repositoryId }: RepositoryWorkspaceProps) 
                     <div
                       key={node.id}
                       role="listitem"
+                      data-celebrate-id={node.id}
                       className={cn(
                         "group relative flex flex-col items-center gap-2 rounded-lg px-2 py-3 text-center outline-none transition-colors",
                         "hover:bg-primary/10",
@@ -998,6 +1077,29 @@ export function RepositoryWorkspace({ repositoryId }: RepositoryWorkspaceProps) 
                       New version
                     </Button>
                   ) : null}
+                  {awaitsMyApproval(selected) ? (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        title="This version is live without approval"
+                        onClick={() => void handleDecide(selected, "Approved")}
+                      >
+                        <Check className="size-3.5" />
+                        Approve this version
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleDecide(selected, "Rejected")}
+                      >
+                        <X className="size-3.5" />
+                        Reject
+                      </Button>
+                    </>
+                  ) : null}
                   {selected.status === "Pending" ? (
                     <>
                       <Button
@@ -1124,6 +1226,18 @@ export function RepositoryWorkspace({ repositoryId }: RepositoryWorkspaceProps) 
         node={actionNode}
         mode={versionMode}
       />
+      <PublishEvidenceDialog
+        node={publishTarget}
+        pending={decideMutation.isPending}
+        onOpenChange={(open) => {
+          if (!open) setPublishTarget(null);
+        }}
+        onApprove={(evidenceType) =>
+          publishTarget
+            ? handleDecide(publishTarget, "Approved", evidenceType)
+            : undefined
+        }
+      />
       <ConfirmDialog
         open={Boolean(pendingDelete)}
         onOpenChange={(open) => {
@@ -1235,7 +1349,7 @@ function NodeActions({
           } satisfies RowActionItem,
         ]
       : []),
-    ...(node.type === "document" && node.status === "Pending" && onApprove
+    ...(node.type === "document" && onApprove
       ? [
           {
             id: "approve",
@@ -1244,7 +1358,7 @@ function NodeActions({
           } satisfies RowActionItem,
         ]
       : []),
-    ...(node.type === "document" && node.status === "Pending" && onReject
+    ...(node.type === "document" && onReject
       ? [
           {
             id: "reject",

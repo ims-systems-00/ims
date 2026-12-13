@@ -27,6 +27,8 @@ export function renderDocumentShared(data: {
 export function renderDocumentAuthorisationRequested(data: {
   documentName: string;
   reference?: string;
+  /** Already published without approval: approve it after the fact. */
+  retrospective?: boolean;
   viewUrl?: string;
 }): RenderedEmail {
   return renderEmailLayout(
@@ -38,7 +40,9 @@ export function renderDocumentAuthorisationRequested(data: {
       title: "Please authorise a document",
       hero: data.documentName,
       paragraphs: [
-        `You have been asked to authorise “${data.documentName}” before it can be published.`,
+        data.retrospective
+          ? `You have been asked to approve “${data.documentName}”. It is already published but its current version has not been approved.`
+          : `You have been asked to authorise “${data.documentName}” before it can be published.`,
       ],
       meta: [
         { label: "Document", value: data.documentName },

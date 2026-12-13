@@ -22,6 +22,10 @@ function toDomain(doc: TrainingRecordDocument): TrainingRecord {
     ref: doc.ref ?? "",
     fileId: doc.fileId ?? null,
     verifiedBy: doc.verifiedBy ?? "",
+    verifiedById: doc.verifiedById ?? null,
+    verifiedAt: iso(doc.verifiedAt),
+    enteredById: doc.enteredById ?? null,
+    acknowledged: Boolean(doc.acknowledged),
     note: doc.note ?? "",
     toVerify: Boolean(doc.toVerify),
     t: doc.t,
@@ -37,6 +41,8 @@ export type UpdateTrainingRecordInput = {
   ref?: string;
   fileId?: string | null;
   verifiedBy?: string;
+  verifiedById?: string | null;
+  verifiedAt?: Date | null;
   note?: string;
   toVerify?: boolean;
 };
@@ -81,6 +87,10 @@ export function createTrainingRecordRepository() {
         result: TrainingRecord["result"];
         t: string;
         verifiedBy?: string;
+        verifiedById?: string | null;
+        verifiedAt?: Date | null;
+        enteredById?: string | null;
+        acknowledged?: boolean;
         toVerify?: boolean;
       }
     ): Promise<TrainingRecord> {
@@ -94,6 +104,10 @@ export function createTrainingRecordRepository() {
         ref: input.ref?.trim() ?? "",
         fileId: input.fileId ?? null,
         verifiedBy: input.verifiedBy ?? "",
+        verifiedById: input.verifiedById ?? null,
+        verifiedAt: input.verifiedAt ?? null,
+        enteredById: input.enteredById ?? null,
+        acknowledged: Boolean(input.acknowledged),
         note: input.note?.trim() ?? "",
         toVerify: Boolean(input.toVerify),
         t: input.t,
@@ -113,6 +127,8 @@ export function createTrainingRecordRepository() {
       if (input.ref !== undefined) $set.ref = input.ref.trim();
       if (input.fileId !== undefined) $set.fileId = input.fileId;
       if (input.verifiedBy !== undefined) $set.verifiedBy = input.verifiedBy;
+      if (input.verifiedById !== undefined) $set.verifiedById = input.verifiedById;
+      if (input.verifiedAt !== undefined) $set.verifiedAt = input.verifiedAt;
       if (input.note !== undefined) $set.note = input.note.trim();
       if (input.toVerify !== undefined) $set.toVerify = input.toVerify;
 

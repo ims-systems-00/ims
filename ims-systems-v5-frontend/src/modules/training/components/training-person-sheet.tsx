@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { askConfirm } from "@/shared/components/confirm-store";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { CheckCircle2, Copy, FileText, Link2, Pencil } from "lucide-react";
 import { FileDropZone } from "@/modules/files";
 import { AppSheet } from "@/shared/components/app-sheet";
@@ -23,7 +25,10 @@ import {
   encodeTrainingFileId,
   openTrainingEvidence,
 } from "../lib/file-id";
-import { formatWhen, todayIso } from "../lib/training-display";
+import { formatDate, formatWhen, todayIso } from "../lib/training-display";
+import { cannotVerifyReason, recordVerification } from "../lib/verification";
+import { useUsersQuery } from "@/modules/users/hooks/use-users";
+import { useSessionSubjectId } from "@/security";
 import { qrDataUrl } from "../lib/qr";
 import { personFormSchema } from "../schemas";
 import {
@@ -40,6 +45,8 @@ type TrainingPersonSheetProps = {
   open: boolean;
   mode: TrainingPersonSheetMode;
   personId?: string | null;
+  /** Course to record a result for (link from the brief): opens Records with it chosen. */
+  recordCid?: string | null;
   onOpenChange: (open: boolean) => void;
   onModeChange: (mode: TrainingPersonSheetMode) => void;
   canCreate?: boolean;
@@ -56,6 +63,7 @@ export function TrainingPersonSheet({
   open,
   mode,
   personId,
+  recordCid,
   onOpenChange,
   onModeChange,
   canCreate = true,
@@ -81,6 +89,7 @@ export function TrainingPersonSheet({
   const [recProvider, setRecProvider] = useState("");
   const [recRef, setRecRef] = useState("");
   const [recFileId, setRecFileId] = useState<string | null>(null);
+  const [recVerifier, setRecVerifier] = useState("");
   const [recDropKey, setRecDropKey] = useState(0);
 
   const personQuery = usePersonQuery(
@@ -97,22 +106,56 @@ export function TrainingPersonSheet({
   const leaverMutation = useMarkLeaverMutation();
   const selfTokenMutation = useIssueSelfTokenMutation();
   const createRecordMutation = useCreateRecordMutation();
+  const me = useSessionSubjectId();
+  const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
   const verifyRecordMutation = useVerifyRecordMutation();
+  const action = useSheetAction();
 
   const person = personQuery.data;
   const allRoles = rolesQuery.data ?? [];
   const comps = (compsQuery.data ?? []).filter((c) => !c.archived);
-  const sites = settingsQuery.data?.sites ?? [];
+  const sites = useMemo(() => settingsQuery.data?.sites ?? [], [settingsQuery.data?.sites]);
   const records = recordsQuery.data ?? [];
+  // R2: anyone but me and the person trained can verify.
+  const verifierOptions = useMemo(
+    () =>
+      (usersQuery.data?.items ?? [])
+        .map((row) => ({ id: row.user.id, label: row.user.name?.trim() || row.user.email }))
+        .filter((u) => u.id !== me && u.id !== person?.userId),
+    [usersQuery.data, me, person?.userId]
+  );
 
   useEffect(() => {
-    if (open) setTab("details");
-  }, [open, personId]);
+    if (!open) return;
+    if (recordCid) {
+      setTab("records");
+      setRecCid(recordCid);
+    } else {
+      setTab("details");
+    }
+  }, [open, personId, recordCid]);
+
+  // Initialise once per opening (same defect as L18): before, a new `sites`
+  // array and every 20 s refetch of the person reset the form while typing.
+  const initKey = !open
+    ? null
+    : mode === "create"
+      ? "create"
+      : person
+        ? `${mode}|${person.id}|${mode === "view" ? person.updatedAt : ""}`
+        : null;
+  const initialisedFor = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!open) {
+      initialisedFor.current = null;
+      return;
+    }
+    if (!initKey || initialisedFor.current === initKey) return;
+    initialisedFor.current = initKey;
     if (mode === "create") {
       setName("");
-      setSite(sites[0] ?? "");
+      setSite("");
       setManager("");
       setStart(todayIso());
       setEmail("");
@@ -130,7 +173,13 @@ export function TrainingPersonSheet({
     setStatus(person.status);
     setRoles(person.roles ?? []);
     setCompany(person.company ?? "");
-  }, [person, mode, sites]);
+  }, [open, initKey, mode, person]);
+
+  // The first site arrives with the settings: fill it only if still blank.
+  useEffect(() => {
+    if (!open || mode !== "create" || !sites[0]) return;
+    setSite((current) => current || sites[0]!);
+  }, [open, mode, sites]);
 
   const pending =
     createMutation.isPending ||
@@ -167,16 +216,29 @@ export function TrainingPersonSheet({
   async function handleSave() {
     const body = buildBody();
     if (!body) return;
+    if (mode === "create") {
+      const roleNames = (body.roles ?? [])
+        .map((id) => allRoles.find((r) => r.id === id || r.key === id)?.name)
+        .filter(Boolean);
+      await action.run("training.person.add", {
+        save: () => createMutation.mutateAsync(body as CreatePersonInput),
+        record: {
+          name: body.name,
+          roles: roleNames.length
+            ? roleNames.length === 1
+              ? `the ${roleNames[0]} role`
+              : `their ${roleNames.length} roles`
+            : undefined,
+        },
+        close: () => onOpenChange(false),
+        errorMessage: "Unable to save person",
+      });
+      return;
+    }
     try {
-      if (mode === "create") {
-        await createMutation.mutateAsync(body as CreatePersonInput);
-        notify.success("Person added");
-        onOpenChange(false);
-      } else {
-        await updateMutation.mutateAsync(body);
-        notify.success("Person updated");
-        onModeChange("view");
-      }
+      await updateMutation.mutateAsync(body);
+      notify.success("Person updated");
+      onModeChange("view");
     } catch (error) {
       notify.fromError(error, "Unable to save person");
     }
@@ -184,14 +246,23 @@ export function TrainingPersonSheet({
 
   async function handleLeaver() {
     if (!personId) return;
-    if (!window.confirm("Mark this person as a leaver?")) return;
-    try {
-      await leaverMutation.mutateAsync({ id: personId, date: todayIso() });
-      notify.success("Marked as leaver");
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to mark leaver");
-    }
+    if (
+      !(await askConfirm({
+        title: "Mark this person as a leaver?",
+        description: "Their status changes to Leaver from today. Their training records are kept.",
+        confirmLabel: "Mark as leaver",
+      }))
+    )
+      return;
+    const today = todayIso();
+    await action.run("training.person.leaver", {
+      save: () => leaverMutation.mutateAsync({ id: personId, date: today }),
+      confirmed: true,
+      record: { name: person?.name ?? "This person", date: formatDate(today) },
+      subtitle: person?.name,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to mark leaver",
+    });
   }
 
   async function handleSelfToken() {
@@ -231,34 +302,47 @@ export function TrainingPersonSheet({
       notify.error("Certificate courses need a reference or uploaded file");
       return;
     }
-    try {
-      await createRecordMutation.mutateAsync({
-        personId,
-        cid: recCid,
-        date: recDate,
+    const result = await action.run("training.result", {
+      save: () =>
+        createRecordMutation.mutateAsync({
+          personId,
+          cid: recCid,
+          date: recDate,
+          result: recResult,
+          provider: recProvider.trim() || undefined,
+          ref: recRef.trim() || undefined,
+          fileId: recFileId,
+          verifierId: recVerifier || null,
+        }),
+      record: {
+        name: person?.name ?? "this person",
+        title: course?.name ?? "Training",
         result: recResult,
-        provider: recProvider.trim() || undefined,
-        ref: recRef.trim() || undefined,
-        fileId: recFileId,
-      });
-      notify.success("Record saved");
-      setRecCid("");
-      setRecProvider("");
-      setRecRef("");
-      setRecFileId(null);
-      setRecDropKey((k) => k + 1);
-    } catch (error) {
-      notify.fromError(error, "Unable to save record");
-    }
+        date: formatDate(recDate),
+        competent: recResult !== "Fail",
+        failed: recResult === "Fail",
+        needsVerify: !recVerifier,
+        verified: Boolean(recVerifier),
+        account: Boolean(person?.userId),
+      },
+      subtitle: person?.name,
+      errorMessage: "Unable to save record",
+    });
+    if (result.status !== "saved") return;
+    setRecCid("");
+    setRecProvider("");
+    setRecRef("");
+    setRecFileId(null);
+    setRecVerifier("");
+    setRecDropKey((k) => k + 1);
   }
 
   async function handleVerify(recordId: string) {
-    try {
-      await verifyRecordMutation.mutateAsync(recordId);
-      notify.success("Certificate verified");
-    } catch (error) {
-      notify.fromError(error, "Unable to verify record");
-    }
+    await action.run("training.verify", {
+      save: () => verifyRecordMutation.mutateAsync(recordId),
+      subtitle: person?.name,
+      errorMessage: "Unable to verify record",
+    });
   }
 
   function toggleRole(id: string) {
@@ -559,6 +643,25 @@ export function TrainingPersonSheet({
                       </p>
                     )}
                   </FormField>
+                  <FormField
+                    label="Verified by"
+                    description="Someone other than you (and not the person trained) confirms the evidence. Leave it for later and the result still counts, listed as awaiting verification."
+                  >
+                    <select
+                      className="ims-select"
+                      aria-label="Verified by"
+                      value={recVerifier}
+                      disabled={createRecordMutation.isPending}
+                      onChange={(e) => setRecVerifier(e.target.value)}
+                    >
+                      <option value="">Send for verification later</option>
+                      {verifierOptions.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.label}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
                   <Button
                     type="button"
                     size="sm"
@@ -575,6 +678,8 @@ export function TrainingPersonSheet({
                 ) : (
                   records.map((r) => {
                     const c = comps.find((x) => x.id === r.cid);
+                    const verification = recordVerification(r);
+                    const blocked = cannotVerifyReason(r, me, person?.userId);
                     return (
                       <div
                         key={r.id}
@@ -584,15 +689,26 @@ export function TrainingPersonSheet({
                           <div>
                             <div className="font-medium">
                               {c?.name ?? r.cid} · {r.result}
-                              {r.toVerify ? (
+                              {verification === "to-verify" ? (
                                 <span className="ml-2 text-xs text-amber-600">
                                   to verify
                                 </span>
-                              ) : r.verifiedBy ? (
-                                <span className="ml-2 text-xs text-emerald-700">
-                                  verified
+                              ) : verification === "awaiting" ? (
+                                <span className="ml-2 text-xs text-amber-600">
+                                  awaiting verification
                                 </span>
-                              ) : null}
+                              ) : verification === "acknowledged" ? (
+                                <span className="ml-2 text-xs text-muted-foreground">
+                                  acknowledged
+                                </span>
+                              ) : (
+                                <span
+                                  className="ml-2 text-xs text-emerald-700"
+                                  title={r.verifiedBy ? `Verified by ${r.verifiedBy}` : undefined}
+                                >
+                                  verified{r.verifiedBy ? ` by ${r.verifiedBy}` : ""}
+                                </span>
+                              )}
                             </div>
                             <div className="ims-text-meta">
                               {r.date}
@@ -613,11 +729,13 @@ export function TrainingPersonSheet({
                                 <FileText className="size-3.5" /> View file
                               </Button>
                             ) : null}
-                            {canCreate && r.toVerify ? (
+                            {canCreate &&
+                            (verification === "to-verify" || verification === "awaiting") ? (
                               <Button
                                 type="button"
                                 size="sm"
-                                disabled={verifyRecordMutation.isPending}
+                                disabled={verifyRecordMutation.isPending || Boolean(blocked)}
+                                title={blocked ?? undefined}
                                 onClick={() => void handleVerify(r.id)}
                               >
                                 <CheckCircle2 className="size-3.5" /> Verify

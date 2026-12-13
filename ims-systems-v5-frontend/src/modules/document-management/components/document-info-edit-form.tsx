@@ -11,6 +11,7 @@ import { fromDateInputValue, toDateInputValue } from "../lib/format";
 import { updateDocumentInfoFormSchema } from "../schemas";
 import type { DocumentTreeNode } from "../types";
 import {
+  DOCUMENT_EVIDENCE_LABELS,
   DOCUMENT_APPLICABLE_MODULE_LABELS,
   DOCUMENT_APPLICABLE_MODULES,
   DOCUMENT_PURPOSE_LABELS,
@@ -19,6 +20,11 @@ import {
   type DocumentPurpose,
 } from "../types";
 import { OwnerMultiSelect } from "./owner-multi-select";
+import { EvidenceTypeSelect } from "./evidence-type-select";
+import {
+  evidenceChoiceToValue,
+  type EvidenceTypeChoice,
+} from "../lib/evidence";
 
 type DocumentInfoEditFormProps = {
   repositoryId: string;
@@ -47,6 +53,7 @@ export function DocumentInfoEditForm({
   const [modules, setModules] = useState<DocumentApplicableModule[]>([]);
   const [owners, setOwners] = useState<string[]>([]);
   const [reviewDate, setReviewDate] = useState("");
+  const [evidenceChoice, setEvidenceChoice] = useState<EvidenceTypeChoice>("");
   const [error, setError] = useState<string | undefined>();
 
   useEffect(() => {
@@ -55,6 +62,7 @@ export function DocumentInfoEditForm({
     setModules([...(data.applicableModules ?? [])]);
     setOwners([...(data.owners ?? [])]);
     setReviewDate(toDateInputValue(data.reviewDate));
+    setEvidenceChoice(data.evidenceType ?? "");
     setError(undefined);
   }, [data, node.id]);
 
@@ -106,6 +114,10 @@ export function DocumentInfoEditForm({
           applicableModules: parsed.data.applicableModules,
           owners: parsed.data.owners,
           reviewDate: reviewIso,
+          // Only send when answered, so saving other fields never clears it.
+          ...(evidenceChoice
+            ? { evidenceType: evidenceChoiceToValue(evidenceChoice) }
+            : {}),
         },
       });
       notify.success("Document information updated");
@@ -135,6 +147,22 @@ export function DocumentInfoEditForm({
             </option>
           ))}
         </select>
+      </FormField>
+
+      <FormField
+        label="What does this document prove?"
+        htmlFor="edit-doc-evidence"
+        description={
+          !data.evidenceType && data.evidenceSuggestion
+            ? `ALICE suggests: ${DOCUMENT_EVIDENCE_LABELS[data.evidenceSuggestion.type]}. Saving confirms your choice.`
+            : "Typed documents count towards your Relyable rating."
+        }
+      >
+        <EvidenceTypeSelect
+          id="edit-doc-evidence"
+          value={evidenceChoice}
+          onChange={setEvidenceChoice}
+        />
       </FormField>
 
       <FormField label="Applicable modules" htmlFor="edit-doc-modules">

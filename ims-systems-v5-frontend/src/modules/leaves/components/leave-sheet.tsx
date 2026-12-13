@@ -29,6 +29,7 @@ import {
 } from "../hooks/use-leaves";
 import { LEAVE_TYPES, type Leave, type LeaveDecision, type LeaveType } from "../types";
 import { LeaveStatusBadge } from "./leave-status-badge";
+import { celebrate } from "@/shared/celebrate";
 
 export type LeaveSheetMode = "create" | "view";
 
@@ -358,11 +359,11 @@ export function LeaveSheet({
         id: leave.id,
         status: pendingDecision,
       });
-      notify.success(
-        pendingDecision === "Approved"
-          ? "This leave request has been approved"
-          : "This leave request has been rejected"
-      );
+      if (pendingDecision === "Approved") {
+        celebrate.small(null, { toast: "This leave request has been approved" });
+      } else {
+        notify.success("This leave request has been rejected");
+      }
       setPendingDecision(null);
     } catch (error) {
       notify.fromError(error, "Unable to evaluate leave request");

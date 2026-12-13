@@ -1,3 +1,4 @@
+import { TenderV2Panel } from "./tender-v2-panel";
 import {
   useEffect,
   useMemo,
@@ -23,7 +24,8 @@ import { cn } from "@/shared/lib/utils";
 import {
   exportTenderQuestionnaire,
   getTenderBidExport,
-  readFileAsBase64,
+  prepareTenderFile,
+  TENDER_READABLE_FILES,
 } from "../api/tender";
 import {
   useAcceptTenderAnswerMutation,
@@ -36,9 +38,11 @@ import {
   useSetTenderAnswerMutation,
   useSetTenderPricingMutation,
   useSubmitTenderMutation,
+  useTenderCertificatesQuery,
   useTenderGateQuery,
   useTenderQuestionnaireQuery,
   useUpdateTenderQuestionnaireMutation,
+  useTenderFlags,
 } from "../hooks/use-tender";
 import {
   formatConfidence,
@@ -50,8 +54,10 @@ import {
 import {
   TENDER_BID_TAB_LABELS,
   TENDER_BID_TABS,
+  TENDER_OUTCOME_RESULTS,
   TENDER_REQUIREMENT_STATUSES,
   type TenderBidTab,
+  type TenderOutcomeResult,
   type TenderPricingLine,
   type TenderQuestion,
   type TenderRequirementStatus,
@@ -63,6 +69,7 @@ import {
   TenderRequirementStatusBadge,
 } from "./tender-badges";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { celebrate, useCelebrate } from "@/shared/celebrate";
 
 type TenderQuestionnaireSheetProps = {
   open: boolean;
@@ -113,6 +120,7 @@ export function TenderQuestionnaireSheet({
   const qid = questionnaireId ?? undefined;
   const query = useTenderQuestionnaireQuery(open ? qid : undefined);
   const gateQuery = useTenderGateQuery(open ? qid : undefined);
+  const { v2: tenderV2 } = useTenderFlags();
 
   const updateMutation = useUpdateTenderQuestionnaireMutation(qid ?? "");
   const addDocMutation = useAddTenderDocumentMutation(qid ?? "");
@@ -125,6 +133,7 @@ export function TenderQuestionnaireSheet({
   const pricingMutation = useSetTenderPricingMutation(qid ?? "");
   const submitMutation = useSubmitTenderMutation(qid ?? "");
   const markSubmittedMutation = useMarkTenderSubmittedMutation(qid ?? "");
+  const c = useCelebrate();
 
   const Q = query.data;
 
@@ -142,6 +151,10 @@ export function TenderQuestionnaireSheet({
     due: "",
     submissionEmail: "",
     notes: "",
+    contractValue: "",
+    outcome: "" as TenderOutcomeResult | "",
+    outcomeDate: "",
+    outcomeReason: "",
   });
 
   useEffect(() => {
@@ -152,6 +165,10 @@ export function TenderQuestionnaireSheet({
       due: Q.due?.slice(0, 10) ?? "",
       submissionEmail: Q.submissionEmail ?? "",
       notes: Q.notes ?? "",
+      contractValue: Q.contractValue == null ? "" : String(Q.contractValue),
+      outcome: Q.outcome?.result ?? "",
+      outcomeDate: Q.outcome?.date ?? "",
+      outcomeReason: Q.outcome?.reason ?? "",
     });
   }, [Q]);
 
@@ -176,6 +193,11 @@ export function TenderQuestionnaireSheet({
 
   async function saveMeta() {
     if (!qid) return;
+    const outcomeChanged =
+      meta.outcome !== (Q?.outcome?.result ?? "") ||
+      (meta.outcome !== "" &&
+        (meta.outcomeDate !== Q?.outcome?.date ||
+          meta.outcomeReason.trim() !== (Q?.outcome?.reason ?? "")));
     try {
       await updateMutation.mutateAsync({
         buyer: meta.buyer,
@@ -183,6 +205,23 @@ export function TenderQuestionnaireSheet({
         due: meta.due || null,
         submissionEmail: meta.submissionEmail,
         notes: meta.notes,
+        contractValue: meta.contractValue.trim()
+          ? Number(meta.contractValue)
+          : null,
+        // Only send a changed outcome, so the audit log records real changes.
+        ...(outcomeChanged
+          ? {
+              outcome: meta.outcome
+                ? {
+                    result: meta.outcome,
+                    date:
+                      meta.outcomeDate ||
+                      new Date().toISOString().slice(0, 10),
+                    reason: meta.outcomeReason.trim() || undefined,
+                  }
+                : null,
+            }
+          : {}),
       });
       notify.success("Bid details saved");
     } catch (error) {
@@ -193,8 +232,10 @@ export function TenderQuestionnaireSheet({
   async function handleUploadDoc(file: File | null) {
     if (!file || !qid) return;
     try {
-      const data = await readFileAsBase64(file);
-      await addDocMutation.mutateAsync({ name: file.name, data, draft: false });
+      await addDocMutation.mutateAsync({
+        ...(await prepareTenderFile(file)),
+        draft: false,
+      });
       notify.success("Document added");
     } catch (error) {
       notify.fromError(error, "Unable to upload document");
@@ -346,8 +387,18 @@ export function TenderQuestionnaireSheet({
               }}
               onApprove={async () => {
                 try {
-                  await approveMutation.mutateAsync({});
-                  notify.success("Approved");
+                  const r = await approveMutation.mutateAsync({});
+                  if (!r.approved) {
+                    notify.error(
+                      "Nothing to approve. Accept or edit answers first."
+                    );
+                    return;
+                  }
+                  celebrate.small(null, {
+                    toast: r.skipped
+                      ? `${r.approved} approved, ${r.skipped} still need review`
+                      : "Answers approved",
+                  });
                 } catch (error) {
                   notify.fromError(error, "Unable to approve");
                 }
@@ -356,7 +407,12 @@ export function TenderQuestionnaireSheet({
                 try {
                   await setAnswerMutation.mutateAsync({
                     qid: id,
-                    body: { answer: editAnswer, status: "edited" },
+                    body: {
+                      answer: editAnswer,
+                      baseAnswer: Q.questions.find((x) => x.id === id)
+                        ?.answer,
+                      status: "edited",
+                    },
                   });
                   notify.success("Answer saved");
                   setEditingQuestionId(null);
@@ -395,6 +451,7 @@ export function TenderQuestionnaireSheet({
           {panelTab === "submit" ? (
             <SubmitTab
               Q={Q}
+              v2={tenderV2}
               gate={gateQuery.data}
               canEdit={canEdit}
               forceSubmit={forceSubmit}
@@ -406,10 +463,17 @@ export function TenderQuestionnaireSheet({
               onExport={(key, fn, label) =>
                 void handleExport(key, fn, label)
               }
-              onEmailSubmit={async () => {
+              onEmailSubmit={async (certificateIds) => {
                 try {
-                  await submitMutation.mutateAsync({ force: forceSubmit });
-                  notify.success("Submission email sent");
+                  await submitMutation.mutateAsync({
+                    force: forceSubmit,
+                    certificateIds,
+                  });
+                  void c.mediumAt(`tender-submit:${qid}`, {
+                    stamp: "Submitted",
+                    points: true,
+                    toast: "Submission email sent",
+                  });
                 } catch (error) {
                   notify.fromError(error, "Unable to submit");
                 }
@@ -417,7 +481,11 @@ export function TenderQuestionnaireSheet({
               onMarkPortal={async () => {
                 try {
                   await markSubmittedMutation.mutateAsync({ how: "portal" });
-                  notify.success("Marked as submitted via portal");
+                  void c.mediumAt(`tender-submit:${qid}`, {
+                    stamp: "Submitted",
+                    points: true,
+                    toast: "Marked as submitted via portal",
+                  });
                 } catch (error) {
                   notify.fromError(error, "Unable to mark submitted");
                 }
@@ -447,6 +515,10 @@ function OverviewTab({
     due: string;
     submissionEmail: string;
     notes: string;
+    contractValue: string;
+    outcome: TenderOutcomeResult | "";
+    outcomeDate: string;
+    outcomeReason: string;
   };
   setMeta: Dispatch<
     SetStateAction<{
@@ -455,6 +527,10 @@ function OverviewTab({
       due: string;
       submissionEmail: string;
       notes: string;
+      contractValue: string;
+      outcome: TenderOutcomeResult | "";
+      outcomeDate: string;
+      outcomeReason: string;
     }>
   >;
   canEdit: boolean;
@@ -546,6 +622,64 @@ function OverviewTab({
           />
         </FormField>
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField label="Contract value (£)">
+          <Input
+            type="number"
+            min={0}
+            value={meta.contractValue}
+            disabled={!canEdit || saving}
+            onChange={(e) =>
+              setMeta((m) => ({ ...m, contractValue: e.target.value }))
+            }
+          />
+        </FormField>
+        <FormField label="Outcome">
+          <select
+            className="ims-field"
+            value={meta.outcome}
+            disabled={!canEdit || saving}
+            onChange={(e) =>
+              setMeta((m) => ({
+                ...m,
+                outcome: e.target.value as TenderOutcomeResult | "",
+              }))
+            }
+          >
+            <option value="">Not decided</option>
+            {TENDER_OUTCOME_RESULTS.map((r) => (
+              <option key={r} value={r}>
+                {r === "no-award"
+                  ? "No award"
+                  : r[0]!.toUpperCase() + r.slice(1)}
+              </option>
+            ))}
+          </select>
+        </FormField>
+        {meta.outcome ? (
+          <>
+            <FormField label="Decision date">
+              <Input
+                type="date"
+                value={meta.outcomeDate}
+                disabled={!canEdit || saving}
+                onChange={(e) =>
+                  setMeta((m) => ({ ...m, outcomeDate: e.target.value }))
+                }
+              />
+            </FormField>
+            <FormField label="Reason">
+              <Input
+                value={meta.outcomeReason}
+                disabled={!canEdit || saving}
+                onChange={(e) =>
+                  setMeta((m) => ({ ...m, outcomeReason: e.target.value }))
+                }
+              />
+            </FormField>
+          </>
+        ) : null}
+      </div>
       <FormField label="Notes">
         <textarea
           className="ims-field min-h-[80px]"
@@ -610,6 +744,7 @@ function PackTab({
         <FormField label="Upload pack document">
           <input
             type="file"
+            accept={TENDER_READABLE_FILES}
             className="ims-field text-sm"
             disabled={uploading}
             onChange={(e) => onUpload(e.target.files?.[0] ?? null)}
@@ -883,6 +1018,11 @@ function QuestionsTab({
                   {q.answer || "—"}
                 </p>
               )}
+              {q.gap ? (
+                <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                  {q.gap}
+                </p>
+              ) : null}
 
               {(q.sources?.length ?? 0) > 0 ? (
                 <div className="mt-2 flex flex-wrap gap-1">
@@ -1137,6 +1277,7 @@ function PricingTab({
 
 function SubmitTab({
   Q,
+  v2,
   gate,
   canEdit,
   forceSubmit,
@@ -1148,6 +1289,8 @@ function SubmitTab({
   onMarkPortal,
 }: {
   Q: NonNullable<ReturnType<typeof useTenderQuestionnaireQuery>["data"]>;
+  /** Tender v2 (N4): sign-off panel, and no export or send before sign-off. */
+  v2: boolean;
   gate: ReturnType<typeof useTenderGateQuery>["data"];
   canEdit: boolean;
   forceSubmit: boolean;
@@ -1159,15 +1302,38 @@ function SubmitTab({
     fn: () => Promise<void>,
     label: string
   ) => void;
-  onEmailSubmit: () => Promise<void>;
+  onEmailSubmit: (certificateIds?: string[]) => Promise<void>;
   onMarkPortal: () => Promise<void>;
 }) {
   const canSubmit = gate?.submit;
   const qid = Q.id;
+  // The server refuses too; this says why before anyone clicks.
+  const needsSignOff = v2 && !Q.signoff;
+  const certsQuery = useTenderCertificatesQuery();
+  const files = (certsQuery.data ?? []).filter((c) => c.fileId || c.fileMeta);
+  // Same default as the server: a questionnaire sends only what it cites.
+  const cited = new Set(
+    [
+      ...(Q.questions ?? []).flatMap((q) => q.sources ?? []),
+      ...(Q.requirements ?? []).flatMap((r) => r.evidence ?? []),
+    ]
+      .filter((e) => e.kind === "certificate")
+      .map((e) => e.id)
+  );
+  const [chosen, setChosen] = useState<string[] | null>(null);
+  useEffect(() => setChosen(null), [qid]);
+  const selected =
+    chosen ??
+    files
+      .filter((c) => Q.kind !== "questionnaire" || cited.has(c.id))
+      .map((c) => c.id);
 
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border border-border-subtle p-4">
+      <section
+        className="rounded-xl border border-border-subtle p-4"
+        data-celebrate-id={`tender-submit:${qid}`}
+      >
         <h3 className="text-sm font-semibold">Readiness</h3>
         {canSubmit?.ok ? (
           <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-400">
@@ -1189,14 +1355,21 @@ function SubmitTab({
         ) : null}
       </section>
 
+      {v2 ? <TenderV2Panel Q={Q} canEdit={canEdit} /> : null}
+
       <section className="rounded-xl border border-border-subtle p-4 space-y-3">
         <h3 className="text-sm font-semibold">Exports</h3>
+        {needsSignOff ? (
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            A director signs the bid off before the response can be exported or sent.
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
             size="sm"
             variant="outline"
-            disabled={Boolean(busyExport)}
+            disabled={Boolean(busyExport) || needsSignOff}
             onClick={() =>
               onExport(
                 "xlsx",
@@ -1216,7 +1389,7 @@ function SubmitTab({
             type="button"
             size="sm"
             variant="outline"
-            disabled={Boolean(busyExport)}
+            disabled={Boolean(busyExport) || needsSignOff}
             onClick={() =>
               onExport(
                 "docx",
@@ -1236,7 +1409,7 @@ function SubmitTab({
             type="button"
             size="sm"
             variant="outline"
-            disabled={Boolean(busyExport)}
+            disabled={Boolean(busyExport) || needsSignOff}
             onClick={() =>
               onExport("bid", () => getTenderBidExport(qid, "bid"), "Bid pack")
             }
@@ -1281,6 +1454,32 @@ function SubmitTab({
             </span>
             , or mark as submitted via the buyer portal.
           </p>
+          {files.length ? (
+            <fieldset className="space-y-1">
+              <legend className="mb-1 text-sm font-medium">
+                Certificates to attach
+              </legend>
+              {files.map((cert) => (
+                <label
+                  key={cert.id}
+                  className="flex items-center gap-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(cert.id)}
+                    onChange={(e) =>
+                      setChosen(
+                        e.target.checked
+                          ? [...selected, cert.id]
+                          : selected.filter((id) => id !== cert.id)
+                      )
+                    }
+                  />
+                  {cert.name}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -1292,8 +1491,13 @@ function SubmitTab({
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
-              disabled={submitting || (!canSubmit?.ok && !forceSubmit)}
-              onClick={() => void onEmailSubmit()}
+              disabled={
+                submitting ||
+                needsSignOff ||
+                !certsQuery.data ||
+                (!canSubmit?.ok && !forceSubmit)
+              }
+              onClick={() => void onEmailSubmit(selected)}
             >
               {submitting ? (
                 <Loader2 className="size-4 animate-spin" />

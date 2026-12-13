@@ -1,3 +1,5 @@
+import type { ActivityNotifier } from "../../../shared/notify/activity-notifier";
+import { publicTokenGuard } from "../../organisation/adapters/organisation-pause";
 import { Router } from "express";
 import type { Authorizer } from "../../../security";
 import { createTrainingController } from "../controllers/training.controller";
@@ -26,6 +28,8 @@ import { createTrainingSettingsRepository } from "../repositories/training-setti
 import { createTrainingService } from "../services/training.service";
 
 export type TrainingRouterDeps = {
+  /** Notifications for completed actions (L26). */
+  activity?: ActivityNotifier;
   authorizer: Authorizer;
   clientUrl: string;
   tokenSecret: string;
@@ -49,6 +53,7 @@ export function createTrainingModule(deps: TrainingRouterDeps): {
   const sessions = createTrainingSessionRepository();
 
   const service = createTrainingService({
+    ...(deps.activity ? { activity: deps.activity } : {}),
     settings,
     competencies,
     roles,
@@ -130,6 +135,7 @@ export function createTrainingModule(deps: TrainingRouterDeps): {
   router.get("/competent", controller.competent);
 
   // Public self-service
+  router.param("token", publicTokenGuard);
   router.get("/public/self/:token", controller.getSelfView);
   router.post("/public/self/:token/acknowledge", controller.selfAcknowledge);
   router.post("/public/self/:token/upload", controller.selfUpload);

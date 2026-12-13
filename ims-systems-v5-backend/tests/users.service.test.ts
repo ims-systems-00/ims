@@ -88,7 +88,6 @@ describe("UsersService", () => {
       updateSignature: vi.fn(),
       addLocation: vi.fn(),
       removeLocation: vi.fn(),
-      softDelete: vi.fn(),
       setAccessPolicies: vi.fn(),
     };
     memberships = {
@@ -258,37 +257,6 @@ describe("UsersService", () => {
     );
     expect(result.name).toBe("Ada Byron");
     expect(authorizer.allow).not.toHaveBeenCalled();
-  });
-
-  it("soft-deletes by anonymising and clearing access policies", async () => {
-    const user = makeUser({
-      accessPolicies: [{ groupId: "g1" }],
-    });
-    vi.mocked(repository.findById).mockResolvedValue(user);
-    vi.mocked(repository.softDelete).mockResolvedValue({
-      ...user,
-      systemAccess: { ...user.systemAccess, status: "Deactivated" },
-      deletedAt: new Date(),
-    });
-
-    await service().softDelete(DEV_STUB_IDENTITY, user.id);
-
-    expect(repository.softDelete).toHaveBeenCalledWith(
-      user.id,
-      expect.objectContaining({
-        email: `(${user.id}) [${user.email}] (Deactivated)`,
-        name: "Ada Lovelace (Deactivated)",
-      })
-    );
-    expect(sessions.clearSessionsForUser).toHaveBeenCalledWith(user.id);
-  });
-
-  it("blocks self soft-delete", async () => {
-    const self = makeUser({ email: DEV_STUB_IDENTITY.email! });
-    vi.mocked(repository.findById).mockResolvedValue(self);
-    await expect(
-      service().softDelete(DEV_STUB_IDENTITY, self.id)
-    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it("changes password and marks system password blocked", async () => {
@@ -485,7 +453,7 @@ describe("UsersService", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("blocks removing a Super Admin", async () => {
+  it("removes a Super Admin when another Super Admin remains", async () => {
     const user = makeUser();
     vi.mocked(repository.findById).mockResolvedValue(user);
     vi.mocked(memberships.findByOrganizationAndUser).mockResolvedValue({
@@ -495,10 +463,8 @@ describe("UsersService", () => {
     });
     vi.mocked(memberships.countByRole!).mockResolvedValue(2);
 
-    await expect(
-      service().removeFromOrganisation(DEV_STUB_IDENTITY, user.id)
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    expect(memberships.deleteByUserAndOrg).not.toHaveBeenCalled();
+    await service().removeFromOrganisation(DEV_STUB_IDENTITY, user.id);
+    expect(memberships.deleteByUserAndOrg).toHaveBeenCalled();
   });
 
   it("blocks removing the last Super Admin", async () => {

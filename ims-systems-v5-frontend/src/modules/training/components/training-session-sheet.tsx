@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { askConfirm } from "@/shared/components/confirm-store";
 import { FileText, Mail, Pencil, Trash2, XCircle } from "lucide-react";
 import { FileDropZone } from "@/modules/files";
 import { AppSheet } from "@/shared/components/app-sheet";
@@ -6,6 +7,7 @@ import { FormField, FormSection } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { SheetPanelTabs } from "@/modules/activities";
 import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import {
   useAddSessionAttachmentMutation,
   useCancelSessionMutation,
@@ -16,6 +18,7 @@ import {
   usePeopleQuery,
   useRemoveSessionAttachmentMutation,
   useSessionQuery,
+  useTrainingGapsQuery,
   useTrainingSettingsQuery,
   useUpdateSessionMutation,
 } from "../hooks/use-training";
@@ -23,7 +26,7 @@ import {
   encodeTrainingFileId,
   openTrainingEvidence,
 } from "../lib/file-id";
-import { formatDate, todayIso } from "../lib/training-display";
+import { formatDate, nextWorkingDaySlot } from "../lib/training-display";
 import { sessionFormSchema } from "../schemas";
 import type {
   CreateSessionInput,
@@ -64,8 +67,8 @@ export function TrainingSessionSheet({
 }: TrainingSessionSheetProps) {
   const [tab, setTab] = useState("details");
   const [cid, setCid] = useState("");
-  const [date, setDate] = useState(todayIso());
-  const [time, setTime] = useState("09:00");
+  const [date, setDate] = useState(() => nextWorkingDaySlot().date);
+  const [time, setTime] = useState(() => nextWorkingDaySlot().time);
   const [duration, setDuration] = useState(120);
   const [location, setLocation] = useState("");
   const [trainer, setTrainer] = useState("");
@@ -83,6 +86,7 @@ export function TrainingSessionSheet({
   const compsQuery = useCompetenciesQuery();
   const peopleQuery = usePeopleQuery({ status: "Active" });
   const settingsQuery = useTrainingSettingsQuery();
+  const gapsQuery = useTrainingGapsQuery();
   const createMutation = useCreateSessionMutation();
   const updateMutation = useUpdateSessionMutation(sessionId ?? "");
   const completeMutation = useCompleteSessionMutation();
@@ -96,23 +100,49 @@ export function TrainingSessionSheet({
   );
 
   const session = sessionQuery.data;
-  const comps = (compsQuery.data ?? []).filter((c) => !c.archived);
-  const people = peopleQuery.data ?? [];
-  const providers = settingsQuery.data?.providers ?? [];
+  const comps = useMemo(
+    () => (compsQuery.data ?? []).filter((c) => !c.archived),
+    [compsQuery.data]
+  );
+  const people = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data]);
+  const providers = useMemo(
+    () => settingsQuery.data?.providers ?? [],
+    [settingsQuery.data?.providers]
+  );
 
   useEffect(() => {
     if (open) setTab("details");
   }, [open, sessionId]);
 
+  // Initialise the form once per opening (L18). Before, this ran on every
+  // render (new draft / comps / providers arrays) and on every 20 s refetch,
+  // so ticks, the note and the date snapped back as soon as they changed.
+  // View mode follows the saved record; edit and create keep what is typed.
+  const initKey = !open
+    ? null
+    : mode === "create"
+      ? `create|${draft?.cid ?? ""}|${(draft?.attendees ?? []).join(",")}`
+      : session
+        ? `${mode}|${session.id}|${mode === "view" ? session.updatedAt : ""}`
+        : null;
+  const initialisedFor = useRef<string | null>(null);
+
   useEffect(() => {
+    if (!open) {
+      initialisedFor.current = null;
+      return;
+    }
+    if (!initKey || initialisedFor.current === initKey) return;
+    initialisedFor.current = initKey;
     if (mode === "create") {
-      setCid(draft?.cid ?? comps[0]?.id ?? "");
-      setDate(todayIso());
-      setTime("09:00");
+      const slot = nextWorkingDaySlot();
+      setCid(draft?.cid ?? "");
+      setDate(slot.date);
+      setTime(slot.time);
       setDuration(120);
       setLocation("");
       setTrainer("");
-      setProvider(providers[0] ?? "");
+      setProvider("");
       setCost("0");
       setNote("");
       setAttendees(draft?.attendees ?? []);
@@ -129,9 +159,21 @@ export function TrainingSessionSheet({
     setCost(String(session.cost ?? 0));
     setNote(session.note || "");
     setAttendees(session.attendees || []);
-  }, [session, mode, draft, comps, providers]);
+  }, [open, initKey, mode, draft, session]);
 
+  // Defaults that arrive after opening fill only fields still left blank.
+  useEffect(() => {
+    if (!open || mode !== "create") return;
+    if (comps[0]) setCid((current) => current || comps[0]!.id);
+  }, [open, mode, comps]);
+  useEffect(() => {
+    if (!open || mode !== "create") return;
+    if (providers[0]) setProvider((current) => current || providers[0]!);
+  }, [open, mode, providers]);
+
+  const action = useSheetAction();
   const pending =
+    action.pending ||
     createMutation.isPending ||
     updateMutation.isPending ||
     completeMutation.isPending ||
@@ -171,58 +213,98 @@ export function TrainingSessionSheet({
     };
   }
 
+  function plural(n: number, one: string, many: string): string | undefined {
+    if (n <= 0) return undefined;
+    return `${n} ${n === 1 ? one : many}`;
+  }
+
   async function handleSave() {
     const body = buildBody();
     if (!body) return;
-    try {
-      if (mode === "create") {
-        await createMutation.mutateAsync(body as CreateSessionInput);
-        notify.success("Session planned");
-        onOpenChange(false);
-      } else {
-        await updateMutation.mutateAsync(body);
-        notify.success("Session updated");
-        onModeChange("view");
-      }
-    } catch (error) {
-      notify.fromError(error, "Unable to save session");
+    if (mode === "create") {
+      const ids = body.attendees ?? [];
+      const count = ids.length;
+      const withAccount = people.filter((p) => ids.includes(p.id) && p.userId).length;
+      await action.run("training.session", {
+        save: () => createMutation.mutateAsync(body as CreateSessionInput),
+        record: {
+          title: comps.find((c) => c.id === body.cid)?.name ?? "Session",
+          count: `${count} ${count === 1 ? "person" : "people"} on ${formatDate(body.date ?? "")}`,
+          date: formatDate(body.date ?? ""),
+          attendees: plural(withAccount, "attendee", "attendees"),
+        },
+        close: () => onOpenChange(false),
+        errorMessage: "Unable to save session",
+      });
+      return;
     }
+    await action.run("training.session.update", {
+      save: () => updateMutation.mutateAsync(body),
+      close: () => onModeChange("view"),
+      errorMessage: "Unable to save session",
+    });
   }
+
+  const sessionTitle = session
+    ? `${comps.find((c) => c.id === session.cid)?.name ?? "Session"} on ${formatDate(session.date)}`
+    : undefined;
 
   async function handleInvite() {
     if (!sessionId) return;
-    try {
-      await inviteMutation.mutateAsync({ id: sessionId });
-      notify.success("Invitations sent");
-    } catch (error) {
-      notify.fromError(error, "Unable to send invites");
-    }
+    await action.run("training.session.invite", {
+      save: () =>
+        inviteMutation.mutateAsync({ id: sessionId }) as Promise<{
+          results?: { status: string }[];
+        }>,
+      fromSaved: (saved) => {
+        const results = saved?.results ?? [];
+        const by = (status: string) => results.filter((r) => r.status === status).length;
+        return {
+          sent: plural(by("sent"), "person was", "people were"),
+          noEmail: plural(by("no-email"), "person", "people"),
+          failed: plural(by("error"), "invite", "invites"),
+        };
+      },
+      subtitle: sessionTitle,
+      errorMessage: "Unable to send invites",
+    });
   }
 
   async function handleComplete() {
     if (!sessionId) return;
-    if (!window.confirm("Complete this session and write Pass records?")) return;
-    try {
-      await completeMutation.mutateAsync({ id: sessionId });
-      notify.success("Session completed");
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to complete session");
-    }
+    const total = session?.attendees.length ?? 0;
+    await action.run("training.session.complete", {
+      save: () =>
+        completeMutation.mutateAsync({ id: sessionId }) as Promise<{
+          records?: unknown[];
+        }>,
+      fromSaved: (saved) => {
+        const written = saved?.records?.length ?? 0;
+        return {
+          records: plural(written, "training record was", "training records were"),
+          absent: plural(Math.max(0, total - written), "person was", "people were"),
+        };
+      },
+      subtitle: sessionTitle,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to complete session",
+    });
   }
 
   async function handleCancel() {
     if (!sessionId) return;
-    try {
-      await cancelMutation.mutateAsync({
-        id: sessionId,
-        reason: cancelReason.trim() || undefined,
-      });
-      notify.success("Session cancelled");
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to cancel session");
-    }
+    const reason = cancelReason.trim();
+    await action.run("training.session.cancel", {
+      save: () => cancelMutation.mutateAsync({ id: sessionId, reason: reason || undefined }),
+      record: {
+        title: comps.find((c) => c.id === session?.cid)?.name ?? "The session",
+        date: session ? formatDate(session.date) : undefined,
+        reason: reason || undefined,
+      },
+      subtitle: sessionTitle,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to cancel session",
+    });
   }
 
   async function handleUpload(
@@ -255,13 +337,39 @@ export function TrainingSessionSheet({
     attachmentId: string
   ) {
     if (!sessionId) return;
-    if (!window.confirm("Remove this file from the session?")) return;
+    if (
+      !(await askConfirm({
+        title: "Remove this file from the session?",
+        description: "The file is taken off the session for everyone.",
+        confirmLabel: "Remove file",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await removeAttachmentMutation.mutateAsync({ kind, attachmentId });
       notify.success("File removed");
     } catch (error) {
       notify.fromError(error, "Unable to remove file");
     }
+  }
+
+  // Everyone whose competency for the chosen course is expired, due or missing.
+  const dueForCourse = useMemo(() => {
+    const active = new Set(people.map((p) => p.id));
+    return [
+      ...new Set(
+        (gapsQuery.data ?? [])
+          .filter((g) => g.cid === cid && ["over", "soon", "none"].includes(g.st))
+          .map((g) => g.personId)
+          .filter((id) => active.has(id))
+      ),
+    ];
+  }, [gapsQuery.data, cid, people]);
+  const dueNotTicked = dueForCourse.filter((id) => !attendees.includes(id));
+
+  function selectEveryoneDue() {
+    setAttendees((prev) => [...new Set([...prev, ...dueForCourse])]);
   }
 
   function toggleAttendee(id: string) {
@@ -472,6 +580,18 @@ export function TrainingSessionSheet({
                 />
               </FormField>
               <FormField label="Attendees">
+                {dueNotTicked.length ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mb-2"
+                    disabled={pending}
+                    onClick={selectEveryoneDue}
+                  >
+                    Select everyone due ({dueNotTicked.length})
+                  </Button>
+                ) : null}
                 <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-border-subtle p-2">
                   {people.map((p) => (
                     <label
@@ -498,7 +618,11 @@ export function TrainingSessionSheet({
                   disabled={pending}
                   onClick={() => void handleSave()}
                 >
-                  {mode === "create" ? "Plan session" : "Save"}
+                  {action.pending
+                    ? "Saving…"
+                    : mode === "create"
+                      ? "Plan session"
+                      : "Save"}
                 </Button>
                 {mode === "edit" ? (
                   <Button

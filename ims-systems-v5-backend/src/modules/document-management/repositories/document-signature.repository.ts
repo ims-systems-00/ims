@@ -1,4 +1,7 @@
-import { getDocumentSignatureModel } from "./document-signature.model";
+import {
+  getDocumentSignatureModel,
+  signatureIntegrityErrors,
+} from "./document-signature.model";
 import type {
   DocumentSignature,
   SignatureLocation,
@@ -24,6 +27,16 @@ function toDomain(doc: Record<string, unknown>): DocumentSignature {
     jobTitle: d.jobTitle,
     organisation: d.organisation,
     signedCopy: d.signedCopy,
+    documentVersion: d.documentVersion ?? null,
+    documentFileKey: d.documentFileKey ?? null,
+    signedDocumentVersion: d.signedDocumentVersion ?? null,
+    signedDocumentFileKey: d.signedDocumentFileKey ?? null,
+    documentHash: d.documentHash ?? null,
+    sourceFileHash: d.sourceFileHash ?? null,
+    signedFromPdfCopy: d.signedFromPdfCopy ?? null,
+    signedCopyHash: d.signedCopyHash ?? null,
+    signer: d.signer ?? null,
+    legacySource: d.legacySource ?? null,
     lastOpenedAt: d.lastOpenedAt ?? null,
     signedAt: d.signedAt ?? null,
     createdBy: d.createdBy,
@@ -89,6 +102,13 @@ export function createDocumentSignatureStore() {
       id: string,
       patch: Partial<DocumentSignature>
     ): Promise<DocumentSignature | null> {
+      // findOneAndUpdate skips schema hooks: check the merged record here.
+      const current = await Model.findOne({ _id: id, organizationId }).lean();
+      if (!current) return null;
+      const errors = signatureIntegrityErrors({ ...current, ...patch });
+      if (errors.length > 0) {
+        throw new Error(`Invalid signature record: ${errors.join("; ")}`);
+      }
       const doc = await Model.findOneAndUpdate(
         { _id: id, organizationId },
         { $set: patch },

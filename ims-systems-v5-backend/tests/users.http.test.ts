@@ -239,32 +239,18 @@ describe("Users HTTP", () => {
     expect(removed.body.data.locations).toHaveLength(0);
   });
 
-  it("DELETE soft-deletes and anonymises the user", async () => {
-    const user = await seedUser({ email: "gone@example.com" });
+  it("has no DELETE route: users can never be deleted", async () => {
+    const user = await seedUser({ email: "stays@example.com" });
 
     const response = await request(ctx!.app).delete(
       `/api/v1/users/${user.id}`
     );
-    expect(response.status).toBe(200);
-
-    const classified = await request(ctx!.app).get(
-      `/api/v1/users/${user.id}/classified-info`
-    );
-    expect(classified.status).toBe(404);
+    expect(response.status).toBe(404);
 
     const raw = await getUserModel().findById(user.id).lean();
-    expect(raw?.systemAccess?.status).toBe("Deactivated");
-    expect(raw?.deletedAt).toBeTruthy();
-    expect(raw?.email).toContain("(Deactivated)");
-    expect(raw?.accessPolicies).toEqual([]);
-  });
-
-  it("DELETE own account is forbidden", async () => {
-    const self = await seedUser({ email: DEV_STUB_IDENTITY.email! });
-    const response = await request(ctx!.app).delete(
-      `/api/v1/users/${self.id}`
-    );
-    expect(response.status).toBe(403);
+    expect(raw).not.toBeNull();
+    expect(raw?.email).toBe("stays@example.com");
+    expect(raw?.deletedAt ?? null).toBeNull();
   });
 
   it("POST ownership-checks returns stub result", async () => {

@@ -22,7 +22,13 @@ const checkBodySchema = z.object({
  * AuthZ introspection for the SPA (nav + AuthzClient).
  * Mounted at /api/v1/security
  */
-export function createSecurityRouter(authorizer: Authorizer): Router {
+export function createSecurityRouter(
+  authorizer: Authorizer,
+  options: {
+    /** Capabilities decided outside OpenFGA (e.g. activity-log:read by role, N1). */
+    extraCapabilities?: (identity: { subjectId: string; organizationId: string }) => Promise<string[]>;
+  } = {}
+): Router {
   const router = Router();
 
   router.post("/check", async (req, res, next) => {
@@ -72,6 +78,12 @@ export function createSecurityRouter(authorizer: Authorizer): Router {
             permissions.push(`${resourceType}:${action}`);
           }
         }
+      }
+
+      if (options.extraCapabilities) {
+        permissions.push(
+          ...(await options.extraCapabilities({ subjectId: req.identity.subjectId, organizationId }))
+        );
       }
 
       sendSuccess(res, { permissions }, 200, req.correlationId);

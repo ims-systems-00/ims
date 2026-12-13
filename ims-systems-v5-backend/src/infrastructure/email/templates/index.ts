@@ -111,7 +111,7 @@ export {
 } from "./branding";
 
 export type RenderEmailOptions = {
-  /** When omitted, iMS Systems default branding is used. */
+  /** When omitted, iMS OS default branding is used. */
   branding?: EmailBranding;
 };
 
@@ -128,6 +128,7 @@ export type EmailTemplateDataMap = {
     role: string;
     acceptUrl: string;
     expiresAt: Date;
+    accessExpiresAt?: Date | null;
   };
   welcome: { name: string; includeServiceCharter?: boolean };
   "access-revoked": { name: string };
@@ -157,6 +158,7 @@ export type EmailTemplateDataMap = {
   "document-authorisation-requested": {
     documentName: string;
     reference?: string;
+    retrospective?: boolean;
     viewUrl?: string;
   };
   "document-signature-requested": {

@@ -121,3 +121,11 @@ export class DevAllRisksListScopeAdapter implements RiskListScopePort {
     return { mode: "all" };
   }
 }
+
+/**
+ * Inventory (NE-) equipment a risk may name as "Related equipment" (R7).
+ * Absent in unit tests: any id is accepted.
+ */
+export type RiskEquipmentLookupPort = {
+  exists(organizationId: string, assetId: string): Promise<boolean>;
+};

@@ -72,3 +72,74 @@ export function verifyAliceCitations(
     sanitizedText: `${answer.trim()}${note}`,
   };
 }
+
+// ── Document quotes and citation locations ──────────────────────────────────
+
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[‘’ʼ`]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[^a-z0-9%£$€'".,:;/-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const MIN_QUOTE_CHARS = 15;
+
+export type QuoteVerifyResult = {
+  text: string;
+  unverifiedQuotes: string[];
+  unverifiedCites: string[];
+};
+
+/**
+ * Every quoted phrase (“…” / "…" / > blockquote) must appear word-for-word
+ * in a passage the tools returned; otherwise quotation marks are removed
+ * and a note is added. Every [… § … / p.N] location label must be one the
+ * tools produced; otherwise only its reference is kept.
+ */
+export function verifyAliceQuotes(
+  answer: string,
+  passages: string[],
+  citeLabels: string[]
+): QuoteVerifyResult {
+  const corpus = norm(passages.join("\n"));
+  const unverifiedQuotes: string[] = [];
+  const inCorpus = (q: string) => corpus.includes(norm(q).replace(/^["']|["']$/g, ""));
+
+  let text = answer.replace(/(“([^”\n]{15,600})”|"([^"\n]{15,600})")/g, (match, _all, a, b) => {
+    const inner = String(a ?? b ?? "");
+    if (inner.length < MIN_QUOTE_CHARS || /^https?:/.test(inner) || inCorpus(inner)) return match;
+    unverifiedQuotes.push(inner);
+    return inner;
+  });
+
+  text = text
+    .split("\n")
+    .map((line) => {
+      const m = line.match(/^>\s?(.*)$/);
+      if (!m) return line;
+      const inner = m[1]!.replace(/^\*|\*$/g, "").trim();
+      if (inner.length < MIN_QUOTE_CHARS || inCorpus(inner)) return line;
+      unverifiedQuotes.push(inner);
+      return inner;
+    })
+    .join("\n");
+
+  const known = new Set(citeLabels.map(norm));
+  const unverifiedCites: string[] = [];
+  text = text.replace(/\[([^\]\n]{3,160})\]/g, (match, inner: string, offset: number, whole: string) => {
+    if (whole[offset + match.length] === "(") return match; // Markdown link text.
+    if (!/§|\bp{1,2}\.\s?\d/.test(inner)) return match;
+    const n = norm(inner);
+    if (known.has(n) || [...known].some((k) => k.startsWith(n) || n.startsWith(k))) return match;
+    unverifiedCites.push(inner);
+    const ref = inner.match(/\b[A-Z]{2,6}-[\w.-]+/);
+    return ref ? `[${ref[0]}]` : "";
+  });
+
+  if (unverifiedQuotes.length) {
+    text = `${text.trim()}\n\n_Note: ${unverifiedQuotes.length === 1 ? "one quoted phrase" : `${unverifiedQuotes.length} quoted phrases`} could not be matched word-for-word to the document text, so ${unverifiedQuotes.length === 1 ? "it is" : "they are"} shown as a paraphrase. Check the cited document for the exact wording._`;
+  }
+  return { text, unverifiedQuotes, unverifiedCites };
+}

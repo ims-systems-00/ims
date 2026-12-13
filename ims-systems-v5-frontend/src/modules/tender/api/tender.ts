@@ -14,7 +14,11 @@ import type {
   SetPricingInput,
   StandaloneDraftInput,
   SubmitInput,
+  TenderAliceBidResult,
+  TenderAliceBidTask,
   TenderCaseStudy,
+  TenderFlags,
+  TenderGap,
   TenderCertificate,
   TenderDraftResult,
   TenderFacts,
@@ -32,6 +36,7 @@ import type {
   TenderSettings,
   TenderSettingsResponse,
   TenderStats,
+  TenderSubmissionPreview,
   TenderSubmissionResult,
   UpdateBidInput,
   UpdateTenderSettingsInput,
@@ -325,8 +330,8 @@ export function deleteTenderQuestionnaire(
 export function addTenderDocument(
   id: string,
   body: AddDocumentInput
-): Promise<TenderQuestionnaire> {
-  return apiRequest<TenderQuestionnaire>(
+): Promise<unknown> {
+  return apiRequest(
     `/tender/questionnaires/${id}/documents`,
     { method: "POST", body }
   );
@@ -345,8 +350,8 @@ export function assessTenderRequirement(
 
 export function autoAssessTenderRequirements(
   id: string
-): Promise<TenderQuestionnaire> {
-  return apiRequest<TenderQuestionnaire>(
+): Promise<unknown> {
+  return apiRequest(
     `/tender/questionnaires/${id}/requirements/assess`,
     { method: "POST", body: {} }
   );
@@ -369,8 +374,8 @@ export function getTenderGate(id: string): Promise<TenderGateResponse> {
 export function draftTenderQuestionnaire(
   id: string,
   body: DraftQuestionnaireInput = {}
-): Promise<TenderQuestionnaire> {
-  return apiRequest<TenderQuestionnaire>(
+): Promise<{ drafted: number }> {
+  return apiRequest<{ drafted: number }>(
     `/tender/questionnaires/${id}/draft`,
     { method: "POST", body }
   );
@@ -400,10 +405,27 @@ export function acceptTenderAnswer(
 export function approveTenderAnswers(
   id: string,
   body: ApproveInput = {}
-): Promise<TenderQuestionnaire> {
-  return apiRequest<TenderQuestionnaire>(
+): Promise<{ approved: number; skipped: number }> {
+  return apiRequest<{ approved: number; skipped: number }>(
     `/tender/questionnaires/${id}/approve`,
     { method: "POST", body }
+  );
+}
+
+export function previewTenderSubmission(
+  id: string,
+  certificateIds?: string[]
+): Promise<TenderSubmissionPreview> {
+  return apiRequest<TenderSubmissionPreview>(
+    `/tender/questionnaires/${id}/preview`,
+    { method: "POST", body: { certificateIds } }
+  );
+}
+
+export function releaseTenderSend(id: string): Promise<TenderQuestionnaire> {
+  return apiRequest<TenderQuestionnaire>(
+    `/tender/questionnaires/${id}/release-send`,
+    { method: "POST", body: {} }
   );
 }
 
@@ -501,6 +523,39 @@ export async function downloadTenderAuditorPack(
   triggerDownload(blob, "tender-auditor-pack.html");
 }
 
+/** Base64 grows by a third and the API accepts 1 MB of JSON. */
+const INLINE_LIMIT_BYTES = 600 * 1024;
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+/** Files the backend can read into questions and requirements. */
+export const TENDER_READABLE_FILES = ".xlsx,.xlsm,.docx,.pdf,.csv,.txt";
+
+/** Send small files inline; put larger ones in storage and pass the key. */
+export async function prepareTenderFile(
+  file: File
+): Promise<{ name: string; data?: string; storageKey?: string }> {
+  if (file.size > MAX_FILE_BYTES) throw new Error("File is larger than 25 MB");
+  if (file.size <= INLINE_LIMIT_BYTES) {
+    return { name: file.name, data: await readFileAsBase64(file) };
+  }
+  const contentType = file.type || "application/octet-stream";
+  const { url, storageInfo } = await createTenderFileUploadUrl({
+    fileName: file.name,
+    contentType,
+    fileSize: file.size,
+  });
+  if (url.startsWith("memory://")) {
+    throw new Error("File storage is not set up, so large files cannot be read");
+  }
+  const response = await fetch(url, {
+    method: "PUT",
+    body: file,
+    headers: { "Content-Type": contentType },
+  });
+  if (!response.ok) throw new Error(`File upload failed (${response.status})`);
+  return { name: file.name, storageKey: storageInfo.Key || storageInfo.key };
+}
+
 /** Read a File as base64 (no data: prefix). */
 export function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -513,4 +568,36 @@ export function readFileAsBase64(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error ?? new Error("Read failed"));
     reader.readAsDataURL(file);
   });
+}
+
+/* ---------------- Tender v2 (N4) ---------------- */
+
+export function getTenderFlags(options: { classic?: boolean } = {}): Promise<TenderFlags> {
+  return apiRequest<TenderFlags>(`/tender/flags${options.classic ? "?classic=1" : ""}`);
+}
+
+export function signOffTender(id: string, body: { note?: string } = {}): Promise<TenderQuestionnaire> {
+  return apiRequest<TenderQuestionnaire>(`/tender/questionnaires/${id}/sign-off`, { method: "POST", body });
+}
+
+export function withdrawTenderSignOff(id: string): Promise<TenderQuestionnaire> {
+  return apiRequest<TenderQuestionnaire>(`/tender/questionnaires/${id}/sign-off`, { method: "DELETE" });
+}
+
+export function listTenderGaps(id: string): Promise<{ items: TenderGap[] }> {
+  return apiRequest<{ items: TenderGap[] }>(`/tender/questionnaires/${id}/gaps`);
+}
+
+export function makeTenderGapTask(
+  id: string,
+  body: { key: string; assigneeId?: string | null }
+): Promise<{ gap: TenderGap; taskId: string; created: boolean }> {
+  return apiRequest(`/tender/questionnaires/${id}/gaps/task`, { method: "POST", body });
+}
+
+export function runTenderAliceBid<K extends TenderAliceBidTask>(
+  id: string,
+  task: K
+): Promise<TenderAliceBidResult[K]> {
+  return apiRequest<TenderAliceBidResult[K]>(`/tender/questionnaires/${id}/alice/${task}`, { method: "POST" });
 }

@@ -5,6 +5,7 @@
 
 import OpenAI from "openai";
 import { AppError } from "../../../shared";
+import { buildModelParams } from "../lib/model-params";
 import type { AiGptPort } from "../ports";
 import type {
   GptCompleteTurnInput,
@@ -75,7 +76,28 @@ function toAgentMessages(
   });
 }
 
+function truncatedError(): AppError {
+  return new AppError({
+    message:
+      "Alice's response was cut off because it reached the length limit. Please try again.",
+    statusCode: 502,
+    code: "AI_RESPONSE_TRUNCATED",
+  });
+}
+
+function assertCompleteText(hasText: boolean, finishReason: string | null): void {
+  if (finishReason === "length") throw truncatedError();
+  if (!hasText) {
+    throw new AppError({
+      message: "Alice returned an empty response. Please try again.",
+      statusCode: 502,
+      code: "AI_EMPTY_RESPONSE",
+    });
+  }
+}
+
 function mapProviderError(error: unknown, providerLabel: string): never {
+  if (error instanceof AppError) throw error;
   const err = error as {
     status?: number;
     code?: string;
@@ -125,6 +147,12 @@ function mapProviderError(error: unknown, providerLabel: string): never {
   });
 }
 
+/** Provider error: the model called a tool although tool_choice was "none". */
+export function isToolChoiceNoneViolation(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /tool[_ ]choice is none/i.test(message) && /called a tool/i.test(message);
+}
+
 export function createOpenAiGptAdapter(
   options: OpenAiGptAdapterOptions
 ): AiGptPort {
@@ -140,6 +168,13 @@ export function createOpenAiGptAdapter(
     (providerLabel === "groq" ? DEFAULT_GROQ_MODEL : DEFAULT_OPENAI_MODEL);
   const maxTokens = options.maxTokens ?? 2550;
   const temperature = options.temperature ?? 0.2;
+  const modelParams = (input: { maxTokens?: number; temperature?: number }) =>
+    buildModelParams({
+      model,
+      providerLabel,
+      maxTokens: input.maxTokens ?? maxTokens,
+      temperature: input.temperature ?? temperature,
+    });
 
   return {
     async streamText(input, onChunk, signal) {
@@ -148,18 +183,23 @@ export function createOpenAiGptAdapter(
           {
             model,
             messages: toChatMessages(input),
-            max_tokens: input.maxTokens ?? maxTokens,
-            temperature,
+            ...modelParams({ maxTokens: input.maxTokens }),
             stream: true,
           },
           { signal }
         );
 
+        let hasText = false;
+        let finishReason: string | null = null;
         for await (const part of stream) {
           if (signal?.aborted) break;
-          const text = part.choices[0]?.delta?.content ?? "";
+          const choice = part.choices[0];
+          finishReason = choice?.finish_reason ?? finishReason;
+          const text = choice?.delta?.content ?? "";
+          if (text.trim()) hasText = true;
           if (text) onChunk(text);
         }
+        if (!signal?.aborted) assertCompleteText(hasText, finishReason);
       } catch (error) {
         if (signal?.aborted) return;
         mapProviderError(error, providerLabel);
@@ -171,10 +211,12 @@ export function createOpenAiGptAdapter(
         const completion = await client.chat.completions.create({
           model,
           messages: toChatMessages(input),
-          max_tokens: input.maxTokens ?? maxTokens,
-          temperature,
+          ...modelParams({ maxTokens: input.maxTokens }),
         });
-        return completion.choices[0]?.message?.content ?? "";
+        const choice = completion.choices[0];
+        const text = choice?.message?.content ?? "";
+        assertCompleteText(Boolean(text.trim()), choice?.finish_reason ?? null);
+        return text;
       } catch (error) {
         mapProviderError(error, providerLabel);
       }
@@ -182,21 +224,39 @@ export function createOpenAiGptAdapter(
 
     async completeTurn(input: GptCompleteTurnInput, signal?: AbortSignal) {
       try {
-        const completion = await client.chat.completions.create(
-          {
-            model,
-            messages: toAgentMessages(input.messages),
-            max_tokens: input.maxTokens ?? maxTokens,
-            temperature: input.temperature ?? temperature,
-            ...(input.tools?.length
-              ? {
-                  tools: input.tools,
-                  tool_choice: input.toolChoice ?? "auto",
-                }
-              : {}),
-          },
-          { signal }
-        );
+        const request = (withTools: boolean) =>
+          client.chat.completions.create(
+            {
+              model,
+              messages: withTools
+                ? toAgentMessages(input.messages)
+                : [
+                    ...toAgentMessages(input.messages),
+                    {
+                      role: "system" as const,
+                      content: "Answer now from the information above. Do not call any more tools.",
+                    },
+                  ],
+              ...modelParams(input),
+              ...(withTools && input.tools?.length
+                ? {
+                    tools: input.tools,
+                    tool_choice: input.toolChoice ?? "auto",
+                  }
+                : {}),
+            },
+            { signal }
+          );
+        let completion;
+        try {
+          completion = await request(true);
+        } catch (error) {
+          // Some providers (Groq) fail the request when the model calls a
+          // tool despite tool_choice "none". The final answer turn then runs
+          // once more without tools.
+          if (input.toolChoice !== "none" || !isToolChoiceNoneViolation(error)) throw error;
+          completion = await request(false);
+        }
 
         const choice = completion.choices[0];
         const message = choice?.message;
@@ -211,10 +271,25 @@ export function createOpenAiGptAdapter(
           })
         );
 
+        // Cut-off prose is still useful in chat; cut-off tool arguments or an
+        // empty reply are not.
+        if (
+          choice?.finish_reason === "length" &&
+          (toolCalls.length > 0 || !message?.content?.trim())
+        ) {
+          throw truncatedError();
+        }
+
         return {
           content: message?.content ?? null,
           toolCalls,
           finishReason: choice?.finish_reason ?? null,
+          usage: completion.usage
+            ? {
+                promptTokens: completion.usage.prompt_tokens ?? 0,
+                completionTokens: completion.usage.completion_tokens ?? 0,
+              }
+            : null,
         };
       } catch (error) {
         if (signal?.aborted) {

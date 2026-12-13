@@ -86,6 +86,11 @@ export type ListFunctionalUnitsParams = {
   pageSize?: number;
   search?: string;
   accessType?: AccessType;
+  /**
+   * "mine": only units whose records the caller can see. Forms that file a
+   * record into a unit use it, so nobody picks a unit that then hides it.
+   */
+  scope?: "mine";
 };
 
 export type UnitMember = {

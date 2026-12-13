@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Button } from "@/shared/components/ui/button";
+import { RecordAttachmentList } from "@/modules/files";
 import { UserDetailsSheet } from "@/modules/users";
 import { useUserQuery } from "@/modules/users/hooks/use-users";
 import { useFunctionalUnitQuery } from "@/modules/functional-units/hooks/use-functional-units";
@@ -59,8 +59,7 @@ function BusinessUnitLabel({ id }: { id?: string }) {
 
 type TaskDetailsProps = {
   task: Task;
-  onRemoveAttachment?: (attachmentId: string) => void;
-  removingAttachmentId?: string | null;
+  onRemoveAttachment?: (attachmentId: string) => Promise<void> | void;
 };
 
 /**
@@ -69,7 +68,6 @@ type TaskDetailsProps = {
 export function TaskDetails({
   task,
   onRemoveAttachment,
-  removingAttachmentId,
 }: TaskDetailsProps) {
   const [userSheetId, setUserSheetId] = useState<string | null>(null);
   const activity = [...task.activity].sort(
@@ -171,47 +169,14 @@ export function TaskDetails({
         <h3 className="ims-text-section border-b border-border-subtle pb-2">
           Attachments
         </h3>
-        {task.attachments.length === 0 ? (
-          <p className="ims-text-meta">No attachments.</p>
-        ) : (
-          <ul className="space-y-2">
-            {task.attachments.map((file) => (
-              <li
-                key={file.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border-subtle px-3 py-2 text-sm"
-              >
-                <div className="min-w-0">
-                  {file.url ? (
-                    <a
-                      href={file.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-medium underline-offset-2 hover:underline"
-                    >
-                      {file.fileName}
-                    </a>
-                  ) : (
-                    <span className="font-medium">{file.fileName}</span>
-                  )}
-                  <p className="ims-text-meta">
-                    Added {formatDate(file.uploadedAt)}
-                  </p>
-                </div>
-                {!isComplete && onRemoveAttachment ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={removingAttachmentId === file.id}
-                    onClick={() => onRemoveAttachment(file.id)}
-                  >
-                    {removingAttachmentId === file.id ? "Removing…" : "Remove"}
-                  </Button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
+        <RecordAttachmentList
+          attachments={task.attachments}
+          onRemove={
+            !isComplete && onRemoveAttachment
+              ? (file) => onRemoveAttachment(file.id)
+              : undefined
+          }
+        />
       </section>
 
       <section className="space-y-2">

@@ -74,7 +74,8 @@ function nextInvestigation(
   status: InvestigationStatus | undefined,
   rootCause: string | null | undefined,
   actorId: string,
-  now = new Date()
+  now = new Date(),
+  lessonsLearned?: string | null
 ): IncidentInvestigation {
   const next: IncidentInvestigation = { ...current };
   if (status !== undefined && status !== current.status) {
@@ -90,6 +91,7 @@ function nextInvestigation(
     }
   }
   if (rootCause !== undefined) next.rootCause = rootCause ?? undefined;
+  if (lessonsLearned !== undefined) next.lessonsLearned = lessonsLearned ?? undefined;
   return next;
 }
 
@@ -134,6 +136,8 @@ function formatDate(value: Date | null | undefined): string {
 }
 
 export type IncidentServiceDeps = {
+  /** Sequential per-org references (L16). Absent in unit tests: random fallback. */
+  references?: { next(organizationId: string): Promise<string> };
   repository: IncidentRepository;
   authorizer: Authorizer;
   notifications: IncidentNotificationPort;
@@ -298,7 +302,9 @@ export function createIncidentService(deps: IncidentServiceDeps) {
         ...input,
         title: input.title.trim(),
         description: input.description.trim(),
-        reference: nextReference(),
+        reference: deps.references
+          ? await deps.references.next(actor.organizationId)
+          : nextReference(),
         priority,
         privacy,
         raisedBy: actor.identity.subjectId,
@@ -372,7 +378,11 @@ export function createIncidentService(deps: IncidentServiceDeps) {
       const existing = await requireIncident(actor.organizationId, id);
       assertNotResolved(existing);
 
-      if (input.title !== undefined && isAuditSourced(existing)) {
+      if (
+        input.title !== undefined &&
+        input.title.trim() !== existing.title.trim() &&
+        isAuditSourced(existing)
+      ) {
         throw new ConflictError(
           "Title cannot be changed for audit-sourced incidents"
         );
@@ -416,12 +426,18 @@ export function createIncidentService(deps: IncidentServiceDeps) {
       if (input.incidentType !== undefined) patch.incidentType = input.incidentType;
       if (input.occurredOn !== undefined) patch.occurredOn = input.occurredOn;
       if (input.area !== undefined) patch.area = input.area;
-      if (input.investigationStatus !== undefined || input.rootCause !== undefined) {
+      if (
+        input.investigationStatus !== undefined ||
+        input.rootCause !== undefined ||
+        input.lessonsLearned !== undefined
+      ) {
         patch.investigation = nextInvestigation(
           existing.investigation,
           input.investigationStatus,
           input.rootCause,
-          actor.identity.subjectId
+          actor.identity.subjectId,
+          new Date(),
+          input.lessonsLearned
         );
         if (
           input.investigationStatus !== undefined &&
@@ -793,6 +809,19 @@ export function createIncidentService(deps: IncidentServiceDeps) {
         updatedBy: "system-compliance-mirror",
         updatedOn: new Date(),
       });
+    },
+
+    /** Counts for the sidebar, inside the caller's list scope. */
+    async navFacts(
+      identity: SecurityIdentity | null | undefined
+    ) {
+      const actor = requireOrgIdentity(identity);
+      await assertAllowed(actor.identity, "read");
+      const scope = await listScope.resolveScope({
+        organizationId: actor.organizationId,
+        subjectId: actor.identity.subjectId,
+      });
+      return repository.navFacts(actor.organizationId, scope);
     },
 
     async stats(

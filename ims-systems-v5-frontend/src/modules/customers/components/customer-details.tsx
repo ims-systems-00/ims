@@ -1,6 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import { FormField } from "@/shared/components/form-field";
-import { Button } from "@/shared/components/ui/button";
+import { useState, type ReactNode } from "react";
 import { notify } from "@/shared/lib/toast";
 import { UserDetailsSheet } from "@/modules/users";
 import { useUserQuery } from "@/modules/users/hooks/use-users";
@@ -11,7 +9,11 @@ import {
   useRemoveCustomerAttachmentMutation,
   useUpdateCustomerMutation,
 } from "../hooks/use-customers";
-import { attachmentFormSchema } from "../schemas";
+import {
+  AttachmentUploadButton,
+  RecordAttachmentList,
+  type UploadedAttachment,
+} from "@/modules/files";
 import type { Customer, CustomerAttachment } from "../types";
 import {
   CustomerStageBadge,
@@ -79,38 +81,18 @@ export function CustomerDetailsLoading() {
 
 export function CustomerDetails({ customer }: { customer: Customer }) {
   const [userSheetId, setUserSheetId] = useState<string | null>(null);
-  const [fileName, setFileName] = useState("");
-  const [url, setUrl] = useState("");
-  const [attachError, setAttachError] = useState<string | undefined>();
 
   const isLive = customer.stage === "Live";
   const overviewQuery = useCustomerOverviewQuery(customer.id, isLive);
   const updateMutation = useUpdateCustomerMutation(customer.id);
   const removeAttachment = useRemoveCustomerAttachmentMutation(customer.id);
 
-  async function handleAddAttachment(event: FormEvent) {
-    event.preventDefault();
-    const parsed = attachmentFormSchema.safeParse({
-      fileName,
-      url: url || undefined,
-    });
-    if (!parsed.success) {
-      setAttachError(parsed.error.issues[0]?.message ?? "Invalid attachment");
-      return;
-    }
-    setAttachError(undefined);
+  async function handleUploaded(files: UploadedAttachment[]) {
     try {
-      await updateMutation.mutateAsync({
-        attachments: [
-          {
-            fileName: parsed.data.fileName,
-            url: parsed.data.url || undefined,
-          },
-        ],
-      });
-      setFileName("");
-      setUrl("");
-      notify.success("Attachment added");
+      await updateMutation.mutateAsync({ attachments: files });
+      notify.success(
+        files.length === 1 ? "Attachment added" : `${files.length} attachments added`
+      );
     } catch (error) {
       notify.fromError(error, "Unable to add attachment");
     }
@@ -287,66 +269,17 @@ export function CustomerDetails({ customer }: { customer: Customer }) {
         <h3 className="ims-text-section border-b border-border-subtle pb-2">
           Attachments
         </h3>
-        {customer.attachments.length === 0 ? (
-          <p className="ims-text-meta">No attachments.</p>
-        ) : (
-          <ul className="space-y-2">
-            {customer.attachments.map((file) => (
-              <li
-                key={file.id}
-                className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{file.fileName}</p>
-                  {file.url ? (
-                    <a
-                      href={file.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="ims-text-meta underline-offset-2 hover:underline"
-                    >
-                      Open
-                    </a>
-                  ) : null}
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="text-destructive"
-                  disabled={removeAttachment.isPending}
-                  onClick={() => void handleRemoveAttachment(file)}
-                >
-                  Remove
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form className="space-y-2" onSubmit={(e) => void handleAddAttachment(e)}>
-          <FormField label="File name" required error={attachError}>
-            <input
-              className="ims-field"
-              value={fileName}
-              onChange={(event) => setFileName(event.target.value)}
-            />
-          </FormField>
-          <FormField label="URL">
-            <input
-              className="ims-field"
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              placeholder="https://"
-            />
-          </FormField>
-          <Button
-            type="submit"
-            size="sm"
-            disabled={updateMutation.isPending}
-          >
-            {updateMutation.isPending ? "Adding…" : "Add attachment"}
-          </Button>
-        </form>
+        <RecordAttachmentList
+          attachments={customer.attachments}
+          onRemove={(file) =>
+            handleRemoveAttachment(file as CustomerAttachment)
+          }
+        />
+        <AttachmentUploadButton
+          path="customers"
+          disabled={updateMutation.isPending}
+          onUploaded={handleUploaded}
+        />
       </section>
 
       <CustomerRelatedTasks

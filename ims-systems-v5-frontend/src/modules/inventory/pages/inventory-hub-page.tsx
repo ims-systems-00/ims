@@ -49,6 +49,8 @@ export function InventoryHubPage() {
   const createOpen = searchParams.get("create") === "1";
   const assetId = searchParams.get("asset");
   const sheetTab = searchParams.get("tab") || "details";
+  // The check the link is about (L3): the form opens on it, not the first type.
+  const sheetCheck = searchParams.get("check");
   const [editMode, setEditMode] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -77,6 +79,7 @@ export function InventoryHubPage() {
     params.delete("create");
     params.delete("asset");
     params.delete("tab");
+    params.delete("check");
     setEditMode(false);
     setSearchParams(params);
   }
@@ -88,15 +91,18 @@ export function InventoryHubPage() {
     params.set("create", "1");
     params.delete("asset");
     params.delete("tab");
+    params.delete("check");
     setSearchParams(params);
   }
 
-  function openAsset(id: string, tab = "details") {
+  function openAsset(id: string, tab = "details", check?: string) {
     setEditMode(false);
     const params = new URLSearchParams(paramsBase);
     params.delete("create");
     params.set("asset", id);
     params.set("tab", tab);
+    if (check) params.set("check", check);
+    else params.delete("check");
     setSearchParams(params);
   }
 
@@ -106,6 +112,7 @@ export function InventoryHubPage() {
     params.delete("create");
     params.delete("asset");
     params.delete("tab");
+    params.delete("check");
     setSearchParams(params);
   }
 
@@ -212,7 +219,7 @@ export function InventoryHubPage() {
       ) : null}
       {view === "schedule" ? (
         <InventorySchedulePanel
-          onOpenAsset={(id, tab) => openAsset(id, tab)}
+          onOpenAsset={(id, tab, check) => openAsset(id, tab, check)}
         />
       ) : null}
       {view === "labels" ? (
@@ -223,7 +230,7 @@ export function InventoryHubPage() {
       ) : null}
       {view === "disposals" ? (
         <InventoryDisposalsPanel
-          onOpenAsset={(id, tab) => openAsset(id, tab)}
+          onOpenAsset={(id, tab, check) => openAsset(id, tab, check)}
         />
       ) : null}
       {view === "compliance" ? <InventoryCompliancePanel /> : null}
@@ -237,6 +244,7 @@ export function InventoryHubPage() {
         mode={sheetMode}
         assetId={assetId}
         initialTab={sheetTab}
+        initialCheck={sheetCheck}
         onOpenChange={(next) => {
           if (!next) closeSheet();
         }}

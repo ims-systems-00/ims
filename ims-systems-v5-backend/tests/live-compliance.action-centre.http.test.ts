@@ -67,5 +67,32 @@ describe("Action centre HTTP", () => {
     expect(data.counts.total).toBe(data.items.length);
 
     expect((await request(ctx!.app).get("/api/v1/live-compliance/action-centre?scope=bad")).status).toBe(400);
+
+    // v2: the top issues, each with a guided fix and what is at stake.
+    const top = await request(ctx!.app).get("/api/v1/live-compliance/action-centre/top");
+    expect(top.status).toBe(200);
+    expect(top.body.data.scope).toBe("all");
+    expect(top.body.data.top.length).toBeGreaterThan(0);
+    expect(top.body.data.top.length).toBeLessThanOrEqual(3);
+    const cert = top.body.data.top.find((i: { module: string }) => i.module === "certificates");
+    expect(cert).toMatchObject({
+      fix: { kind: "certificate.renew", params: { name: "ISO 9001" } },
+      impact: { stake: "certification" },
+    });
+    expect(top.body.data.readiness[0]).toEqual(
+      expect.objectContaining({ standard: "ISO 9001", compliant: expect.any(Number), total: expect.any(Number) })
+    );
+
+    // Renew the certificate, then verify: the item is resolved.
+    await getTenderCertificateModel().updateOne(
+      { organizationId: DEV_STUB_ORGANIZATION_ID, entityId: "cert-iso9001" },
+      { $set: { expires: "2099-01-31" } }
+    );
+    const verify = await request(ctx!.app)
+      .post(`/api/v1/live-compliance/advice/${encodeURIComponent(cert.id)}/verify`)
+      .send({});
+    expect(verify.status).toBe(200);
+    expect(verify.body.data).toMatchObject({ outcome: "resolved", item: null });
+    expect(verify.body.data.readiness[0].standard).toBe("ISO 9001");
   });
 });

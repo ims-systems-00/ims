@@ -463,7 +463,7 @@ describe("InternalAuditsListPage", () => {
 
 describe("Audits navigation", () => {
   it("lists Internal and External under Audits", () => {
-    const audits = navigationSections[0]!.items.find(
+    const audits = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "audits"
     );
     expect(audits?.children?.map((c) => c.href)).toEqual([

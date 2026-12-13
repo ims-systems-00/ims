@@ -1,5 +1,10 @@
+import {
+  isOrganisationPaused,
+  isUserPaused,
+} from "../../modules/organisation/adapters/organisation-pause";
 import { createOrganisationMembershipRepository } from "../../modules/organisation/repositories/organisation-membership.repository";
 import { createOrganisationRepository } from "../../modules/organisation/repositories/organisation.repository";
+import { isMembershipAccessActive } from "../../modules/organisation/types";
 import { createUserRepository } from "../../modules/users/repositories/user.repository";
 import type {
   Auth0AuthenticatorLookups,
@@ -114,13 +119,17 @@ export function createMongoAuth0Lookups(): Auth0AuthenticatorLookups {
       };
     },
 
+    isUserPaused,
+
     async hasMembership(userId, organizationId) {
+      if (await isOrganisationPaused(organizationId)) return false;
       const membership = await memberships.findByUserAndOrg(
         userId,
         organizationId
       );
-      // Org-blocked members keep the row but must not bind that tenant.
-      return Boolean(membership) && membership!.accessStatus !== "Blocked";
+      // Org-blocked members — and members whose temporary access period has
+      // ended — keep the row but must not bind that tenant.
+      return Boolean(membership) && isMembershipAccessActive(membership!);
     },
   };
 }

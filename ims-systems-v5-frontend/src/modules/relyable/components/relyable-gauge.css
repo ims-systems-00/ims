@@ -1,0 +1,151 @@
+/* Relyable score gauge: sweep-in, count-up, then a calm living pulse. */
+
+.rly-gauge {
+  --rly-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rly-gauge-arc {
+  transition: stroke-dashoffset 1.4s var(--rly-ease);
+  animation: rly-arc-glow 2.8s ease-in-out 1.4s infinite;
+  filter: drop-shadow(0 2px 6px color-mix(in oklch, var(--primary) 28%, transparent));
+}
+
+/* Glowing node that rides the end of the arc. */
+.rly-gauge-tip {
+  transform-box: view-box;
+  transform-origin: 70px 70px;
+  transition: transform 1.4s var(--rly-ease);
+}
+
+.rly-gauge-tip-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0.35;
+  animation: rly-tip-pulse 1.4s ease-in-out infinite;
+}
+
+/* Soft rings radiating from the face. */
+.rly-gauge-halo {
+  position: absolute;
+  inset: 16%;
+  border-radius: 999px;
+  border: 2px solid var(--rly-from, var(--primary));
+  opacity: 0;
+  pointer-events: none;
+  animation: rly-halo 2.8s var(--rly-ease) 1.4s infinite;
+}
+
+.rly-gauge-halo.is-late {
+  animation-delay: 2.8s;
+}
+
+.rly-gauge-face {
+  animation: rly-breathe 2.8s ease-in-out 1.4s infinite;
+}
+
+.rly-gauge-score {
+  display: inline-block;
+  animation:
+    rly-score-in 0.7s var(--rly-ease) both,
+    rly-breathe 2.8s ease-in-out 1.4s infinite;
+}
+
+@keyframes rly-halo {
+  0% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+@keyframes rly-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+}
+
+@keyframes rly-tip-pulse {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes rly-arc-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 2px 6px color-mix(in oklch, var(--primary) 28%, transparent));
+  }
+  50% {
+    filter: drop-shadow(0 0 12px color-mix(in oklch, var(--rly-from, var(--primary)) 55%, transparent));
+  }
+}
+
+@keyframes rly-score-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rly-gauge *,
+  .rly-gauge-arc,
+  .rly-gauge-tip {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Forecast: dashed "ghost" panel with a slow sheen. */
+.ld-card.rly-forecast {
+  position: relative;
+  border: 1px dashed color-mix(in oklch, var(--info) 55%, transparent);
+}
+
+.rly-forecast::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    color-mix(in oklch, var(--info) 9%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  animation: rly-ghost 3.6s linear infinite;
+}
+
+@keyframes rly-ghost {
+  from {
+    background-position: 120% 0;
+  }
+
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rly-forecast::after {
+    animation: none;
+  }
+}

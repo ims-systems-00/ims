@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { registerMetricSource } from "@/shared/lib/metrics";
+import type { RiskStats } from "../types";
 import {
   acceptRisk,
   createRisk,
@@ -31,23 +33,41 @@ export const riskKeys = {
   stats: () => [...riskKeys.all, "stats"] as const,
 };
 
+// Starts the refetches without waiting (L20): the save resolves as soon as
+// the server confirms, so panels close at once.
 async function invalidateRiskQueries(
   queryClient: ReturnType<typeof useQueryClient>,
   id?: string
 ) {
-  await queryClient.invalidateQueries({ queryKey: riskKeys.lists() });
-  await queryClient.invalidateQueries({ queryKey: riskKeys.stats() });
+  void queryClient.invalidateQueries({ queryKey: riskKeys.lists() });
+  void queryClient.invalidateQueries({ queryKey: riskKeys.stats() });
   // Risk reviews drive live ISO clause health (6.1 / 6.1.2).
-  await queryClient.invalidateQueries({ queryKey: ["live-compliance"] });
+  void queryClient.invalidateQueries({ queryKey: ["live-compliance"] });
   if (id) {
-    await queryClient.invalidateQueries({ queryKey: riskKeys.detail(id) });
+    void queryClient.invalidateQueries({ queryKey: riskKeys.detail(id) });
   }
 }
 
-export function useRisksQuery(params: ListRisksParams) {
+
+// N2: the numbers on this module's tiles, for "Open 30 → 31" after an action.
+registerMetricSource("risks", {
+  queryKey: riskKeys.stats(),
+  fetch: () => getRiskStats(),
+  read: (data) => {
+    const s = data as RiskStats;
+    return { total: s.total, open: s.open, escalated: s.escalated, mitigated: s.mitigated, accepted: s.accepted };
+  },
+  labels: { total: "Total", open: "Open", escalated: "Escalated", mitigated: "Mitigated", accepted: "Accepted" },
+});
+
+export function useRisksQuery(
+  params: ListRisksParams,
+  options: { enabled?: boolean } = {}
+) {
   return useQuery({
     queryKey: riskKeys.list(params),
     queryFn: () => listRisks(params),
+    enabled: options.enabled ?? true,
   });
 }
 

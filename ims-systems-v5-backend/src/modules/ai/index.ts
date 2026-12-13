@@ -19,6 +19,9 @@ export type { OpenAiGptAdapterOptions } from "./adapters/openai-gpt.adapter";
 export { createAiActivityAdapter } from "./adapters/activity.adapter";
 export { createAiActorDirectoryAdapter } from "./adapters/actor-directory.adapter";
 export { createAiContextAdapter } from "./adapters/context.adapter";
+export { createAliceRegisters } from "./registers/service";
+export type { AliceRegisters } from "./registers/service";
+export type { RegisterScopePort } from "./registers/scope";
 export {
   NoOpAiGptAdapter,
   NoOpAiActivityAdapter,
@@ -72,3 +75,10 @@ export {
 export { verifyAliceCitations } from "./lib/citation-verifier";
 export { resolveForcedTool, detectAnalyticsKind } from "./lib/forced-tools";
 export type { AiActorProfile } from "./ports";
+export {
+  createAliceKnowledge,
+  createHashingEmbedder,
+  createKnowledgeFileReader,
+  createOpenAiEmbedder,
+} from "./knowledge";
+export type { AliceKnowledge, AliceKnowledgeConfig } from "./knowledge";

@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import {
   AttachmentRow,
   FileDropZone,
@@ -95,11 +96,21 @@ export function AuditDetails({
 
   return (
     <div className="space-y-6">
-      <section>
+      <section
+        className="rounded-md"
+        data-celebrate-id={`audit-overview:${audit.id}`}
+      >
         <h3 className="mb-3 text-sm font-semibold tracking-tight">Overview</h3>
         <dl className="ims-detail-grid">
           <Item label="Reference" value={audit.reference} />
-          <Item label="Status" value={<AuditStatusBadge status={audit.displayStatus} />} />
+          <Item
+            label="Status"
+            value={
+              <span data-celebrate-status className="inline-flex">
+                <AuditStatusBadge status={audit.displayStatus} />
+              </span>
+            }
+          />
           <Item label="Type" value={<AuditTypeBadge type={audit.type} />} />
           <Item label="Focus area" value={audit.focusArea} />
           <Item
@@ -228,7 +239,7 @@ export function AuditDetails({
         )}
       </section>
 
-      <ExtractReportPanel auditId={audit.id} />
+      <ExtractReportPanel audit={audit} />
 
       <UserDetailsSheet
         open={Boolean(userSheetId)}
@@ -241,7 +252,9 @@ export function AuditDetails({
   );
 }
 
-function ExtractReportPanel({ auditId }: { auditId: string }) {
+function ExtractReportPanel({ audit }: { audit: Audit }) {
+  const auditId = audit.id;
+  const action = useSheetAction();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -262,15 +275,21 @@ function ExtractReportPanel({ auditId }: { auditId: string }) {
       setErrors(next);
       return;
     }
-    try {
-      const result = await mutation.mutateAsync(parsed.data);
-      notify.success(result.message);
-      setName("");
-      setEmail("");
-      setErrors({});
-    } catch (error) {
-      notify.fromError(error, "Unable to send audit report");
-    }
+    const result = await action.run("audit.report", {
+      save: () => mutation.mutateAsync(parsed.data),
+      record: {
+        ref: audit.reference,
+        name: parsed.data.recipientName,
+        email: parsed.data.recipientEmail,
+        files: audit.attachments.length > 0,
+      },
+      subtitle: audit.title,
+      errorMessage: "Unable to send audit report",
+    });
+    if (result.status !== "saved") return;
+    setName("");
+    setEmail("");
+    setErrors({});
   }
 
   return (

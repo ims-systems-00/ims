@@ -1,0 +1,1339 @@
+{
+ "owner": {
+  "settings": {
+   "enabled": true,
+   "slug": "demo-organisation",
+   "sections": {
+    "identity": "public",
+    "rating": "public",
+    "compliance": "public",
+    "certifications": "public",
+    "insurance": "shared",
+    "policies": "public",
+    "entries": "shared",
+    "verification": "public"
+   },
+   "entryTypes": {
+    "contractWon": true,
+    "certificateAdded": true,
+    "ratingChanged": true,
+    "auditCompleted": true,
+    "reviewHeld": true
+   },
+   "showCompanyNumber": true,
+   "maxEntries": 12
+  },
+  "sections": {
+   "identity": {
+    "label": "Identity",
+    "default": "public",
+    "fixed": true
+   },
+   "rating": {
+    "label": "Relyable rating",
+    "default": "public",
+    "fixed": false
+   },
+   "compliance": {
+    "label": "Live compliance",
+    "default": "public",
+    "fixed": false
+   },
+   "certifications": {
+    "label": "Certifications and schemes",
+    "default": "public",
+    "fixed": false
+   },
+   "insurance": {
+    "label": "Insurance",
+    "default": "shared",
+    "fixed": false
+   },
+   "policies": {
+    "label": "Policies and statements",
+    "default": "public",
+    "fixed": false
+   },
+   "entries": {
+    "label": "Entries",
+    "default": "shared",
+    "fixed": false
+   },
+   "verification": {
+    "label": "Verification",
+    "default": "public",
+    "fixed": true
+   }
+  },
+  "entryTypes": {
+   "contractWon": {
+    "label": "Contract won",
+    "default": true
+   },
+   "certificateAdded": {
+    "label": "Certificate added",
+    "default": true
+   },
+   "ratingChanged": {
+    "label": "Rating changed",
+    "default": true
+   },
+   "auditCompleted": {
+    "label": "Audit completed",
+    "default": true
+   },
+   "reviewHeld": {
+    "label": "Management review held",
+    "default": true
+   }
+  },
+  "audiences": {
+   "buyer": "Buyer",
+   "partner": "Partner",
+   "investor": "Investor",
+   "insurer": "Insurer",
+   "certifier": "Certification body"
+  },
+  "linksOn": true,
+  "url": "http://localhost:3000/passport/demo-organisation",
+  "badgeUrl": "http://localhost:3000/api/v1/public/growth/passport/demo-organisation/badge.svg",
+  "views": {
+   "owner": {
+    "version": "passport/1.0",
+    "issuedAt": "2026-12-10T02:45:37.989Z",
+    "identity": {
+     "name": "Northbridge Lifting Ltd",
+     "passportNo": "IMSDD6EDA",
+     "slug": "demo-organisation",
+     "companyNumber": "09876543",
+     "sector": "Construction and engineering",
+     "issuer": "iMS OS"
+    },
+    "summary": {
+     "stamps": 8,
+     "valid": 7,
+     "renewing": 1,
+     "lapsed": 0,
+     "nextRenewal": {
+      "label": "Professional indemnity insurance",
+      "validTo": "2026-12-30",
+      "daysLeft": 20
+     }
+    },
+    "contentHash": "90cc5cb46c4dd5e5a3226c3b0486981974b7b496cba15729b564221a46b739e5",
+    "mrz": [
+     "P<IMSNORTHBRIDGE<LIFTING<LTD<<<<<<<<<<<<<<<<",
+     "IMSDD6EDA3IMSE101T02612100<<<<<<<<<<<<<<<<<7"
+    ],
+    "level": "owner",
+    "hidden": [],
+    "sharedOnly": [],
+    "rating": {
+     "value": 101,
+     "band": "E",
+     "label": "Unverified",
+     "tier": 0,
+     "tierLabel": "Public record"
+    },
+    "compliance": [],
+    "certifications": [
+     {
+      "id": "stamp:cyberEssentialsPlus",
+      "kind": "certification",
+      "type": "cyberEssentialsPlus",
+      "label": "Cyber Essentials Plus",
+      "state": "valid",
+      "validTo": "2027-05-09",
+      "reviewBy": null,
+      "issuer": "IASME",
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 150,
+      "sourceId": "17021421-c3a9-4b3e-bde1-89c3ec92c8e4"
+     },
+     {
+      "id": "stamp:iso14001",
+      "kind": "certification",
+      "type": "iso14001",
+      "label": "ISO 14001",
+      "state": "valid",
+      "validTo": "2028-02-03",
+      "reviewBy": null,
+      "issuer": "BSI",
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 420,
+      "sourceId": "557557b9-0a8e-48ce-b618-13cb88c494ae"
+     },
+     {
+      "id": "stamp:iso45001",
+      "kind": "certification",
+      "type": "iso45001",
+      "label": "ISO 45001",
+      "state": "valid",
+      "validTo": "2027-12-25",
+      "reviewBy": null,
+      "issuer": "LRQA",
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 380,
+      "sourceId": "c8b1c6fe-fa44-4216-8817-c150efc1074d"
+     },
+     {
+      "id": "stamp:iso9001",
+      "kind": "certification",
+      "type": "iso9001",
+      "label": "ISO 9001",
+      "state": "valid",
+      "validTo": "2028-04-23",
+      "reviewBy": null,
+      "issuer": "BSI",
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 500,
+      "sourceId": "e7242a82-8daa-4c91-a18d-e8c657d29a75"
+     }
+    ],
+    "insurance": [
+     {
+      "id": "stamp:employersLiability",
+      "kind": "insurance",
+      "type": "employersLiability",
+      "label": "Employers' liability insurance",
+      "state": "valid",
+      "validTo": "2027-10-06",
+      "reviewBy": null,
+      "issuer": "Aviva",
+      "cover": "£10m",
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 300,
+      "sourceId": "7ce431bc-9e3a-4768-a5e5-54ffe8116cec"
+     },
+     {
+      "id": "stamp:professionalIndemnity",
+      "kind": "insurance",
+      "type": "professionalIndemnity",
+      "label": "Professional indemnity insurance",
+      "state": "renewing",
+      "validTo": "2026-12-30",
+      "reviewBy": null,
+      "issuer": "Hiscox",
+      "cover": "£2m",
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 20,
+      "sourceId": "8804b9ee-2f3a-4a52-b24a-8b9d8c035fdf"
+     },
+     {
+      "id": "stamp:publicLiability",
+      "kind": "insurance",
+      "type": "publicLiability",
+      "label": "Public liability insurance",
+      "state": "valid",
+      "validTo": "2027-10-06",
+      "reviewBy": null,
+      "issuer": "Aviva",
+      "cover": "£10m",
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 300,
+      "sourceId": "6b4d76c1-7198-4aa0-b99a-1261ac193df6"
+     }
+    ],
+    "policies": [
+     {
+      "id": "stamp:healthSafetyPolicy",
+      "kind": "policy",
+      "type": "healthSafetyPolicy",
+      "label": "Health and safety policy",
+      "state": "valid",
+      "validTo": null,
+      "reviewBy": "2027-12-10",
+      "issuer": null,
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": null,
+      "sourceId": "58755fc5-b62d-42eb-8451-d56770bc04d6"
+     }
+    ],
+    "entries": [
+     {
+      "id": "entry:ratingChanged:rating:2026-12-10",
+      "type": "ratingChanged",
+      "date": "2026-12-10",
+      "head": "RATING CHANGED",
+      "title": "B → E",
+      "note": "Relyable score 101",
+      "sourceId": "rating:2026-12-10"
+     },
+     {
+      "id": "entry:certificateAdded:17021421-c3a9-4b3e-bde1-89c3ec92c8e4",
+      "type": "certificateAdded",
+      "date": "2026-12-10",
+      "head": "CERTIFICATE ADDED",
+      "title": "Cyber Essentials Plus",
+      "note": "Issued by IASME",
+      "sourceId": "17021421-c3a9-4b3e-bde1-89c3ec92c8e4"
+     },
+     {
+      "id": "entry:certificateAdded:c8b1c6fe-fa44-4216-8817-c150efc1074d",
+      "type": "certificateAdded",
+      "date": "2026-12-10",
+      "head": "CERTIFICATE ADDED",
+      "title": "ISO 45001",
+      "note": "Issued by LRQA",
+      "sourceId": "c8b1c6fe-fa44-4216-8817-c150efc1074d"
+     },
+     {
+      "id": "entry:certificateAdded:557557b9-0a8e-48ce-b618-13cb88c494ae",
+      "type": "certificateAdded",
+      "date": "2026-12-10",
+      "head": "CERTIFICATE ADDED",
+      "title": "ISO 14001",
+      "note": "Issued by BSI",
+      "sourceId": "557557b9-0a8e-48ce-b618-13cb88c494ae"
+     },
+     {
+      "id": "entry:certificateAdded:e7242a82-8daa-4c91-a18d-e8c657d29a75",
+      "type": "certificateAdded",
+      "date": "2026-12-10",
+      "head": "CERTIFICATE ADDED",
+      "title": "ISO 9001",
+      "note": "Issued by BSI",
+      "sourceId": "e7242a82-8daa-4c91-a18d-e8c657d29a75"
+     },
+     {
+      "id": "entry:auditCompleted:6b1a10d3afefc85f77dce49e",
+      "type": "auditCompleted",
+      "date": "2026-12-01",
+      "head": "EXTERNAL AUDIT",
+      "title": "Completed",
+      "note": null,
+      "sourceId": "6b1a10d3afefc85f77dce49e"
+     },
+     {
+      "id": "entry:contractWon:c-2a39d1e2",
+      "type": "contractWon",
+      "date": "2026-11-26",
+      "head": "CONTRACT WON",
+      "title": "Public tender",
+      "note": "Backed by ISO 9001 · Public liability insurance",
+      "sourceId": "c-2a39d1e2"
+     },
+     {
+      "id": "entry:ratingChanged:rating:2026-11-19",
+      "type": "ratingChanged",
+      "date": "2026-11-19",
+      "head": "RATING RAISED",
+      "title": "C → B",
+      "note": "Relyable score 76",
+      "sourceId": "rating:2026-11-19"
+     },
+     {
+      "id": "entry:reviewHeld:6b1a10d4afefc85f77dce49f",
+      "type": "reviewHeld",
+      "date": "2026-11-10",
+      "head": "MANAGEMENT REVIEW",
+      "title": "Held",
+      "note": null,
+      "sourceId": "6b1a10d4afefc85f77dce49f"
+     },
+     {
+      "id": "entry:contractWon:c-2910c47d",
+      "type": "contractWon",
+      "date": "2026-08-22",
+      "head": "CONTRACT WON",
+      "title": "Framework call-off",
+      "note": "Backed by ISO 45001",
+      "sourceId": "c-2910c47d"
+     }
+    ]
+   },
+   "shared": {
+    "version": "passport/1.0",
+    "issuedAt": "2026-12-10T02:45:37.989Z",
+    "identity": {
+     "name": "Northbridge Lifting Ltd",
+     "passportNo": "IMSDD6EDA",
+     "slug": "demo-organisation",
+     "companyNumber": "09876543",
+     "sector": "Construction and engineering",
+     "issuer": "iMS OS"
+    },
+    "summary": {
+     "stamps": 8,
+     "valid": 7,
+     "renewing": 1,
+     "lapsed": 0,
+     "nextRenewal": {
+      "label": "Professional indemnity insurance",
+      "validTo": "2026-12-30",
+      "daysLeft": 20
+     }
+    },
+    "contentHash": "90cc5cb46c4dd5e5a3226c3b0486981974b7b496cba15729b564221a46b739e5",
+    "mrz": [
+     "P<IMSNORTHBRIDGE<LIFTING<LTD<<<<<<<<<<<<<<<<",
+     "IMSDD6EDA3IMSE101T02612100<<<<<<<<<<<<<<<<<7"
+    ],
+    "level": "shared",
+    "hidden": [],
+    "sharedOnly": [],
+    "rating": {
+     "value": 101,
+     "band": "E",
+     "label": "Unverified",
+     "tier": 0,
+     "tierLabel": "Public record"
+    },
+    "compliance": [],
+    "certifications": [
+     {
+      "id": "stamp:cyberEssentialsPlus",
+      "kind": "certification",
+      "type": "cyberEssentialsPlus",
+      "label": "Cyber Essentials Plus",
+      "state": "valid",
+      "validTo": "2027-05-09",
+      "reviewBy": null,
+      "issuer": "IASME",
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 150
+     },
+     {
+      "id": "stamp:iso14001",
+      "kind": "certification",
+      "type": "iso14001",
+      "label": "ISO 14001",
+      "state": "valid",
+      "validTo": "2028-02-03",
+      "reviewBy": null,
+      "issuer": "BSI",
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 420
+     },
+     {
+      "id": "stamp:iso45001",
+      "kind": "certification",
+      "type": "iso45001",
+      "label": "ISO 45001",
+      "state": "valid",
+      "validTo": "2027-12-25",
+      "reviewBy": null,
+      "issuer": "LRQA",
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 380
+     },
+     {
+      "id": "stamp:iso9001",
+      "kind": "certification",
+      "type": "iso9001",
+      "label": "ISO 9001",
+      "state": "valid",
+      "validTo": "2028-04-23",
+      "reviewBy": null,
+      "issuer": "BSI",
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 500
+     }
+    ],
+    "insurance": [
+     {
+      "id": "stamp:employersLiability",
+      "kind": "insurance",
+      "type": "employersLiability",
+      "label": "Employers' liability insurance",
+      "state": "valid",
+      "validTo": "2027-10-06",
+      "reviewBy": null,
+      "issuer": "Aviva",
+      "cover": "£10m",
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 300
+     },
+     {
+      "id": "stamp:professionalIndemnity",
+      "kind": "insurance",
+      "type": "professionalIndemnity",
+      "label": "Professional indemnity insurance",
+      "state": "renewing",
+      "validTo": "2026-12-30",
+      "reviewBy": null,
+      "issuer": "Hiscox",
+      "cover": "£2m",
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 20
+     },
+     {
+      "id": "stamp:publicLiability",
+      "kind": "insurance",
+      "type": "publicLiability",
+      "label": "Public liability insurance",
+      "state": "valid",
+      "validTo": "2027-10-06",
+      "reviewBy": null,
+      "issuer": "Aviva",
+      "cover": "£10m",
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 300
+     }
+    ],
+    "policies": [
+     {
+      "id": "stamp:healthSafetyPolicy",
+      "kind": "policy",
+      "type": "healthSafetyPolicy",
+      "label": "Health and safety policy",
+      "state": "valid",
+      "validTo": null,
+      "reviewBy": "2027-12-10",
+      "issuer": null,
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": null
+     }
+    ],
+    "entries": [
+     {
+      "id": "entry:ratingChanged:rating:2026-12-10",
+      "type": "ratingChanged",
+      "date": "2026-12-10",
+      "head": "RATING CHANGED",
+      "title": "B → E",
+      "note": "Relyable score 101"
+     },
+     {
+      "id": "entry:certificateAdded:17021421-c3a9-4b3e-bde1-89c3ec92c8e4",
+      "type": "certificateAdded",
+      "date": "2026-12-10",
+      "head": "CERTIFICATE ADDED",
+      "title": "Cyber Essentials Plus",
+      "note": "Issued by IASME"
+     },
+     {
+      "id": "entry:certificateAdded:c8b1c6fe-fa44-4216-8817-c150efc1074d",
+      "type": "certificateAdded",
+      "date": "2026-12-10",
+      "head": "CERTIFICATE ADDED",
+      "title": "ISO 45001",
+      "note": "Issued by LRQA"
+     },
+     {
+      "id": "entry:certificateAdded:557557b9-0a8e-48ce-b618-13cb88c494ae",
+      "type": "certificateAdded",
+      "date": "2026-12-10",
+      "head": "CERTIFICATE ADDED",
+      "title": "ISO 14001",
+      "note": "Issued by BSI"
+     },
+     {
+      "id": "entry:certificateAdded:e7242a82-8daa-4c91-a18d-e8c657d29a75",
+      "type": "certificateAdded",
+      "date": "2026-12-10",
+      "head": "CERTIFICATE ADDED",
+      "title": "ISO 9001",
+      "note": "Issued by BSI"
+     },
+     {
+      "id": "entry:auditCompleted:6b1a10d3afefc85f77dce49e",
+      "type": "auditCompleted",
+      "date": "2026-12-01",
+      "head": "EXTERNAL AUDIT",
+      "title": "Completed",
+      "note": null
+     },
+     {
+      "id": "entry:contractWon:c-2a39d1e2",
+      "type": "contractWon",
+      "date": "2026-11-26",
+      "head": "CONTRACT WON",
+      "title": "Public tender",
+      "note": "Backed by ISO 9001 · Public liability insurance"
+     },
+     {
+      "id": "entry:ratingChanged:rating:2026-11-19",
+      "type": "ratingChanged",
+      "date": "2026-11-19",
+      "head": "RATING RAISED",
+      "title": "C → B",
+      "note": "Relyable score 76"
+     },
+     {
+      "id": "entry:reviewHeld:6b1a10d4afefc85f77dce49f",
+      "type": "reviewHeld",
+      "date": "2026-11-10",
+      "head": "MANAGEMENT REVIEW",
+      "title": "Held",
+      "note": null
+     },
+     {
+      "id": "entry:contractWon:c-2910c47d",
+      "type": "contractWon",
+      "date": "2026-08-22",
+      "head": "CONTRACT WON",
+      "title": "Framework call-off",
+      "note": "Backed by ISO 45001"
+     }
+    ]
+   },
+   "public": {
+    "version": "passport/1.0",
+    "issuedAt": "2026-12-10T02:45:37.989Z",
+    "identity": {
+     "name": "Northbridge Lifting Ltd",
+     "passportNo": "IMSDD6EDA",
+     "slug": "demo-organisation",
+     "companyNumber": "09876543",
+     "sector": "Construction and engineering",
+     "issuer": "iMS OS"
+    },
+    "summary": {
+     "stamps": 5,
+     "valid": 5,
+     "renewing": 0,
+     "lapsed": 0,
+     "nextRenewal": {
+      "label": "Cyber Essentials Plus",
+      "validTo": "2027-05-09",
+      "daysLeft": 150
+     }
+    },
+    "contentHash": "90cc5cb46c4dd5e5a3226c3b0486981974b7b496cba15729b564221a46b739e5",
+    "mrz": [
+     "P<IMSNORTHBRIDGE<LIFTING<LTD<<<<<<<<<<<<<<<<",
+     "IMSDD6EDA3IMSE101T02612100<<<<<<<<<<<<<<<<<7"
+    ],
+    "level": "public",
+    "hidden": [
+     "insurance",
+     "entries"
+    ],
+    "sharedOnly": [
+     "insurance",
+     "entries"
+    ],
+    "rating": {
+     "value": 101,
+     "band": "E",
+     "label": "Unverified",
+     "tier": 0,
+     "tierLabel": "Public record"
+    },
+    "compliance": [],
+    "certifications": [
+     {
+      "id": "stamp:cyberEssentialsPlus",
+      "kind": "certification",
+      "type": "cyberEssentialsPlus",
+      "label": "Cyber Essentials Plus",
+      "state": "valid",
+      "validTo": "2027-05-09",
+      "reviewBy": null,
+      "issuer": "IASME",
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 150
+     },
+     {
+      "id": "stamp:iso14001",
+      "kind": "certification",
+      "type": "iso14001",
+      "label": "ISO 14001",
+      "state": "valid",
+      "validTo": "2028-02-03",
+      "reviewBy": null,
+      "issuer": "BSI",
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 420
+     },
+     {
+      "id": "stamp:iso45001",
+      "kind": "certification",
+      "type": "iso45001",
+      "label": "ISO 45001",
+      "state": "valid",
+      "validTo": "2027-12-25",
+      "reviewBy": null,
+      "issuer": "LRQA",
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 380
+     },
+     {
+      "id": "stamp:iso9001",
+      "kind": "certification",
+      "type": "iso9001",
+      "label": "ISO 9001",
+      "state": "valid",
+      "validTo": "2028-04-23",
+      "reviewBy": null,
+      "issuer": "BSI",
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": 500
+     }
+    ],
+    "policies": [
+     {
+      "id": "stamp:healthSafetyPolicy",
+      "kind": "policy",
+      "type": "healthSafetyPolicy",
+      "label": "Health and safety policy",
+      "state": "valid",
+      "validTo": null,
+      "reviewBy": "2027-12-10",
+      "issuer": null,
+      "cover": null,
+      "checked": "document",
+      "checkedLabel": "Document on file",
+      "daysLeft": null
+     }
+    ]
+   }
+  },
+  "shares": [
+   {
+    "id": "7dcee8f5-c6c9-408a-bcbb-65cb07d20c55",
+    "name": "Fixture Fund",
+    "audience": "investor",
+    "audienceLabel": "Investor",
+    "expiresAt": "2027-01-09T02:45:37.920Z",
+    "views": 0,
+    "createdBy": "dev-stub@example.local",
+    "createdAt": "2026-12-10T02:45:37.920Z",
+    "state": "active",
+    "url": "http://localhost:3000/passport/s/e_e0RX5Pg1WZonOGecRrgQ2kFqUPlPnL"
+   },
+   {
+    "id": "683dd87a-932d-4d99-8faf-62604e5983ff",
+    "name": "Yorkshire Water",
+    "audience": "buyer",
+    "audienceLabel": "Buyer",
+    "expiresAt": "2027-01-09T02:45:06.477Z",
+    "views": 0,
+    "createdBy": "dev-stub@example.local",
+    "createdAt": "2026-12-10T02:45:06.478Z",
+    "state": "withdrawn",
+    "url": null
+   },
+   {
+    "id": "1fc09800-9130-4181-a07e-4b70ac852c4d",
+    "name": "Leeds City Council",
+    "audience": "buyer",
+    "audienceLabel": "Buyer",
+    "expiresAt": "2027-01-09T02:39:18.313Z",
+    "views": 3,
+    "createdBy": "dev-stub@example.local",
+    "createdAt": "2026-12-10T02:39:18.313Z",
+    "state": "active",
+    "url": "http://localhost:3000/passport/s/3Fs10Sz08ZdIqL_s4GevItZuRAxHIbJ1"
+   }
+  ],
+  "requests": [
+   {
+    "id": "768413f2-5b4f-4000-a30e-9a10db2c1e3b",
+    "organizationId": "000000000000000000000001",
+    "name": "Kim Lee",
+    "email": "kim@buyer.example",
+    "company": "Fixture Buyer",
+    "audience": "buyer",
+    "message": "Onboarding",
+    "status": "open",
+    "shareId": null,
+    "decidedBy": null,
+    "decidedAt": null,
+    "createdAt": "2026-12-10T02:45:37.940Z",
+    "updatedAt": "2026-12-10T02:45:37.940Z"
+   },
+   {
+    "id": "d8fd6782-1619-408c-9ee0-2af3c6abeba9",
+    "organizationId": "000000000000000000000001",
+    "name": "Sam Patel",
+    "email": "sam@buyer.example",
+    "company": "Yorkshire Water",
+    "audience": "buyer",
+    "message": "For our supplier onboarding.",
+    "status": "sent",
+    "shareId": "683dd87a-932d-4d99-8faf-62604e5983ff",
+    "decidedBy": "dev-stub@example.local",
+    "decidedAt": "2026-12-10T02:45:06.483Z",
+    "createdAt": "2026-12-10T02:39:18.545Z",
+    "updatedAt": "2026-12-10T02:45:06.483Z"
+   }
+  ],
+  "activity": {
+   "total": 12,
+   "visitors": 2,
+   "counts": {
+    "public": 8,
+    "shared": 3,
+    "verify": 1
+   },
+   "weeks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    12
+   ],
+   "who": [
+    {
+     "name": "Public visitors",
+     "audience": null,
+     "kind": "public",
+     "views": 8,
+     "last": "2026-12-10T02:45:09.039Z"
+    },
+    {
+     "name": "Printed copy checked",
+     "audience": null,
+     "kind": "verify",
+     "views": 1,
+     "last": "2026-12-10T02:43:21.479Z"
+    },
+    {
+     "name": "Leeds City Council",
+     "audience": "buyer",
+     "kind": "shared",
+     "views": 3,
+     "last": "2026-12-10T02:43:14.530Z"
+    }
+   ]
+  }
+ },
+ "public": {
+  "view": {
+   "version": "passport/1.0",
+   "issuedAt": "2026-12-10T02:45:38.015Z",
+   "identity": {
+    "name": "Northbridge Lifting Ltd",
+    "passportNo": "IMSDD6EDA",
+    "slug": "demo-organisation",
+    "companyNumber": "09876543",
+    "sector": "Construction and engineering",
+    "issuer": "iMS OS"
+   },
+   "summary": {
+    "stamps": 5,
+    "valid": 5,
+    "renewing": 0,
+    "lapsed": 0,
+    "nextRenewal": {
+     "label": "Cyber Essentials Plus",
+     "validTo": "2027-05-09",
+     "daysLeft": 150
+    }
+   },
+   "contentHash": "90cc5cb46c4dd5e5a3226c3b0486981974b7b496cba15729b564221a46b739e5",
+   "mrz": [
+    "P<IMSNORTHBRIDGE<LIFTING<LTD<<<<<<<<<<<<<<<<",
+    "IMSDD6EDA3IMSE101T02612100<<<<<<<<<<<<<<<<<7"
+   ],
+   "level": "public",
+   "hidden": [
+    "insurance",
+    "entries"
+   ],
+   "sharedOnly": [
+    "insurance",
+    "entries"
+   ],
+   "rating": {
+    "value": 101,
+    "band": "E",
+    "label": "Unverified",
+    "tier": 0,
+    "tierLabel": "Public record"
+   },
+   "compliance": [],
+   "certifications": [
+    {
+     "id": "stamp:cyberEssentialsPlus",
+     "kind": "certification",
+     "type": "cyberEssentialsPlus",
+     "label": "Cyber Essentials Plus",
+     "state": "valid",
+     "validTo": "2027-05-09",
+     "reviewBy": null,
+     "issuer": "IASME",
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 150
+    },
+    {
+     "id": "stamp:iso14001",
+     "kind": "certification",
+     "type": "iso14001",
+     "label": "ISO 14001",
+     "state": "valid",
+     "validTo": "2028-02-03",
+     "reviewBy": null,
+     "issuer": "BSI",
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 420
+    },
+    {
+     "id": "stamp:iso45001",
+     "kind": "certification",
+     "type": "iso45001",
+     "label": "ISO 45001",
+     "state": "valid",
+     "validTo": "2027-12-25",
+     "reviewBy": null,
+     "issuer": "LRQA",
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 380
+    },
+    {
+     "id": "stamp:iso9001",
+     "kind": "certification",
+     "type": "iso9001",
+     "label": "ISO 9001",
+     "state": "valid",
+     "validTo": "2028-04-23",
+     "reviewBy": null,
+     "issuer": "BSI",
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 500
+    }
+   ],
+   "policies": [
+    {
+     "id": "stamp:healthSafetyPolicy",
+     "kind": "policy",
+     "type": "healthSafetyPolicy",
+     "label": "Health and safety policy",
+     "state": "valid",
+     "validTo": null,
+     "reviewBy": "2027-12-10",
+     "issuer": null,
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": null
+    }
+   ]
+  },
+  "url": "http://localhost:3000/passport/demo-organisation",
+  "requestAccess": true
+ },
+ "shared": {
+  "view": {
+   "version": "passport/1.0",
+   "issuedAt": "2026-12-10T02:45:38.034Z",
+   "identity": {
+    "name": "Northbridge Lifting Ltd",
+    "passportNo": "IMSDD6EDA",
+    "slug": "demo-organisation",
+    "companyNumber": "09876543",
+    "sector": "Construction and engineering",
+    "issuer": "iMS OS"
+   },
+   "summary": {
+    "stamps": 8,
+    "valid": 7,
+    "renewing": 1,
+    "lapsed": 0,
+    "nextRenewal": {
+     "label": "Professional indemnity insurance",
+     "validTo": "2026-12-30",
+     "daysLeft": 20
+    }
+   },
+   "contentHash": "90cc5cb46c4dd5e5a3226c3b0486981974b7b496cba15729b564221a46b739e5",
+   "mrz": [
+    "P<IMSNORTHBRIDGE<LIFTING<LTD<<<<<<<<<<<<<<<<",
+    "IMSDD6EDA3IMSE101T02612100<<<<<<<<<<<<<<<<<7"
+   ],
+   "level": "shared",
+   "hidden": [],
+   "sharedOnly": [],
+   "rating": {
+    "value": 101,
+    "band": "E",
+    "label": "Unverified",
+    "tier": 0,
+    "tierLabel": "Public record"
+   },
+   "compliance": [],
+   "certifications": [
+    {
+     "id": "stamp:cyberEssentialsPlus",
+     "kind": "certification",
+     "type": "cyberEssentialsPlus",
+     "label": "Cyber Essentials Plus",
+     "state": "valid",
+     "validTo": "2027-05-09",
+     "reviewBy": null,
+     "issuer": "IASME",
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 150
+    },
+    {
+     "id": "stamp:iso14001",
+     "kind": "certification",
+     "type": "iso14001",
+     "label": "ISO 14001",
+     "state": "valid",
+     "validTo": "2028-02-03",
+     "reviewBy": null,
+     "issuer": "BSI",
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 420
+    },
+    {
+     "id": "stamp:iso45001",
+     "kind": "certification",
+     "type": "iso45001",
+     "label": "ISO 45001",
+     "state": "valid",
+     "validTo": "2027-12-25",
+     "reviewBy": null,
+     "issuer": "LRQA",
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 380
+    },
+    {
+     "id": "stamp:iso9001",
+     "kind": "certification",
+     "type": "iso9001",
+     "label": "ISO 9001",
+     "state": "valid",
+     "validTo": "2028-04-23",
+     "reviewBy": null,
+     "issuer": "BSI",
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 500
+    }
+   ],
+   "insurance": [
+    {
+     "id": "stamp:employersLiability",
+     "kind": "insurance",
+     "type": "employersLiability",
+     "label": "Employers' liability insurance",
+     "state": "valid",
+     "validTo": "2027-10-06",
+     "reviewBy": null,
+     "issuer": "Aviva",
+     "cover": "£10m",
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 300
+    },
+    {
+     "id": "stamp:professionalIndemnity",
+     "kind": "insurance",
+     "type": "professionalIndemnity",
+     "label": "Professional indemnity insurance",
+     "state": "renewing",
+     "validTo": "2026-12-30",
+     "reviewBy": null,
+     "issuer": "Hiscox",
+     "cover": "£2m",
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 20
+    },
+    {
+     "id": "stamp:publicLiability",
+     "kind": "insurance",
+     "type": "publicLiability",
+     "label": "Public liability insurance",
+     "state": "valid",
+     "validTo": "2027-10-06",
+     "reviewBy": null,
+     "issuer": "Aviva",
+     "cover": "£10m",
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 300
+    }
+   ],
+   "policies": [
+    {
+     "id": "stamp:healthSafetyPolicy",
+     "kind": "policy",
+     "type": "healthSafetyPolicy",
+     "label": "Health and safety policy",
+     "state": "valid",
+     "validTo": null,
+     "reviewBy": "2027-12-10",
+     "issuer": null,
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": null
+    }
+   ],
+   "entries": [
+    {
+     "id": "entry:ratingChanged:rating:2026-12-10",
+     "type": "ratingChanged",
+     "date": "2026-12-10",
+     "head": "RATING CHANGED",
+     "title": "B → E",
+     "note": "Relyable score 101"
+    },
+    {
+     "id": "entry:certificateAdded:17021421-c3a9-4b3e-bde1-89c3ec92c8e4",
+     "type": "certificateAdded",
+     "date": "2026-12-10",
+     "head": "CERTIFICATE ADDED",
+     "title": "Cyber Essentials Plus",
+     "note": "Issued by IASME"
+    },
+    {
+     "id": "entry:certificateAdded:c8b1c6fe-fa44-4216-8817-c150efc1074d",
+     "type": "certificateAdded",
+     "date": "2026-12-10",
+     "head": "CERTIFICATE ADDED",
+     "title": "ISO 45001",
+     "note": "Issued by LRQA"
+    },
+    {
+     "id": "entry:certificateAdded:557557b9-0a8e-48ce-b618-13cb88c494ae",
+     "type": "certificateAdded",
+     "date": "2026-12-10",
+     "head": "CERTIFICATE ADDED",
+     "title": "ISO 14001",
+     "note": "Issued by BSI"
+    },
+    {
+     "id": "entry:certificateAdded:e7242a82-8daa-4c91-a18d-e8c657d29a75",
+     "type": "certificateAdded",
+     "date": "2026-12-10",
+     "head": "CERTIFICATE ADDED",
+     "title": "ISO 9001",
+     "note": "Issued by BSI"
+    },
+    {
+     "id": "entry:auditCompleted:6b1a10d3afefc85f77dce49e",
+     "type": "auditCompleted",
+     "date": "2026-12-01",
+     "head": "EXTERNAL AUDIT",
+     "title": "Completed",
+     "note": null
+    },
+    {
+     "id": "entry:contractWon:c-2a39d1e2",
+     "type": "contractWon",
+     "date": "2026-11-26",
+     "head": "CONTRACT WON",
+     "title": "Public tender",
+     "note": "Backed by ISO 9001 · Public liability insurance"
+    },
+    {
+     "id": "entry:ratingChanged:rating:2026-11-19",
+     "type": "ratingChanged",
+     "date": "2026-11-19",
+     "head": "RATING RAISED",
+     "title": "C → B",
+     "note": "Relyable score 76"
+    },
+    {
+     "id": "entry:reviewHeld:6b1a10d4afefc85f77dce49f",
+     "type": "reviewHeld",
+     "date": "2026-11-10",
+     "head": "MANAGEMENT REVIEW",
+     "title": "Held",
+     "note": null
+    },
+    {
+     "id": "entry:contractWon:c-2910c47d",
+     "type": "contractWon",
+     "date": "2026-08-22",
+     "head": "CONTRACT WON",
+     "title": "Framework call-off",
+     "note": "Backed by ISO 45001"
+    }
+   ]
+  },
+  "url": "http://localhost:3000/passport/demo-organisation",
+  "share": {
+   "name": "Fixture Fund",
+   "audience": "Investor",
+   "expiresAt": "2027-01-09T02:45:37.920Z"
+  }
+ },
+ "verdict": {
+  "genuine": true,
+  "current": true,
+  "passportNo": "IMSDD6EDA",
+  "name": "Northbridge Lifting Ltd",
+  "slug": "demo-organisation",
+  "issuedAt": "2026-12-10T02:45:37.968Z",
+  "ratingThen": "E101",
+  "ratingNow": "E101",
+  "message": "Genuine, and it matches the live passport today."
+ },
+ "report": {
+  "token": "eyJ2IjoxLCJubyI6IklNU0RENkVEQSIsImF0IjoiMjAyNi0xMi0xMFQwMjo0NTozNy45NjhaIiwiaCI6IjkwY2M1Y2I0NmM0ZGQ1ZTVhMzIyNmMzYjA0ODY5ODE5NzRiN2I0OTZjYmExNTcyOWI1NjQyMjFhNDZiNzM5ZTUiLCJyIjoiRTEwMSJ9.wH8Mc2tDeRYsGYL-P49fVxs3BfJkilS_PGMF0KfKwoE",
+  "verifyUrl": "http://localhost:3000/passport/verify/eyJ2IjoxLCJubyI6IklNU0RENkVEQSIsImF0IjoiMjAyNi0xMi0xMFQwMjo0NTozNy45NjhaIiwiaCI6IjkwY2M1Y2I0NmM0ZGQ1ZTVhMzIyNmMzYjA0ODY5ODE5NzRiN2I0OTZjYmExNTcyOWI1NjQyMjFhNDZiNzM5ZTUiLCJyIjoiRTEwMSJ9.wH8Mc2tDeRYsGYL-P49fVxs3BfJkilS_PGMF0KfKwoE",
+  "view": {
+   "version": "passport/1.0",
+   "issuedAt": "2026-12-10T02:45:37.968Z",
+   "identity": {
+    "name": "Northbridge Lifting Ltd",
+    "passportNo": "IMSDD6EDA",
+    "slug": "demo-organisation",
+    "companyNumber": "09876543",
+    "sector": "Construction and engineering",
+    "issuer": "iMS OS"
+   },
+   "summary": {
+    "stamps": 5,
+    "valid": 5,
+    "renewing": 0,
+    "lapsed": 0,
+    "nextRenewal": {
+     "label": "Cyber Essentials Plus",
+     "validTo": "2027-05-09",
+     "daysLeft": 150
+    }
+   },
+   "contentHash": "90cc5cb46c4dd5e5a3226c3b0486981974b7b496cba15729b564221a46b739e5",
+   "mrz": [
+    "P<IMSNORTHBRIDGE<LIFTING<LTD<<<<<<<<<<<<<<<<",
+    "IMSDD6EDA3IMSE101T02612100<<<<<<<<<<<<<<<<<7"
+   ],
+   "level": "public",
+   "hidden": [
+    "insurance",
+    "entries"
+   ],
+   "sharedOnly": [
+    "insurance",
+    "entries"
+   ],
+   "rating": {
+    "value": 101,
+    "band": "E",
+    "label": "Unverified",
+    "tier": 0,
+    "tierLabel": "Public record"
+   },
+   "compliance": [],
+   "certifications": [
+    {
+     "id": "stamp:cyberEssentialsPlus",
+     "kind": "certification",
+     "type": "cyberEssentialsPlus",
+     "label": "Cyber Essentials Plus",
+     "state": "valid",
+     "validTo": "2027-05-09",
+     "reviewBy": null,
+     "issuer": "IASME",
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 150
+    },
+    {
+     "id": "stamp:iso14001",
+     "kind": "certification",
+     "type": "iso14001",
+     "label": "ISO 14001",
+     "state": "valid",
+     "validTo": "2028-02-03",
+     "reviewBy": null,
+     "issuer": "BSI",
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 420
+    },
+    {
+     "id": "stamp:iso45001",
+     "kind": "certification",
+     "type": "iso45001",
+     "label": "ISO 45001",
+     "state": "valid",
+     "validTo": "2027-12-25",
+     "reviewBy": null,
+     "issuer": "LRQA",
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 380
+    },
+    {
+     "id": "stamp:iso9001",
+     "kind": "certification",
+     "type": "iso9001",
+     "label": "ISO 9001",
+     "state": "valid",
+     "validTo": "2028-04-23",
+     "reviewBy": null,
+     "issuer": "BSI",
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": 500
+    }
+   ],
+   "policies": [
+    {
+     "id": "stamp:healthSafetyPolicy",
+     "kind": "policy",
+     "type": "healthSafetyPolicy",
+     "label": "Health and safety policy",
+     "state": "valid",
+     "validTo": null,
+     "reviewBy": "2027-12-10",
+     "issuer": null,
+     "cover": null,
+     "checked": "document",
+     "checkedLabel": "Document on file",
+     "daysLeft": null
+    }
+   ]
+  }
+ }
+}

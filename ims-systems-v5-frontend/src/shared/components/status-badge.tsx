@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { cn } from "@/shared/lib/utils";
 
 type StatusBadgeProps = {
@@ -24,11 +24,19 @@ export function StatusBadge({
   tone = "neutral",
   className,
 }: StatusBadgeProps) {
+  // When the status text changes in place (e.g. a row refetches as "Closed"),
+  // the badge re-enters with a short slide. Static on first render.
+  const label = typeof children === "string" ? children : tone;
+  const initialLabel = useRef(label);
+  const changed = label !== initialLabel.current;
+
   return (
     <span
+      key={label}
       className={cn(
         "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[0.6875rem] font-medium tracking-[0.01em]",
         toneClass[tone],
+        changed && "cel-swap",
         className
       )}
     >

@@ -1,3 +1,10 @@
+import { createActivityNotifier } from "../../../modules/notifications";
+import { noopActivityNotifier, type ActivityNotifier } from "../../../shared/notify/activity-notifier";
+import { withoutPausedOrganisations } from "../../../modules/organisation/adapters/organisation-pause";
+import {
+  createNotificationDigestService,
+  createNotificationOutbox,
+} from "../../../infrastructure/notification-digest";
 import { Router } from "express";
 import { NotFoundError, ValidationAppError } from "../../../shared";
 import {
@@ -14,6 +21,11 @@ import type { EmailSystem } from "../../../infrastructure/queue";
 import { createObjectStorageFromConfig } from "../../../infrastructure/s3/object-storage";
 import type { ObjectStoragePort } from "../../../infrastructure/s3/object-storage";
 import type { SecurityPorts } from "../../../security";
+import {
+  createNavFactsProviders,
+  createNavSummaryModule,
+  NAV_ONLY_RECORD_MODULES,
+} from "../../../modules/nav-summary";
 import { createFilesModule } from "../../../modules/files";
 import {
   createDocumentManagementModule,
@@ -24,6 +36,7 @@ import {
   createDocumentMembershipAdapter,
   createDocumentUsersAdapter,
   createDocumentReviewReminderOrgAdapter,
+  createDocumentEvidenceClassifierAdapter,
   startDocumentReviewReminderSchedule,
   NoOpDocumentComplianceLinkAdapter,
   NoOpDocumentModuleLibraryAdapter,
@@ -70,6 +83,7 @@ import {
 } from "../../../modules/training";
 import {
   createTenderAliceAdapter,
+  createTenderLiveEvidenceAdapter,
   createTenderEmailAdapter,
   createTenderFilesAdapter,
   createTenderModule,
@@ -79,9 +93,27 @@ import {
 } from "../../../modules/tender";
 import {
   createLiveRelyableCollectors,
+  createLiveDocumentMatches,
+  createLiveGapPorts,
+  createLiveRelyableLapses,
   createRelyableModule,
+  createRelyableNightly,
+  subscribeRelyableEvidence,
   createRelyableOrgAdapter,
 } from "../../../modules/relyable";
+import { createRelyableSnapshotRepository } from "../../../modules/relyable/repositories/relyable-snapshot.repository";
+import {
+  createTimeMachineModule,
+  createTimelineSources,
+} from "../../../modules/time-machine";
+import {
+  createGrowthAliceAdapter,
+  createGrowthPassportAdapter,
+  type PassportComplianceSource,
+  createGrowthModule,
+  createGrowthEngineTenderAdapter,
+  createGrowthTenderAdapter,
+} from "../../../modules/growth";
 import { createAslSupplierRepository } from "../../../modules/supplier/repositories/asl-supplier.repository";
 import {
   createAuditModule,
@@ -163,7 +195,10 @@ import {
   createIncidentRepository,
   newActivityEntry as newIncidentActivityEntry,
 } from "../../../modules/incidents/repositories/incident.repository";
+import { getIncidentModel } from "../../../modules/incidents/repositories/incident.model";
+import { createReferenceSequence } from "../../../shared/sequence/next-reference";
 import { createOrganisationRepository } from "../../../modules/organisation/repositories/organisation.repository";
+import { isMembershipAccessActive } from "../../../modules/organisation/types";
 import { createFormsModule } from "../../../modules/forms";
 import {
   createCustomerModule,
@@ -205,6 +240,16 @@ import { createInvitationModule } from "../../../modules/invitations";
 import { createSearchModule } from "../../../modules/search";
 import { createListScopePorts } from "../../../security/list-scope/create-list-scope.adapter";
 import {
+  ADMIN_ROLES,
+  createActivityCaptureMiddleware,
+  createActivityLogRouter,
+  createActivityLogService,
+  createActivityLogStore,
+  type ActivityLogAccessPort,
+} from "../../../modules/activity-log";
+import { createDisplayNameResolver } from "../../../modules/users";
+import { createOrganisationMembershipRepository } from "../../../modules/organisation/repositories/organisation-membership.repository";
+import {
   createLeavesModule,
   createLeavesMembershipAdapter,
   createLeavesNotificationAdapter,
@@ -214,14 +259,21 @@ import {
   createAiActivityAdapter,
   createAiActorDirectoryAdapter,
   createAiContextAdapter,
+  createAliceRegisters,
+  createAliceKnowledge,
+  createKnowledgeFileReader,
+  createHashingEmbedder,
+  createOpenAiEmbedder,
   createOpenAiGptAdapter,
   GROQ_OPENAI_COMPAT_BASE_URL,
   NoOpAiGptAdapter,
 } from "../../../modules/ai";
+import { getOrganisationModel } from "../../../modules/organisation/repositories/organisation.model";
 import { createInvoiceModule } from "../../../modules/invoices";
 import { createInvoiceNotificationAdapter } from "../../../modules/invoices/adapters/notification.adapter";
 import { createAuth0ManagementApiFromConfig } from "../../../security/auth0/auth0-management-api";
 import { createComplianceAutomationQueue } from "../../../infrastructure/queue/automation-queue";
+import { createDocumentRenditionQueue } from "../../../infrastructure/queue/document-rendition-queue";
 import { createDataImportQueue } from "../../../infrastructure/queue/data-import-queue";
 import {
   createDataImportModule,
@@ -323,7 +375,15 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
   } = deps;
   const router = Router();
   router.use(createHealthRouter(mongo));
-  router.use("/security", createSecurityRouter(security.authorizer));
+  router.use(
+    "/security",
+    createSecurityRouter(security.authorizer, {
+      extraCapabilities: async ({ subjectId, organizationId }) =>
+        (await activityAccess.canView(organizationId, subjectId))
+          ? ["activity-log:read", "activity-log:export"]
+          : [],
+    })
+  );
 
   // Live compliance (Phase 2): successful writes to these modules emit
   // `record.changed`, which recalculates the organisation's clause health.
@@ -352,15 +412,69 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
         "supplier",
         "suppliers",
         "tender",
+        // Release 4 Dec 2026 (L2): signatures, shares and files are document
+        // evidence; calendar and organisation settings feed clause checks.
+        "files",
+        "document-signatures",
+        "document-shares",
+        "calendar",
+        "organisations",
+        ...NAV_ONLY_RECORD_MODULES,
       ],
     })
   );
+
+  // Activity Log (N1): every successful write, hash-chained per
+  // organisation. Admins (Super Admin, Auditor) read and export it.
+  const activityNames = createDisplayNameResolver();
+  const activityMemberships = createOrganisationMembershipRepository();
+  let publishActivity: ((organizationId: string, seq: number) => void) | null = null;
+  const activityAccess: ActivityLogAccessPort =
+    config?.SECURITY_PROVIDER === "auth0-openfga"
+      ? {
+          async canView(organizationId, userId) {
+            const row = await activityMemberships.findByUserAndOrg(userId, organizationId);
+            return Boolean(row && ADMIN_ROLES.has(row.role));
+          },
+        }
+      : { canView: async () => true };
+  const activityLog = createActivityLogService({
+    store: createActivityLogStore(),
+    access: activityAccess,
+    onLogged: (entry) => publishActivity?.(entry.organizationId, entry.seq),
+    resolveName: activityNames,
+  });
+  router.use(
+    createActivityCaptureMiddleware({
+      log: activityLog.log,
+      onError: (err) => logger?.warn({ err }, "Activity Log entry failed"),
+    })
+  );
+  router.use("/activity-log", createActivityLogRouter(activityLog));
   if (config) {
     router.use(
       "/auth",
       createAuthRouter({
         config,
         auth0Api,
+        onSignedIn: async (user) => {
+          const organizationIds = await activityMemberships.listOrganizationIdsForUser(user.id);
+          const name = (await activityNames(user.id)) ?? user.email;
+          await Promise.all(
+            organizationIds.map((organizationId) =>
+              activityLog.log({
+                organizationId,
+                actor: { id: user.id, name },
+                source: "web",
+                module: "users",
+                action: "signed_in",
+                record: null,
+                detail: "",
+                changes: [],
+              })
+            )
+          );
+        },
         notifications: createUserNotificationAdapter(
           email,
           undefined,
@@ -468,6 +582,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
       complianceProvisionDelegatingAdapter,
     ]),
     billing,
+    resolveEmailBranding,
     allowStubOrganisationAutoProvision:
       config?.SECURITY_PROVIDER === "development-stub",
     composeMailEmail: email
@@ -516,6 +631,10 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     ...(organisationMembershipLookup
       ? { memberships: organisationMembershipLookup }
       : {}),
+    // Units a user may file incidents and risks into: the ones they can see.
+    ...(listScopes
+      ? { recordScope: listScopes.businessUnitsWithUnassigned() }
+      : {}),
   });
   // A-01: real org-scoped lookups in auth0-openfga; AcceptAny stays
   // for development-stub (same pattern as membership lookup above).
@@ -530,6 +649,12 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
       : createAssetsModule({ authorizer: security.authorizer });
   const inventoryTaskRepository = createTaskRepository();
   const inventoryIncidentRepository = createIncidentRepository();
+  // Incidents raised from other modules share the register's INC-0001 series
+  // (R4); before, they got INC-INV-<random>.
+  const crossModuleIncidentReferences = createReferenceSequence({
+    prefix: "INC",
+    model: () => getIncidentModel() as never,
+  });
   const inventoryAslSuppliers = createAslSupplierRepository();
   /** Filled after Document Management boots (inventory/training/tender create earlier). */
   const documentLibraryHolder: { current: DocumentModuleLibraryPort } = {
@@ -539,7 +664,12 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     registerDocument: (input) =>
       documentLibraryHolder.current.registerDocument(input),
   };
+  // L26: completed actions notify the people who care. Inventory is built
+  // before the notifications module, so it gets a forwarder wired below.
+  const activityTarget: { current: ActivityNotifier } = { current: noopActivityNotifier };
+  const activity: ActivityNotifier = { notify: (notice) => activityTarget.current.notify(notice) };
   const inventory = createInventoryModule({
+    activity,
     authorizer: security.authorizer,
     clientUrl: clientAppUrl,
     documents: documentLibraryPort,
@@ -585,7 +715,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
         const created = await inventoryIncidentRepository.create(
           input.organizationId,
           {
-            reference: `INC-INV-${Date.now().toString(36).toUpperCase()}`,
+            reference: await crossModuleIncidentReferences.next(input.organizationId),
             title: input.title,
             description: input.description,
             priority: "P3",
@@ -689,6 +819,10 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     authorizer: security.authorizer,
     users: notificationsUsers,
   });
+  activityTarget.current = createActivityNotifier(notifications.application, {
+    onError: (err, notice) =>
+      logger?.warn({ err, title: notice.title }, "Activity notification failed"),
+  });
 
   // CRM Invoices (spec: docs/module-specifications/invoice.md).
   const invoices = createInvoiceModule({
@@ -697,7 +831,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     notifications: createInvoiceNotificationAdapter(notifications.application),
     issuerName: async (organizationId) => {
       const org = await createOrganisationRepository().findById(organizationId);
-      return org?.name ?? "iMS Systems";
+      return org?.name ?? "iMS OS";
     },
     resolveEmailBranding,
   });
@@ -726,6 +860,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
   router.use("/inventory", inventory.router);
 
   const training = createTrainingModule({
+    activity,
     authorizer: security.authorizer,
     clientUrl: clientAppUrl,
     documents: documentLibraryPort,
@@ -762,7 +897,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
         const memberships =
           await users.memberships.listByOrganization(organizationId);
         const activeIds = memberships
-          .filter((m) => m.accessStatus !== "Blocked")
+          .filter((m) => isMembershipAccessActive(m))
           .map((m) => m.userId);
         if (!activeIds.length) return [];
         const membershipByUser = new Map(
@@ -802,7 +937,11 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     }),
   });
   const trainingChase = createTrainingChaseService({
-    service: training.service,
+    service: {
+      ...training.service,
+      listOrganizationIds: async () =>
+        withoutPausedOrganisations(await training.service.listOrganizationIds()),
+    },
     logger:
       logger ?? createLogger({ level: "silent", name: "training-chase" }),
   });
@@ -1063,26 +1202,65 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
         })
       : aiGpt;
 
+  // Tender and Growth store files the same way, in the organisation bucket.
+  const tenderFiles = objectStorage
+    ? createTenderFilesAdapter(objectStorage, {
+        resolveBucket: (organizationId) => {
+          if (config?.NODE_ENV === "production" && config.AWS_BUCKET_SUFFIX) {
+            return `${organizationId}${config.AWS_BUCKET_SUFFIX}`;
+          }
+          if (config?.AWS_PRIVATE_BUCKET?.trim()) {
+            return config.AWS_PRIVATE_BUCKET.trim();
+          }
+          if (config?.AWS_BUCKET_SUFFIX) {
+            return `${organizationId}${config.AWS_BUCKET_SUFFIX}`;
+          }
+          return `ims-v5-${organizationId}`;
+        },
+      })
+    : undefined;
+
   const tender = createTenderModule({
     authorizer: security.authorizer,
+    // Tender v2 (N4).
+    v2Env: {
+      orgs: config?.TENDER_V2_ORGS ?? "",
+      kill: config?.TENDER_V2_KILL ?? false,
+    },
+    tasks: {
+      create: async (identity, input) => {
+        const task = await tasks.service.create(identity, {
+          name: input.name,
+          description: input.description,
+          dueDate: input.dueDate,
+          teamPriority: false,
+          assigneeIds: input.assigneeIds,
+          source: input.source,
+        });
+        return { id: task.id, reference: task.reference };
+      },
+    },
+    onExported: async ({ organizationId, actor, questionnaire, file }) => {
+      await activityLog.log({
+        organizationId,
+        actor,
+        source: "web",
+        module: "tender",
+        action: "exported",
+        record: { id: questionnaire.id, ref: null, title: `${questionnaire.buyer} · ${questionnaire.title}` },
+        detail: `${file.name} (SHA-256 ${file.sha256.slice(0, 12)}…)`,
+        changes: [{ field: "sha256", from: null, to: file.sha256 }],
+      });
+    },
+    onAliceFallback: ({ organizationId, task, why }) =>
+      logger?.warn({ organizationId, task, why }, "Tender ALICE fell back to the rules"),
+    liveEvidence: createTenderLiveEvidenceAdapter({
+      onError: (err, section) =>
+        logger?.warn({ err, section }, "Tender live evidence unavailable"),
+    }),
     documents: documentLibraryPort,
     email: email ? createTenderEmailAdapter(email) : undefined,
-    files: objectStorage
-      ? createTenderFilesAdapter(objectStorage, {
-          resolveBucket: (organizationId) => {
-            if (config?.NODE_ENV === "production" && config.AWS_BUCKET_SUFFIX) {
-              return `${organizationId}${config.AWS_BUCKET_SUFFIX}`;
-            }
-            if (config?.AWS_PRIVATE_BUCKET?.trim()) {
-              return config.AWS_PRIVATE_BUCKET.trim();
-            }
-            if (config?.AWS_BUCKET_SUFFIX) {
-              return `${organizationId}${config.AWS_BUCKET_SUFFIX}`;
-            }
-            return `ims-v5-${organizationId}`;
-          },
-        })
-      : undefined,
+    files: tenderFiles,
     org: createTenderOrgAdapter({
       getName: async (organizationId) => {
         const org =
@@ -1095,7 +1273,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
         const memberships =
           await users.memberships.listByOrganization(organizationId);
         const activeIds = memberships
-          .filter((m) => m.accessStatus !== "Blocked")
+          .filter((m) => isMembershipAccessActive(m))
           .map((m) => m.userId);
         if (!activeIds.length) return [];
         const membershipByUser = new Map(
@@ -1146,12 +1324,190 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
   });
   router.use("/tender", tender.router);
 
+  const growthTaskRepository = createTaskRepository();
+  // Live compliance is created further down; the passport reads it when asked.
+  let passportCompliance: PassportComplianceSource | null = null;
+  const growth = createGrowthModule({
+    authorizer: security.authorizer,
+    tender: createGrowthTenderAdapter(tender.service),
+    alice: createGrowthAliceAdapter(({ prompt, systemInstructions }) =>
+      aiGpt.generateText({
+        prompt,
+        systemInstructions: [{ role: "system", content: systemInstructions }],
+        conversation: [],
+      })
+    ),
+    bus: eventBus,
+    feedEnabled: config?.GROWTH_FEED_ENABLED ?? false,
+    aiDailyCap: config?.GROWTH_AI_DAILY_CAP ?? 0,
+    engine: {
+      tender: createGrowthEngineTenderAdapter(tender.service),
+      files: tenderFiles,
+      alerts: {
+        members: async (organizationId) => {
+          const memberships = (
+            await users.memberships.listByOrganization(organizationId)
+          ).filter((m) => isMembershipAccessActive(m));
+          if (!memberships.length) return [];
+          const roleOf = new Map(memberships.map((m) => [m.userId, m.role]));
+          const { items } = await createUserRepository().listActiveByIds(
+            memberships.map((m) => m.userId),
+            { page: 1, pageSize: memberships.length }
+          );
+          return items.map((user) => ({
+            userId: user.id,
+            name: user.name?.trim() || user.email,
+            email: user.email?.trim() ?? "",
+            role: roleOf.get(user.id) ?? "",
+          }));
+        },
+        notify: async ({ organizationId, userIds, title, body, link }) => {
+          if (!userIds.length) return;
+          await notifications.application.createForRecipients({
+            organizationId,
+            createdBy: "system",
+            recipients: userIds.map((recipientUserId) => ({
+              recipientUserId,
+              title,
+              message: body,
+              referenceType: "notifications",
+              referenceModuleId: organizationId,
+              screenIdentifier: "growth",
+              // The Growth page to open (resolved on the client).
+              params: { id: link },
+            })),
+          });
+        },
+        email:
+          email && config?.EMAIL_ENABLED
+            ? async ({ organizationId, to, subject, html, text }) => {
+                const recipients = [...new Set(to.filter(Boolean))];
+                if (!recipients.length) return false;
+                const { mode } = await email.sendTransactional({
+                  to: recipients,
+                  subject,
+                  html,
+                  text,
+                  category: "notification",
+                  organizationId,
+                });
+                return mode !== "disabled" && mode !== "suppressed";
+              }
+            : null,
+        createTask: async ({ organizationId, title, description, dueDate, sourceId, assignees }) => {
+          const created = await growthTaskRepository.create(organizationId, {
+            reference: `TSK-GRW-${Date.now().toString(36).toUpperCase()}`,
+            name: title,
+            description,
+            dueDate,
+            priority: "High",
+            teamPriority: false,
+            assignees: assignees.map((userId) => ({ userId, acceptance: "Pending" as const })),
+            status: "Pending",
+            attachments: [],
+            source: { moduleType: "growth", moduleId: sourceId },
+            activity: [newTaskActivityEntry("created", "Growth Engine reminder", "system")],
+            createdBy: "system",
+            createdOn: new Date(),
+          });
+          return { id: created.id };
+        },
+        completeTask: async (organizationId, taskId) => {
+          const at = new Date();
+          await growthTaskRepository.update(organizationId, taskId, {
+            status: "Complete",
+            completedBy: "system",
+            completedOn: at,
+            nextNudgeAt: null,
+            updatedBy: "system",
+            updatedOn: at,
+            activityEntry: newTaskActivityEntry("updated", "Completed by Growth Engine: the work is done", "system"),
+          });
+        },
+      },
+      score: async (organizationId) => {
+        const snap = await createRelyableSnapshotRepository()
+          .latest(organizationId)
+          .catch(() => null);
+        return snap
+          ? { value: snap.score, band: snap.band, tier: snap.tier }
+          : null;
+      },
+      setup: {
+        appUrl: config?.CLIENT_URL?.trim().replace(/\/+$/, "") ?? "",
+        inboundDomain: config?.GROWTH_INBOUND_DOMAIN ?? "",
+        feed: config?.GROWTH_FEED_ENABLED ?? false,
+        xero:
+          config?.XERO_CLIENT_ID && config.XERO_CLIENT_SECRET
+            ? {
+                clientId: config.XERO_CLIENT_ID,
+                clientSecret: config.XERO_CLIENT_SECRET,
+                scopes: config.XERO_SCOPES,
+              }
+            : null,
+        quickbooks:
+          config?.QUICKBOOKS_CLIENT_ID && config.QUICKBOOKS_CLIENT_SECRET
+            ? {
+                clientId: config.QUICKBOOKS_CLIENT_ID,
+                clientSecret: config.QUICKBOOKS_CLIENT_SECRET,
+                environment: config.QUICKBOOKS_ENVIRONMENT,
+              }
+            : null,
+      },
+      liveEvidence: createTenderLiveEvidenceAdapter({
+        onError: (err, section) =>
+          logger?.warn({ err, section }, "Growth live evidence unavailable"),
+      }),
+      passport: createGrowthPassportAdapter({
+        compliance: () => passportCompliance,
+        onError: (err, section) =>
+          logger?.warn({ err, section }, "Compliance Passport source unavailable"),
+      }),
+      orgName: async (organizationId) =>
+        (await createOrganisationRepository().findById(organizationId))?.name ??
+        "Organisation",
+      proofSecret: config?.PROOF_LINK_SECRET ?? "",
+      logger,
+    },
+    logger: logger ?? createLogger({ level: "info", name: "growth" }),
+  });
+  router.use("/growth", growth.router);
+  // Trust pages, buyer proof links and investor links: no sign-in.
+  router.use("/public/growth", growth.publicRouter);
+
   const relyable = createRelyableModule({
     authorizer: security.authorizer,
     collectors: createLiveRelyableCollectors(),
+    lapses: createLiveRelyableLapses(),
     org: createRelyableOrgAdapter(),
+    documentMatches: createLiveDocumentMatches(),
+    gaps: createLiveGapPorts(),
   });
   router.use("/relyable", relyable.router);
+  const relyableNightly = createRelyableNightly({
+    service: relyable.service,
+    logger: logger ?? createLogger({ level: "info", name: "relyable-nightly" }),
+    onWritten: (organizationId, at) => {
+      void activityLog
+        .log({
+          organizationId,
+          actor: null,
+          source: "system",
+          module: "system",
+          action: "recalculated",
+          record: null,
+          detail: "Nightly Relyable rating snapshot",
+          changes: [],
+          at,
+        })
+        .catch((err) => logger?.warn({ err }, "Activity Log entry failed"));
+    },
+  });
+  subscribeRelyableEvidence({
+    bus: eventBus,
+    service: relyable.service,
+    logger: logger ?? createLogger({ level: "info", name: "relyable-events" }),
+  });
 
   const activities = createActivitiesModule({
     authorizer: security.authorizer,
@@ -1162,8 +1518,56 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     }),
   });
 
+  // ALICE document knowledge: reads Document Management files and record
+  // attachments so ALICE answers from their content (permission-scoped).
+  // Embeddings: OpenAI in production; a lexical hashing embedder in dev
+  // when no OpenAI key is set (never in production).
+  const knowledgeEmbedder =
+    !config?.ALICE_DOC_INDEX_ENABLED
+      ? null
+      : aiProvider === "openai" && openAiKey
+        ? createOpenAiEmbedder({
+            apiKey: openAiKey,
+            model: config.OPEN_AI_EMBEDDING_MODEL,
+          })
+        : config.NODE_ENV !== "production"
+          ? createHashingEmbedder(256)
+          : null;
+  const knowledgeFiles = objectStorage ? createKnowledgeFileReader(objectStorage, config) : null;
+  const aliceKnowledge = createAliceKnowledge({
+    authorizer: security.authorizer,
+    embedder: knowledgeEmbedder,
+    files: knowledgeFiles,
+    profileGpt: aiProvider === "openai" && openAiKey ? aiGpt : null,
+    profileModel: config?.OPEN_AI_MODEL,
+    listOrganizationIds: async () =>
+      (await getOrganisationModel().find({}, { _id: 1 }).lean()).map((o) => String(o._id)),
+    ...(listScopes ? { recordScope: listScopes.businessUnitsWithUnassigned() } : {}),
+    config: {
+      enabled: Boolean(config?.ALICE_DOC_INDEX_ENABLED),
+      dailyEmbedTokenCap: config?.ALICE_DOC_EMBED_DAILY_TOKENS ?? 3_000_000,
+      dailyProfileCap: config?.ALICE_DOC_PROFILE_DAILY_CAP ?? 200,
+      vectorCacheMb: config?.ALICE_VECTOR_CACHE_MB ?? 256,
+    },
+    ...(logger
+      ? {
+          logger: {
+            info: (obj: Record<string, unknown>, msg?: string) => logger.info(obj, msg),
+            warn: (obj: Record<string, unknown>, msg?: string) => logger.warn(obj, msg),
+          },
+        }
+      : {}),
+  });
+  eventBus.on("record.changed", (event) => aliceKnowledge.recordChanged(event));
+
   const ai = createAiModule({
     authorizer: security.authorizer,
+    knowledge: aliceKnowledge,
+    // Risk + incident queries, inside the user's units.
+    registers: createAliceRegisters({
+      authorizer: security.authorizer,
+      ...(listScopes ? { recordScope: listScopes.businessUnitsWithUnassigned() } : {}),
+    }),
     gpt: aiGpt,
     chatGpt: aiChatGpt,
     chatModelId,
@@ -1173,6 +1577,10 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     context: createAiContextAdapter({
       authorizer: security.authorizer,
       search: search.service,
+      // ALICE sees only the risk/incident units the user can see.
+      ...(listScopes
+        ? { recordScope: listScopes.businessUnitsWithUnassigned() }
+        : {}),
     }),
   });
 
@@ -1182,8 +1590,25 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     current: new NoOpDocumentComplianceLinkAdapter(),
   };
 
+  // PDF copies of Office documents: BullMQ when Redis is on (email queue
+  // flag), else the service converts inline with retries.
+  const documentRenditionQueue =
+    config?.EMAIL_QUEUE_ENABLED && config?.ONLYOFFICE_ENABLED
+      ? (() => {
+          const q = createDocumentRenditionQueue({
+            config,
+            logger: logger ?? createLogger({ level: "silent", name: "rendition" }),
+            handler: (job, options) =>
+              documentManagement.service.processRendition(job, options),
+          });
+          q.startWorker();
+          return q;
+        })()
+      : null;
+
   const documentManagement = createDocumentManagementModule({
     authorizer: security.authorizer,
+    logger,
     files: objectStorage
       ? createDocumentFilesAdapter(objectStorage)
       : undefined,
@@ -1193,6 +1618,14 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     memberships: createDocumentMembershipAdapter(),
     users: createDocumentUsersAdapter(),
     organisations: createDocumentReviewReminderOrgAdapter(),
+    evidenceClassifier: createDocumentEvidenceClassifierAdapter(
+      ({ prompt, systemInstructions }) =>
+        aiGpt.generateText({
+          prompt,
+          systemInstructions: [{ role: "system", content: systemInstructions }],
+          conversation: [],
+        })
+    ),
     complianceLinks: {
       applyClauses: (input) =>
         documentComplianceLinkHolder.current.applyClauses(input),
@@ -1209,8 +1642,11 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
           publicUrl: config.ONLYOFFICE_URL,
           jwtSecret: config.ONLYOFFICE_JWT_SECRET,
           callbackBaseUrl: config.ONLYOFFICE_CALLBACK_BASE_URL,
+          internalUrl: config.ONLYOFFICE_INTERNAL_URL,
         }
       : undefined,
+    renditionScheduler: documentRenditionQueue ?? undefined,
+    knowledgeIndex: aliceKnowledge,
   });
   documentLibraryHolder.current = {
     registerDocument: (input) =>
@@ -1322,7 +1758,12 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     authorizer: security.authorizer,
     compliance: compliance.application,
     collectors: [
-      ...createLiveSnapshotCollectors(),
+      ...createLiveSnapshotCollectors({
+        tenderV2: {
+          orgs: config?.TENDER_V2_ORGS ?? "",
+          kill: config?.TENDER_V2_KILL ?? false,
+        },
+      }),
       createLegalSnapshotCollector(legalRegister.service),
     ],
     // One-click advice commands, authorised by the owning module's service.
@@ -1351,6 +1792,9 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
       : {}),
     ...(logger ? { logger } : {}),
     bus: eventBus,
+    // OFIs feed clause 10.3 (L31) and overdue tasks feed the Action Centre
+    // (v2), so their saves recalculate too.
+    ignoreModules: NAV_ONLY_RECORD_MODULES.filter((m) => m !== "ofi" && m !== "tasks"),
     // Phase 3: ALICE drafts; approved drafts are applied through each
     // module's own service (and its permission checks).
     alice: {
@@ -1449,6 +1893,17 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     },
   });
   router.use("/live-compliance", liveCompliance.router);
+  passportCompliance = liveCompliance.service;
+  publishActivity = (organizationId, seq) => {
+    liveCompliance.hub.publish(organizationId, { type: "activity.logged", data: { seq } });
+  };
+  // Open screens refetch the rating as soon as it is recalculated (L6).
+  eventBus.on("relyable.updated", ({ organizationId, at }) => {
+    void liveCompliance.hub.publish(organizationId, {
+      type: "relyable.updated",
+      data: { at: at.toISOString() },
+    });
+  });
 
   const suppliers = createSupplierModule({
     authorizer: security.authorizer,
@@ -1465,6 +1920,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
   const aslTaskRepository = createTaskRepository();
   const aslIncidentRepository = createIncidentRepository();
   const aslSupplierModule = createAslSupplierModule({
+    activity,
     authorizer: security.authorizer,
     documents: documentLibraryPort,
     email: email ? createAslEmailAdapter(email) : undefined,
@@ -1538,7 +1994,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
         const created = await aslIncidentRepository.create(
           input.organizationId,
           {
-            reference: `INC-ASL-${Date.now().toString(36).toUpperCase()}`,
+            reference: await crossModuleIncidentReferences.next(input.organizationId),
             title: input.title,
             description: input.description,
             priority: "P3",
@@ -1612,11 +2068,22 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     defaultFromEmail: config?.MAIL_FROM?.trim() || "noreply@imssystems.tech",
   });
   const aslChase = createAslChaseService({
-    service: aslSupplierModule.service,
+    service: {
+      ...aslSupplierModule.service,
+      listOrganizationIds: async () =>
+        withoutPausedOrganisations(await aslSupplierModule.service.listOrganizationIds()),
+    },
     logger: logger ?? createLogger({ level: "silent", name: "asl-chase" }),
   });
 
-  /** Backfill module uploads into DM libraries, then return overview counts. */
+  /**
+   * Backfill module uploads into DM libraries, then return overview counts.
+   * Uploads already register on module events, so this is only a safety net:
+   * it runs at most once an hour per organisation; later calls just return
+   * the overview.
+   */
+  const MODULE_SYNC_MIN_INTERVAL_MS = 60 * 60 * 1000;
+  const lastModuleSyncAt = new Map<string, number>();
   documentManagement.managementRouter.post(
     "/module-documents/sync",
     async (req, res, next) => {
@@ -1627,12 +2094,24 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
           existing: 0,
           failed: 0,
         };
-        const settled = await Promise.allSettled([
-          training.service.syncDocumentsToLibrary(req.identity),
-          inventory.service.syncDocumentsToLibrary(req.identity),
-          aslSupplierModule.service.syncDocumentsToLibrary(req.identity),
-          tender.service.syncDocumentsToLibrary(req.identity),
-        ]);
+        const orgId = req.identity?.organizationId;
+        const last = orgId ? lastModuleSyncAt.get(orgId) : undefined;
+        const due =
+          !orgId ||
+          last === undefined ||
+          Date.now() - last >= MODULE_SYNC_MIN_INTERVAL_MS;
+        if (orgId && due) lastModuleSyncAt.set(orgId, Date.now());
+        const skipped = Promise.resolve(emptySync);
+        const settled = await Promise.allSettled(
+          due
+            ? [
+                training.service.syncDocumentsToLibrary(req.identity),
+                inventory.service.syncDocumentsToLibrary(req.identity),
+                aslSupplierModule.service.syncDocumentsToLibrary(req.identity),
+                tender.service.syncDocumentsToLibrary(req.identity),
+              ]
+            : [skipped, skipped, skipped, skipped]
+        );
         const pick = <T,>(result: PromiseSettledResult<T>, fallback: T): T =>
           result.status === "fulfilled" ? result.value : fallback;
         const overview = await documentManagement.service.overview(
@@ -1783,6 +2262,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
   };
 
   const audits = createAuditModule({
+    activity,
     authorizer: security.authorizer,
     ...(listScopes ? { listScope: listScopes.businessUnitsWithUnassigned() } : {}),
     tasks: auditTasksAdapter,
@@ -1809,6 +2289,15 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     ),
   });
 
+  const timeMachine = createTimeMachineModule({
+    authorizer: security.authorizer,
+    sources: createTimelineSources({
+      relyable: relyable.service,
+      ...(listScopes ? { listScopes } : {}),
+    }),
+  });
+  router.use("/time-machine", timeMachine.router);
+
   const dashboard = createDashboardModule({
     authorizer: security.authorizer,
     ports: createDashboardPortsFromModules({
@@ -1824,6 +2313,35 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
       businessPremises: businessPremises.service,
       tasks: tasks.service,
     }),
+  });
+
+  const navSummary = createNavSummaryModule({
+    providers: createNavFactsProviders({
+      authorizer: security.authorizer,
+      risks: risks.service,
+      incidents: incidents.service,
+      audits: audits.service,
+      managementReviews: managementReviews.service,
+      ofi: ofis.service,
+      tasks: tasks.service,
+      inventory: inventory.service,
+      tender: tender.service,
+      suppliers: aslSupplierModule.service,
+      liveCompliance: liveCompliance.service,
+    }),
+    bus: eventBus,
+    publish: (organizationId, modules) =>
+      void liveCompliance.hub.publish(organizationId, {
+        type: "module.summary.changed",
+        data: { modules },
+      }),
+    ...(logger ? { logger } : {}),
+  });
+  // Covers date-driven clause changes, which have no write behind them.
+  liveCompliance.service.onRecalculated((result) => {
+    if (result.changed) {
+      navSummary.runtime.announce(result.organizationId, ["compliance"]);
+    }
   });
 
   const stats = createStatsModule({
@@ -1846,6 +2364,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
 
   router.use("/calendar", calendar.router);
   router.use("/dashboard", dashboard.router);
+  router.use("/nav-summary", navSummary.router);
   router.use("/stats", stats.router);
   router.use("/risks", risks.router);
   router.use("/incidents", incidents.router);
@@ -1866,9 +2385,26 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
   router.use("/tasks", tasks.router);
   router.use("/leaves", leaves.router);
 
+  const notificationDigest =
+    email && config?.EMAIL_ENABLED && config.EMAIL_DIGEST_ENABLED
+      ? createNotificationDigestService({
+          outbox: createNotificationOutbox(),
+          email,
+          hour: config.EMAIL_DIGEST_HOUR,
+          timeZone: config.EMAIL_DIGEST_TIMEZONE,
+          settleMs: config.EMAIL_DIGEST_SETTLE_MINUTES * 60_000,
+          resolveBranding: resolveEmailBranding,
+          resolveOrganisationName: async (organizationId) =>
+            (await createOrganisationRepository().findById(organizationId))
+              ?.name ?? null,
+          ...(logger ? { logger } : {}),
+        })
+      : null;
+
   return {
     router,
     startBackgroundJobs: () => {
+      notificationDigest?.start();
       const stopReview = startDocumentReviewReminderSchedule({
         service: documentManagement.reviewReminders,
         logger,
@@ -1883,11 +2419,18 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
           logger ?? createLogger({ level: "info", name: "training-chase" }),
       });
       liveCompliance.runtime.start();
+      relyableNightly.start();
+      growth.runtime.start();
+      aliceKnowledge.start();
       return () => {
+        notificationDigest?.stop();
         stopReview?.();
         aslChase.stop();
         trainingChase.stop();
         liveCompliance.runtime.stop();
+        relyableNightly.stop();
+        growth.runtime.stop();
+        aliceKnowledge.stop();
       };
     },
   };

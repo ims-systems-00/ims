@@ -2,6 +2,7 @@
  * Audit application service.
  * Spec: docs/module-specifications/audit.md
  */
+import type { ActivityNotifier } from "../../../shared/notify/activity-notifier";
 import { scopeAllowsUnit } from "../../../security/list-scope/create-list-scope.adapter";
 
 import type { Authorizer, SecurityIdentity } from "../../../security";
@@ -130,7 +131,39 @@ function assertScore(value: number, field: string): void {
   }
 }
 
+async function assertUnitKinds(
+  unitKinds: AuditServiceDeps["unitKinds"],
+  organizationId: string,
+  input: { businessUnitId?: string; complianceBodyId?: string }
+): Promise<void> {
+  if (!unitKinds) return;
+  if (input.businessUnitId) {
+    const kind = await unitKinds.kindOf(organizationId, input.businessUnitId);
+    if (kind === "compliance") {
+      throw new ValidationAppError("Business unit must be a business function, not a compliance body");
+    }
+  }
+  if (input.complianceBodyId) {
+    const kind = await unitKinds.kindOf(organizationId, input.complianceBodyId);
+    if (kind === "business") {
+      throw new ValidationAppError("Compliance body must be a compliance function, not a business unit");
+    }
+  }
+}
+
 export type AuditServiceDeps = {
+  /**
+   * The kind of a functional unit (L15): a compliance body must be a
+   * compliance-type unit, a business unit must not be. Absent, or an unknown
+   * unit (null): no check.
+   */
+  unitKinds?: {
+    kindOf(organizationId: string, unitId: string): Promise<"business" | "compliance" | null>;
+  };
+  /** Notifications for completed actions (L26). */
+  activity?: ActivityNotifier;
+  /** Sequential per-org references (L16). Absent in unit tests: random fallback. */
+  references?: { next(organizationId: string): Promise<string> };
   repository: AuditRepository;
   authorizer: Authorizer;
   notifications: AuditNotificationPort;
@@ -237,6 +270,8 @@ export function createAuditService(deps: AuditServiceDeps) {
         throw new ValidationAppError("Start date is required");
       }
 
+      await assertUnitKinds(deps.unitKinds, actor.organizationId, input);
+
       const createdOn = new Date();
       const scheduleDates = buildScheduleDates(input.startDate, input.interval);
       const firstAttachments = mapAttachments(
@@ -244,9 +279,16 @@ export function createAuditService(deps: AuditServiceDeps) {
         actor.identity.subjectId
       );
 
+      const references: string[] = [];
+      for (let i = 0; i < scheduleDates.length; i += 1) {
+        references.push(
+          deps.references ? await deps.references.next(actor.organizationId) : nextReference()
+        );
+      }
+
       const payloads: PersistAuditCreate[] = scheduleDates.map(
         (startDate, index) => ({
-          reference: nextReference(),
+          reference: references[index]!,
           title: input.title.trim(),
           type: input.type,
           focusArea: input.focusArea.trim(),
@@ -312,6 +354,20 @@ export function createAuditService(deps: AuditServiceDeps) {
       return audit;
     },
 
+    /** Counts for the sidebar, inside the caller's list scope. */
+    async navFacts(
+      identity: SecurityIdentity | null | undefined,
+      today: Date
+    ) {
+      const actor = requireOrgIdentity(identity);
+      await assertAllowed(actor.identity, "read");
+      const scope = await listScope.resolveScope({
+        organizationId: actor.organizationId,
+        subjectId: actor.identity.subjectId,
+      });
+      return repository.navFacts(actor.organizationId, scope, today);
+    },
+
     async stats(
       identity: SecurityIdentity | null | undefined,
       type?: ListAuditsQuery["type"]
@@ -336,6 +392,12 @@ export function createAuditService(deps: AuditServiceDeps) {
 
       const existing = await requireAudit(actor.organizationId, id);
       assertNotCompleted(existing);
+      await assertUnitKinds(deps.unitKinds, actor.organizationId, {
+        businessUnitId:
+          input.businessUnitId !== existing.businessUnitId ? input.businessUnitId : undefined,
+        complianceBodyId:
+          input.complianceBodyId !== existing.complianceBodyId ? input.complianceBodyId : undefined,
+      });
 
       const patch: Parameters<AuditRepository["update"]>[2] = {
         updatedBy: actor.identity.subjectId,
@@ -448,6 +510,19 @@ export function createAuditService(deps: AuditServiceDeps) {
           })
         ),
       ]);
+
+      // L26: the auditor and whoever scheduled it hear that it is done.
+      const findings = updated.identifications.length;
+      await deps.activity?.notify({
+        organizationId: actor.organizationId,
+        actorId: actor.identity.subjectId,
+        to: [updated.auditorId, updated.createdBy],
+        title: `${updated.reference} completed`,
+        message: `${updated.title}: ${findings} finding${findings === 1 ? "" : "s"}`,
+        href: `/audits/${updated.type === "External" ? "external" : "internal"}?audit=${updated.id}`,
+        referenceType: "audits",
+        referenceModuleId: updated.id,
+      });
 
       return updated;
     },

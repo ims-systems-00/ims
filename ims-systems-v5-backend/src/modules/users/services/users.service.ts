@@ -10,7 +10,10 @@ import {
   UnauthorizedError,
   ValidationAppError,
 } from "../../../shared";
-import type { OrganisationRole } from "../../organisation/types";
+import {
+  supportsTemporaryAccess,
+  type OrganisationRole,
+} from "../../organisation/types";
 import type {
   ComplianceToolkitPort,
   MembershipLookupPort,
@@ -150,6 +153,67 @@ export function createUsersService(deps: UsersServiceDeps) {
       throw new NotFoundError("User not found in organisation");
     }
     return membership;
+  }
+
+  /**
+   * "Remove from organisation" — the only offboarding path. Users are never
+   * deleted: their account and system access stay as they are. Guards (last
+   * Super Admin, owned data), then hard-deletes the membership (frees the
+   * seat) and clears business-unit links and the OpenFGA projection.
+   * A Super Admin can be offboarded once another Super Admin remains and
+   * their ownership (records and the organisation itself) is transferred.
+   */
+  async function offboardMembership(
+    organizationId: string,
+    userId: string,
+    membership: OrgMembershipView
+  ): Promise<void> {
+    if (membership.role === "Super Admin") {
+      const saCount = memberships.countByRole
+        ? await memberships.countByRole(organizationId, "Super Admin")
+        : 1;
+      if (saCount <= 1) {
+        throw new ForbiddenError(
+          "Cannot remove the last Super Admin from the organisation"
+        );
+      }
+    }
+
+    const owned = await ownership.check({
+      organizationId,
+      userId,
+    });
+    if (owned.hasOwnedData) {
+      throw new ValidationAppError(
+        `Transfer ownership of ${owned.modules.join(", ") || "owned records"} before removing or deleting this user`
+      );
+    }
+
+    if (!memberships.deleteByUserAndOrg) {
+      throw new ValidationAppError(
+        "Organisation membership removal is not available in this environment"
+      );
+    }
+
+    const deleted = await memberships.deleteByUserAndOrg(
+      organizationId,
+      userId
+    );
+    if (!deleted) {
+      throw new ConflictError("Membership could not be removed");
+    }
+
+    if (unitMemberships) {
+      await unitMemberships.removeAllForUserInOrg(organizationId, userId);
+    }
+
+    if (membershipProjection) {
+      await membershipProjection.onMembershipRemoved({
+        userId,
+        organizationId,
+        role: membership.role as OrganisationRole,
+      });
+    }
   }
 
   async function withMembership(
@@ -357,6 +421,9 @@ export function createUsersService(deps: UsersServiceDeps) {
         firstName,
         lastName,
         name: `${firstName} ${lastName}`.trim(),
+        ...(input.phone !== undefined && input.phone !== user.phone
+          ? { phone: input.phone }
+          : {}),
       });
       if (!updated) {
         throw new NotFoundError("User not found");
@@ -490,35 +557,6 @@ export function createUsersService(deps: UsersServiceDeps) {
       return updated;
     },
 
-    async softDelete(
-      identity: SecurityIdentity | null | undefined,
-      id: string
-    ): Promise<void> {
-      const actor = requireOrgIdentity(identity);
-      await assertAllowed(actor.identity, "delete", id);
-
-      const user = await repository.findById(id);
-      if (!user) {
-        throw new NotFoundError("User not found");
-      }
-      if (isSelf(actor.identity, user)) {
-        throw new ForbiddenError("You cannot delete your own account");
-      }
-      await requireOrgMember(actor.organizationId, id);
-
-      const anonymisedEmail = `(${user.id}) [${user.email}] (Deactivated)`;
-      const deleted = await repository.softDelete(id, {
-        name: `${user.name} (Deactivated)`,
-        firstName: user.firstName,
-        lastName: `${user.lastName} (Deactivated)`,
-        email: anonymisedEmail,
-      });
-      if (!deleted) {
-        throw new ConflictError("User could not be deleted");
-      }
-      await sessions.clearSessionsForUser(id);
-    },
-
     async blockExpiredUsers(
       identity: SecurityIdentity | null | undefined,
       userIds: string[]
@@ -639,6 +677,49 @@ export function createUsersService(deps: UsersServiceDeps) {
       return { user, membership };
     },
 
+    /**
+     * Grant, extend, shorten or end temporary organisation access for an
+     * External User / External Auditor. `null` makes access permanent; a
+     * date in the past ends access immediately (enforced per request).
+     */
+    async setAccessPeriod(
+      identity: SecurityIdentity | null | undefined,
+      id: string,
+      accessExpiresAt: Date | null
+    ): Promise<UserWithMembership> {
+      const actor = requireOrgIdentity(identity);
+      await assertAllowed(actor.identity, "update", id);
+      const current = await requireOrgMember(actor.organizationId, id);
+
+      if (actor.identity.subjectId === id) {
+        throw new ForbiddenError("You cannot change your own access period");
+      }
+      if (!supportsTemporaryAccess(current.role)) {
+        throw new ValidationAppError(
+          "Temporary access applies only to External Users and External Auditors"
+        );
+      }
+      if (!memberships.setAccessExpiry) {
+        throw new ValidationAppError(
+          "Access periods cannot be managed in this environment"
+        );
+      }
+
+      const membership = await memberships.setAccessExpiry(
+        actor.organizationId,
+        id,
+        accessExpiresAt
+      );
+      if (!membership) {
+        throw new NotFoundError("User not found in organisation");
+      }
+      const user = await repository.findById(id);
+      if (!user) {
+        throw new NotFoundError("User not found");
+      }
+      return { user, membership };
+    },
+
     async resendVerification(
       identity: SecurityIdentity | null | undefined,
       id: string
@@ -733,63 +814,8 @@ export function createUsersService(deps: UsersServiceDeps) {
         );
       }
 
-      const membership = await memberships.findByOrganizationAndUser(
-        actor.organizationId,
-        id
-      );
-      if (!membership) {
-        throw new NotFoundError("User not found in organisation");
-      }
-
-      if (membership.role === "Super Admin") {
-        const saCount = memberships.countByRole
-          ? await memberships.countByRole(actor.organizationId, "Super Admin")
-          : 1;
-        if (saCount <= 1) {
-          throw new ForbiddenError(
-            "Cannot remove the last Super Admin from the organisation"
-          );
-        }
-        throw new ForbiddenError(
-          "Change their role before removing a Super Admin from the organisation"
-        );
-      }
-
-      const owned = await ownership.check({
-        organizationId: actor.organizationId,
-        userId: id,
-      });
-      if (owned.hasOwnedData) {
-        throw new ValidationAppError(
-          `Transfer ownership of ${owned.modules.join(", ") || "owned records"} before removing this user`
-        );
-      }
-
-      if (!memberships.deleteByUserAndOrg) {
-        throw new ValidationAppError(
-          "Organisation membership removal is not available in this environment"
-        );
-      }
-
-      const deleted = await memberships.deleteByUserAndOrg(
-        actor.organizationId,
-        id
-      );
-      if (!deleted) {
-        throw new ConflictError("Membership could not be removed");
-      }
-
-      if (unitMemberships) {
-        await unitMemberships.removeAllForUserInOrg(actor.organizationId, id);
-      }
-
-      if (membershipProjection) {
-        await membershipProjection.onMembershipRemoved({
-          userId: id,
-          organizationId: actor.organizationId,
-          role: membership.role as OrganisationRole,
-        });
-      }
+      const membership = await requireOrgMember(actor.organizationId, id);
+      await offboardMembership(actor.organizationId, id, membership);
 
       await notifications.sendAccessRevoked(
         user.email,

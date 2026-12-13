@@ -5,6 +5,7 @@ import {
   getUser,
   listUsers,
   removeUserFromOrganisation,
+  setUserAccessPeriod,
   setUserLineManagers,
   transferUserOwnership,
   updateProfileImage,
@@ -180,6 +181,18 @@ export function useUpdateUserEmploymentMutation(userId: string) {
       });
       await queryClient.invalidateQueries({ queryKey: userKeys.me() });
       queryClient.setQueryData(userKeys.detail(userId), payload);
+    },
+  });
+}
+
+export function useSetUserAccessPeriodMutation(userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (accessExpiresAt: string | null) =>
+      setUserAccessPeriod(userId, accessExpiresAt),
+    onSuccess: async (payload) => {
+      queryClient.setQueryData(userKeys.detail(userId), payload);
+      await queryClient.invalidateQueries({ queryKey: userKeys.lists() });
     },
   });
 }

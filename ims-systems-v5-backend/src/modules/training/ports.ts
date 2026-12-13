@@ -10,6 +10,10 @@ export type TrainingEmailPort = {
     html: string;
     text?: string;
     organizationId?: string;
+    /** Automated mail: batched into the recipient's one email per day. */
+    automated?: boolean;
+    /** Repeats of the same key are not emailed again. */
+    dedupeKey?: string;
     attachments?: Array<{
       filename: string;
       content: Buffer | string;

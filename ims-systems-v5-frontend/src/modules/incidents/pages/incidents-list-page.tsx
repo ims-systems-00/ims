@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { QueryErrorState } from "@/shared/components/query-error-state";
 import { useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle,
   Download,
   Eye,
   Plus,
@@ -9,13 +9,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
-import { EmptyState } from "@/shared/components/empty-state";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
 import { RowActionsMenu } from "@/shared/components/row-actions-menu";
 import { SearchInput } from "@/shared/components/search-input";
 import { PageHeader } from "@/shared/layout";
 import { isApiClientError } from "@/shared/lib/http/errors";
 import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { useFunctionalUnitsQuery } from "@/modules/functional-units/hooks/use-functional-units";
 import { useUserQuery, useUsersQuery } from "@/modules/users/hooks/use-users";
 import {
@@ -76,7 +77,12 @@ export function IncidentsListPage() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<IncidentDisplayStatus | "">("");
+  // `?status=Open` preselects the filter (the Relyable "close out overdue
+  // incidents" task links here).
+  const [status, setStatus] = useState<IncidentDisplayStatus | "">(() => {
+    const fromUrl = searchParams.get("status");
+    return INCIDENT_STATUS_OPTIONS.find((s) => s === fromUrl) ?? "";
+  });
   const [priority, setPriority] = useState<IncidentPriority | "">("");
   const [businessUnitId, setBusinessUnitId] = useState("");
   const [ownerId, setOwnerId] = useState("");
@@ -93,6 +99,15 @@ export function IncidentsListPage() {
     }, 300);
     return () => window.clearTimeout(handle);
   }, [searchInput]);
+
+  // `?<id>&edit=1` (from an ALICE draft) opens straight into the edit form.
+  useEffect(() => {
+    if (searchParams.get("edit") !== "1" || !searchParams.get("incident")) return;
+    setEditMode(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete("edit");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const createOpen = searchParams.get("create") === "1";
   const incidentId = searchParams.get("incident");
@@ -124,6 +139,7 @@ export function IncidentsListPage() {
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
   const deleteMutation = useDeleteIncidentMutation();
   const reportMutation = useDownloadIncidentsReportMutation();
+  const action = useSheetAction();
 
   const hasFilters = Boolean(
     search || status || priority || businessUnitId || ownerId
@@ -164,16 +180,20 @@ export function IncidentsListPage() {
 
   async function confirmDelete() {
     if (!pendingDelete) return;
-    const { id } = pendingDelete;
-    try {
-      await deleteMutation.mutateAsync(id);
-      setPendingDelete(null);
-      notify.success("Incident deleted successfully");
-      if (incidentId === id) closeSheet();
-    } catch (error) {
-      setPendingDelete(null);
-      notify.fromError(error, "Unable to delete incident");
-    }
+    const { id, label } = pendingDelete;
+    const row = listQuery.data?.items.find((item) => item.id === id);
+    const result = await action.run("incident.delete", {
+      save: () => deleteMutation.mutateAsync(id),
+      confirmed: true,
+      record: { ref: row?.reference },
+      subtitle: row?.title ?? label,
+      close: () => {
+        setPendingDelete(null);
+        if (incidentId === id) closeSheet();
+      },
+      errorMessage: "Unable to delete incident",
+    });
+    if (result.status === "error") setPendingDelete(null);
   }
 
   async function handleExport() {
@@ -327,38 +347,15 @@ export function IncidentsListPage() {
         <PageLoader label="Loading incidents…" />
       ) : null}
 
-      {listQuery.isError ? <ErrorState error={listQuery.error} /> : null}
+      {listQuery.isError ? <ErrorState error={listQuery.error} onRetry={() => listQuery.refetch()} retrying={listQuery.isFetching} /> : null}
 
       {listQuery.isSuccess && listQuery.data.total === 0 ? (
-        <EmptyState
-          icon={<AlertTriangle />}
-          title={
-            hasFilters
-              ? "No incidents match your filters"
-              : "No incidents in the register yet"
-          }
-          description={
-            hasFilters
-              ? "Try clearing filters or adjusting your search."
-              : "Raise an incident to start tracking organisational issues."
-          }
-          action={
-            hasFilters ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={clearFilters}
-              >
-                Clear filters
-              </Button>
-            ) : (
-              <Button type="button" size="sm" onClick={openCreate}>
-                <Plus />
-                Raise incident
-              </Button>
-            )
-          }
+        <ModuleEmptyState
+          module="incidents"
+          state={hasFilters ? "no-results" : "first-use"}
+          query={search || undefined}
+          onPrimary={openCreate}
+          onClearFilters={clearFilters}
         />
       ) : null}
 
@@ -383,6 +380,7 @@ export function IncidentsListPage() {
               {listQuery.data.items.map((incident) => (
                 <EntityTableRow
                   key={incident.id}
+                  celebrateId={incident.id}
                   onOpen={() => openIncident(incident.id)}
                 >
                   <td className="font-mono text-xs text-muted-foreground">
@@ -481,9 +479,6 @@ export function IncidentsListPage() {
           if (!open) closeSheet();
         }}
         onModeChange={handleModeChange}
-        onCreated={() => notify.success("Incident raised successfully")}
-        onDeleted={() => notify.success("Incident deleted successfully")}
-        onActionMessage={(message) => notify.success(message)}
       />
 
       <ConfirmDialog
@@ -505,7 +500,15 @@ export function IncidentsListPage() {
   );
 }
 
-function ErrorState({ error }: { error: unknown }) {
+function ErrorState({
+  error,
+  onRetry,
+  retrying,
+}: {
+  error: unknown;
+  onRetry: () => unknown;
+  retrying: boolean;
+}) {
   if (isApiClientError(error)) {
     if (error.status === 403 || error.code === "FORBIDDEN") {
       return (
@@ -514,15 +517,13 @@ function ErrorState({ error }: { error: unknown }) {
         </p>
       );
     }
-    return (
-      <p className="ims-alert ims-alert-error" role="alert">
-        {error.message}
-      </p>
-    );
   }
   return (
-    <p className="ims-alert ims-alert-error" role="alert">
-      Unable to load incidents.
-    </p>
+    <QueryErrorState
+      what="incidents"
+      error={error}
+      onRetry={onRetry}
+      retrying={retrying}
+    />
   );
 }

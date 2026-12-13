@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Download, Loader2, Mail, Plus } from "lucide-react";
-import { EmptyState } from "@/shared/components/empty-state";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
 import { SearchInput } from "@/shared/components/search-input";
 import { Button } from "@/shared/components/ui/button";
@@ -33,7 +34,14 @@ export function AslListPanel({
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [crit, setCrit] = useState<AslCriticality | "">("");
+  const [searchParams] = useSearchParams();
+  // ?crit=Critical (e.g. from the Relyable panel) opens filtered.
+  const [crit, setCrit] = useState<AslCriticality | "">(() => {
+    const param = searchParams.get("crit");
+    return (ASL_CRITICALITIES as readonly string[]).includes(param ?? "")
+      ? (param as AslCriticality)
+      : "";
+  });
   const [status, setStatus] = useState<AslStatus | "">("");
   const [issueOnly, setIssueOnly] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -62,6 +70,16 @@ export function AslListPanel({
   const listQuery = useAslSuppliersQuery(params);
   const items = listQuery.data?.items ?? [];
   const totalPages = listQuery.data?.totalPages ?? 1;
+  const hasFilters = Boolean(search || crit || status || issueOnly);
+
+  function clearFilters() {
+    setSearchInput("");
+    setSearch("");
+    setCrit("");
+    setStatus("");
+    setIssueOnly(false);
+    setPage(1);
+  }
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -183,17 +201,12 @@ export function AslListPanel({
       {listQuery.isLoading ? (
         <PageLoader label="Loading suppliers…" />
       ) : items.length === 0 ? (
-        <EmptyState
-          title="No suppliers yet"
-          description="Add a prospective supplier to start your approved supplier list."
-          action={
-            canCreate ? (
-              <Button type="button" onClick={onCreate}>
-                <Plus className="size-3.5" />
-                Add supplier
-              </Button>
-            ) : undefined
-          }
+        <ModuleEmptyState
+          module="suppliers"
+          state={hasFilters ? "no-results" : "first-use"}
+          query={search || undefined}
+          onPrimary={canCreate ? onCreate : undefined}
+          onClearFilters={clearFilters}
         />
       ) : (
         <>
@@ -224,6 +237,7 @@ export function AslListPanel({
                   return (
                     <EntityTableRow
                       key={s.id}
+                      celebrateId={s.id}
                       onOpen={() => onOpenSupplier(s.id)}
                     >
                       <td>

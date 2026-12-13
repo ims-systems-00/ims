@@ -4,8 +4,7 @@ import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
 import { useFunctionalUnitsQuery } from "@/modules/functional-units/hooks/use-functional-units";
 import { useUsersQuery } from "@/modules/users/hooks/use-users";
-import { useAssetsQuery } from "@/modules/assets/hooks/use-assets";
-import type { AnyAsset, AssetCategory } from "@/modules/assets/types";
+import { useInventoryAssetsQuery } from "@/modules/inventory/hooks/use-inventory";
 import { CategorySelectField } from "@/modules/tags-and-categories";
 import { FileDropZone, type FileMetaInfo } from "@/modules/files";
 import {
@@ -15,7 +14,6 @@ import {
   type UpdateRiskFormValues,
 } from "../schemas";
 import {
-  isAssetLinkableRiskType,
   RISK_TYPES,
   type CreateRiskInput,
   type Risk,
@@ -27,34 +25,38 @@ import { ScoreInputs } from "./risk-score-assessment";
 
 type FieldErrors = Record<string, string>;
 
+/** Values ALICE suggested; they win over the record's own values. */
+export type RiskDraftValues = Partial<{
+  title: string;
+  description: string;
+  type: RiskType;
+  businessUnitId: string;
+  ownerId: string;
+  likelihood: number;
+  consequence: number;
+  area: string;
+  reviewIntervalMonths: number;
+  nextReviewDate: string;
+  mitigationText: string;
+  acceptanceRationale: string;
+  decisionMaker: string;
+  mitigated: boolean;
+  accepted: boolean;
+}>;
+
 type RiskFormProps = {
   mode: "create" | "edit";
   formId: string;
   pending?: boolean;
   hideActions?: boolean;
   initialRisk?: Risk;
+  /** ALICE's suggested values (prefill only; the user saves). */
+  draft?: RiskDraftValues;
   lockedFromSource?: boolean;
-  onSubmit: (
-    values: CreateRiskInput | UpdateRiskInput
-  ) => Promise<void> | void;
+  onSubmit: (values: CreateRiskInput | UpdateRiskInput) => Promise<void> | void;
   onCancel?: () => void;
   submitLabel: string;
 };
-
-function riskTypeToAssetCategory(type: RiskType): AssetCategory | null {
-  switch (type) {
-    case "Hardware":
-      return "hardware";
-    case "Software":
-      return "software";
-    case "People":
-      return "people";
-    case "Premise":
-      return "premise";
-    default:
-      return null;
-  }
-}
 
 export function RiskForm({
   mode,
@@ -62,49 +64,50 @@ export function RiskForm({
   pending = false,
   hideActions = false,
   initialRisk,
+  draft,
   lockedFromSource = false,
   onSubmit,
   onCancel,
   submitLabel,
 }: RiskFormProps) {
-  const [title, setTitle] = useState(initialRisk?.title ?? "");
+  const [title, setTitle] = useState(draft?.title ?? initialRisk?.title ?? "");
   const [description, setDescription] = useState(
-    initialRisk?.description ?? ""
+    draft?.description ?? initialRisk?.description ?? ""
   );
-  const [type, setType] = useState<RiskType>(initialRisk?.type ?? "Hardware");
-  const [ownerId, setOwnerId] = useState(initialRisk?.ownerId ?? "");
+  const [type, setType] = useState<RiskType>(draft?.type ?? initialRisk?.type ?? "Hardware");
+  const [ownerId, setOwnerId] = useState(draft?.ownerId ?? initialRisk?.ownerId ?? "");
   const [businessUnitId, setBusinessUnitId] = useState(
-    initialRisk?.businessUnitId ?? ""
+    draft?.businessUnitId ?? initialRisk?.businessUnitId ?? ""
   );
   const [assetId, setAssetId] = useState(initialRisk?.assetId ?? "");
   const [categoryId, setCategoryId] = useState(initialRisk?.categoryId ?? "");
   const [likelihood, setLikelihood] = useState(
-    initialRisk?.currentScore.likelihood ?? 1
+    draft?.likelihood ?? initialRisk?.currentScore.likelihood ?? 1
   );
   const [consequence, setConsequence] = useState(
-    initialRisk?.currentScore.consequence ?? 1
+    draft?.consequence ?? initialRisk?.currentScore.consequence ?? 1
   );
   const [mitigationText, setMitigationText] = useState(
-    initialRisk?.mitigationText ?? ""
+    draft?.mitigationText ?? initialRisk?.mitigationText ?? ""
   );
   const [acceptanceRationale, setAcceptanceRationale] = useState(
-    initialRisk?.acceptanceRationale ?? ""
+    draft?.acceptanceRationale ?? initialRisk?.acceptanceRationale ?? ""
   );
   const [decisionMaker, setDecisionMaker] = useState(
-    initialRisk?.decisionMaker ?? ""
+    draft?.decisionMaker ?? initialRisk?.decisionMaker ?? ""
   );
   const [mitigated, setMitigated] = useState(
-    Boolean(initialRisk?.mitigated.status)
+    draft?.mitigated ?? Boolean(initialRisk?.mitigated.status)
   );
   const [accepted, setAccepted] = useState(
-    Boolean(initialRisk?.accepted.status)
+    draft?.accepted ?? Boolean(initialRisk?.accepted.status)
   );
-  const [area, setArea] = useState(initialRisk?.area ?? "");
+  const [area, setArea] = useState(draft?.area ?? initialRisk?.area ?? "");
   const [reviewIntervalMonths, setReviewIntervalMonths] = useState(
-    initialRisk?.reviewIntervalMonths ?? 12
+    draft?.reviewIntervalMonths ?? initialRisk?.reviewIntervalMonths ?? 12
   );
   const [nextReviewDate, setNextReviewDate] = useState(
-    initialRisk?.nextReviewDate?.slice(0, 10) ?? ""
+    (draft?.nextReviewDate ?? initialRisk?.nextReviewDate ?? "").slice(0, 10)
   );
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [stagedAttachments, setStagedAttachments] = useState<
@@ -131,13 +134,16 @@ export function RiskForm({
   }
 
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
-  const unitsQuery = useFunctionalUnitsQuery({ page: 1, pageSize: 100 });
-  const assetCategory = riskTypeToAssetCategory(type);
-  const assetsQuery = useAssetsQuery(
-    assetCategory ?? "hardware",
-    { page: 1, pageSize: 100 }
-  );
-  const showAsset = isAssetLinkableRiskType(type);
+  // Only units whose records this user can see: a risk filed elsewhere would
+  // vanish from their list as soon as it was saved.
+  const unitsQuery = useFunctionalUnitsQuery({
+    page: 1,
+    pageSize: 100,
+    scope: "mine",
+  });
+  // R7: "Related equipment" comes from the Inventory register (NE- tags),
+  // for any risk type, not the old HD- hardware register.
+  const equipmentQuery = useInventoryAssetsQuery({ page: 1, pageSize: 100 });
 
   const ownerOptions = useMemo(
     () =>
@@ -158,17 +164,24 @@ export function RiskForm({
   );
 
   const assetOptions = useMemo(() => {
-    if (!showAsset || !assetCategory || !assetsQuery.data) return [];
-    return (assetsQuery.data.items as AnyAsset[]).map((asset) => {
-      const labelName =
-        "title" in asset && asset.title
-          ? asset.title
-          : "name" in asset && asset.name
-            ? asset.name
-            : asset.reference;
-      return { id: asset.id, label: `${labelName} (${asset.reference})` };
-    });
-  }, [assetsQuery.data, assetCategory, showAsset]);
+    const options = (equipmentQuery.data?.items ?? []).map((asset) => ({
+      id: asset.id,
+      label: `${asset.tag} ${asset.name}`,
+    }));
+    // A risk linked before R7 may point at the old register: keep it visible
+    // so saving the form does not silently drop the link.
+    if (
+      assetId &&
+      equipmentQuery.data &&
+      !options.some((o) => o.id === assetId)
+    ) {
+      options.unshift({
+        id: assetId,
+        label: "Old register asset (not in Inventory)",
+      });
+    }
+    return options;
+  }, [equipmentQuery.data, assetId]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -180,7 +193,7 @@ export function RiskForm({
         type,
         ownerId,
         businessUnitId,
-        assetId: showAsset ? assetId : undefined,
+        assetId: assetId || undefined,
         categoryId: categoryId || undefined,
         likelihood,
         consequence,
@@ -239,7 +252,7 @@ export function RiskForm({
       description,
       type,
       ownerId,
-      assetId: showAsset ? assetId : "",
+      assetId,
       categoryId: categoryId || "",
       likelihood,
       consequence,
@@ -266,7 +279,7 @@ export function RiskForm({
         description: data.description,
         type: data.type,
         ownerId: data.ownerId,
-        assetId: showAsset ? data.assetId : null,
+        assetId: data.assetId,
         categoryId: data.categoryId,
         likelihood: data.likelihood,
         consequence: data.consequence,
@@ -300,11 +313,7 @@ export function RiskForm({
             onChange={(event) => setTitle(event.target.value)}
           />
         </FormField>
-        <FormField
-          label="Description"
-          required
-          error={fieldErrors.description}
-        >
+        <FormField label="Description" required error={fieldErrors.description}>
           <textarea
             className="ims-field min-h-[5.5rem] py-2 leading-relaxed"
             value={description}
@@ -320,7 +329,6 @@ export function RiskForm({
             onChange={(event) => {
               const next = event.target.value as RiskType;
               setType(next);
-              if (!isAssetLinkableRiskType(next)) setAssetId("");
             }}
           >
             {RISK_TYPES.map((option) => (
@@ -356,12 +364,17 @@ export function RiskForm({
             onChange={(event) => setArea(event.target.value)}
           />
         </FormField>
-        <FormField label="Review every" error={fieldErrors.reviewIntervalMonths}>
+        <FormField
+          label="Review every"
+          error={fieldErrors.reviewIntervalMonths}
+        >
           <select
             className="ims-select"
             value={reviewIntervalMonths}
             disabled={pending}
-            onChange={(event) => setReviewIntervalMonths(Number(event.target.value))}
+            onChange={(event) =>
+              setReviewIntervalMonths(Number(event.target.value))
+            }
           >
             {[1, 3, 6, 12, 24].map((months) => (
               <option key={months} value={months}>
@@ -390,7 +403,11 @@ export function RiskForm({
       </FormSection>
 
       <FormSection title="Ownership">
-        <FormField label="Risk owner" required={mode === "create"} error={fieldErrors.ownerId}>
+        <FormField
+          label="Risk owner"
+          required={mode === "create"}
+          error={fieldErrors.ownerId}
+        >
           <select
             className="ims-select"
             data-tour="risks.field.owner"
@@ -409,7 +426,7 @@ export function RiskForm({
         {mode === "create" ? (
           <FormField
             label="Business unit"
-            description="Optional. Cannot be changed after the risk is raised."
+            description="Optional. Only units you're a member of are listed. Cannot be changed after the risk is raised."
             error={fieldErrors.businessUnitId}
           >
             <select
@@ -427,27 +444,29 @@ export function RiskForm({
             </select>
           </FormField>
         ) : initialRisk?.businessUnitId ? (
-          <p className="ims-text-meta">
-            Business unit is fixed after create.
-          </p>
+          <p className="ims-text-meta">Business unit is fixed after create.</p>
         ) : null}
-        {showAsset ? (
-          <FormField label="Related asset" error={fieldErrors.assetId}>
-            <select
-              className="ims-select"
-              value={assetId}
-              disabled={pending || assetsQuery.isLoading}
-              onChange={(event) => setAssetId(event.target.value)}
-            >
-              <option value="">No linked asset</option>
-              {assetOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        ) : null}
+        <FormField
+          label="Related equipment"
+          htmlFor={`${formId}-equipment`}
+          description="From the Inventory register (NE- assets)"
+          error={fieldErrors.assetId}
+        >
+          <select
+            id={`${formId}-equipment`}
+            className="ims-select"
+            value={assetId}
+            disabled={pending || equipmentQuery.isLoading}
+            onChange={(event) => setAssetId(event.target.value)}
+          >
+            <option value="">None</option>
+            {assetOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </FormField>
       </FormSection>
 
       <FormSection

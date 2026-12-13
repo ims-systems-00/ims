@@ -134,6 +134,8 @@ services:
       ONLYOFFICE_URL: ${ONLYOFFICE_URL:-/onlyoffice}
       ONLYOFFICE_JWT_SECRET: ${ONLYOFFICE_JWT_SECRET:-dev-onlyoffice-jwt-secret}
       ONLYOFFICE_CALLBACK_BASE_URL: http://backend:3001/api/v1
+      # The API's own route to Document Server (PDF copies of Office files).
+      ONLYOFFICE_INTERNAL_URL: ${ONLYOFFICE_INTERNAL_URL:-http://onlyoffice}
       # Local: http://openfga:8080 (Compose). Prod shared stack on ims_network:
       # usually http://openfga:8080 + OPENFGA_API_TOKEN (see OPENFGA_SELF_HOSTED_PROD.md).
       OPENFGA_API_URL: ${OPENFGA_API_URL:-http://openfga:8080}
@@ -172,17 +174,36 @@ services:
       MAILTRAP_USER: ${MAILTRAP_USER:-}
       MAILTRAP_PASS: ${MAILTRAP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-}
-      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-iMS Systems}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-iMS OS}
       REPORT_BUG_SUPPORT_EMAILS: ${REPORT_BUG_SUPPORT_EMAILS:-support@imssystems.tech}
       CONTACT_IMS_SUPPORT_EMAILS: ${CONTACT_IMS_SUPPORT_EMAILS:-support@imssystems.tech}
       EMAIL_QUEUE_ENABLED: ${EMAIL_QUEUE_ENABLED:-false}
       EMAIL_WORKER_IN_API: ${EMAIL_WORKER_IN_API:-false}
+      # One notification email per person, per org, per day.
+      EMAIL_DIGEST_ENABLED: ${EMAIL_DIGEST_ENABLED:-true}
+      EMAIL_DIGEST_HOUR: ${EMAIL_DIGEST_HOUR:-7}
+      EMAIL_DIGEST_TIMEZONE: ${EMAIL_DIGEST_TIMEZONE:-Europe/London}
+      EMAIL_DIGEST_SETTLE_MINUTES: ${EMAIL_DIGEST_SETTLE_MINUTES:-15}
       # Alice AI — openai needs OPEN_AI_API_KEY; groq needs GROQ_API_KEY.
       AI_PROVIDER: ${AI_PROVIDER:-openai}
       OPEN_AI_API_KEY: ${OPEN_AI_API_KEY:-}
       OPEN_AI_MODEL: ${OPEN_AI_MODEL:-gpt-4o-mini}
+      OPEN_AI_CHAT_MODEL: ${OPEN_AI_CHAT_MODEL:-gpt-4o}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      # Growth Engine: each feature stays hidden until set (see Growth > Setup).
+      PROOF_LINK_SECRET: ${PROOF_LINK_SECRET:-}
+      GROWTH_INBOUND_DOMAIN: ${GROWTH_INBOUND_DOMAIN:-}
+      GROWTH_FEED_ENABLED: ${GROWTH_FEED_ENABLED:-false}
+      TENDER_V2_ORGS: ${TENDER_V2_ORGS:-}
+      TENDER_V2_KILL: ${TENDER_V2_KILL:-false}
+      GROWTH_AI_DAILY_CAP: ${GROWTH_AI_DAILY_CAP:-300}
+      XERO_CLIENT_ID: ${XERO_CLIENT_ID:-}
+      XERO_CLIENT_SECRET: ${XERO_CLIENT_SECRET:-}
+      XERO_SCOPES: ${XERO_SCOPES:-accounting.reports.read}
+      QUICKBOOKS_CLIENT_ID: ${QUICKBOOKS_CLIENT_ID:-}
+      QUICKBOOKS_CLIENT_SECRET: ${QUICKBOOKS_CLIENT_SECRET:-}
+      QUICKBOOKS_ENVIRONMENT: ${QUICKBOOKS_ENVIRONMENT:-sandbox}
       # Stripe (Go Live / licence upgrades). From repo-root .env — backend/.env
       # is NOT loaded by Compose.
       STRIPE_ENABLED: ${STRIPE_ENABLED:-false}

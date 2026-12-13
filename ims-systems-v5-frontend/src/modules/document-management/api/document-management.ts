@@ -24,6 +24,14 @@ import type {
   SignDocumentInput,
   SignatureStatus,
   DocumentEditorSession,
+  DocumentEvidenceCoverage,
+  DocumentEvidenceType,
+  PaginatedEvidenceSuggestions,
+  SuggestEvidenceResult,
+  UnapprovedDocumentRow,
+  CertificateCategory,
+  CertificateDocumentRow,
+  BinnedNodeRow,
 } from "../types";
 
 function toQuery(
@@ -236,6 +244,7 @@ export function createFileNodes(
       authorisation?: string[];
       owners?: string[];
       reviewDate?: string | null;
+      evidenceType?: DocumentEvidenceType | null;
     }>;
   }
 ): Promise<CreateFileNodesResult> {
@@ -259,6 +268,7 @@ export function updateDocumentNode(
     owners?: string[];
     applicableModules?: DocumentApplicableModule[];
     reviewDate?: string | null;
+    evidenceType?: DocumentEvidenceType | null;
   }
 ): Promise<DocumentTreeNode> {
   return apiRequest<DocumentTreeNode>(
@@ -308,6 +318,7 @@ export function addDocumentVersion(
     storageInfo: DocumentFileMeta;
     owners?: string[];
     authorisation?: string[];
+    changeNote: string;
   }
 ): Promise<DocumentTreeNode> {
   return apiRequest<DocumentTreeNode>(
@@ -320,6 +331,7 @@ export function addDocumentVersion(
           storageInfo: body.storageInfo,
           owners: body.owners,
           authorisation: body.authorisation,
+          changeNote: body.changeNote,
         },
       },
     }
@@ -429,7 +441,11 @@ export function decideNodeAuthorisation(
   repositoryId: string,
   nodeId: string,
   authorisationId: string,
-  body: { status: "Approved" | "Rejected"; message?: string }
+  body: {
+    status: "Approved" | "Rejected";
+    message?: string;
+    evidenceType?: DocumentEvidenceType;
+  }
 ): Promise<DocumentTreeNode> {
   return apiRequest<DocumentTreeNode>(
     `/document-repositories/${repositoryId}/nodes/${nodeId}/authorisation/${authorisationId}`,
@@ -570,5 +586,137 @@ export function createDocumentEditorSession(
   return apiRequest<DocumentEditorSession>(
     `/document-repositories/${repositoryId}/nodes/${nodeId}/editor-session`,
     { method: "POST" }
+  );
+}
+
+/** "Documents X of N count as evidence". */
+export function getEvidenceCoverage(): Promise<DocumentEvidenceCoverage> {
+  return apiRequest<DocumentEvidenceCoverage>(
+    "/document-management/evidence/coverage"
+  );
+}
+
+/** ALICE suggests types for up to `limit` unclassified documents. */
+export function suggestEvidenceTypes(
+  limit = 100
+): Promise<SuggestEvidenceResult> {
+  return apiRequest<SuggestEvidenceResult>(
+    "/document-management/evidence/suggest",
+    { method: "POST", body: { limit } }
+  );
+}
+
+export function listEvidenceSuggestions(params: {
+  page?: number;
+  pageSize?: number;
+  kind?: "evidence" | "none";
+}): Promise<PaginatedEvidenceSuggestions> {
+  return apiRequest<PaginatedEvidenceSuggestions>(
+    `/document-management/evidence/suggestions${toQuery({
+      page: params.page,
+      pageSize: params.pageSize,
+      kind: params.kind,
+    })}`
+  );
+}
+
+export function confirmEvidenceTypes(
+  items: Array<{ nodeId: string; evidenceType: DocumentEvidenceType }>
+): Promise<{ confirmed: number; evidence: number }> {
+  return apiRequest<{ confirmed: number; evidence: number }>(
+    "/document-management/evidence/confirm",
+    { method: "POST", body: { items } }
+  );
+}
+
+/** Live policies / procedures / processes / legal documents never approved. */
+/** Documents and folders in the recycle bin (last 30 days), with who binned them. */
+export function listBinnedNodes(params: { search?: string } = {}): Promise<{
+  items: BinnedNodeRow[];
+  retentionDays: number;
+}> {
+  return apiRequest(`/document-management/bin${toQuery(params)}`);
+}
+
+export function listUnapprovedDocuments(): Promise<{
+  items: UnapprovedDocumentRow[];
+  total: number;
+}> {
+  return apiRequest("/document-management/unapproved");
+}
+
+/** Every certificate uploaded so far, across Tender, Training and Inventory. */
+export function listCertificates(): Promise<{
+  items: CertificateDocumentRow[];
+  counts: Record<CertificateCategory, number>;
+}> {
+  return apiRequest("/document-management/certificates");
+}
+
+/** Ask someone to approve a document (pending, or a live unapproved one). */
+export function addDocumentAuthoriser(
+  repositoryId: string,
+  nodeId: string,
+  userId: string
+): Promise<DocumentTreeNode> {
+  return apiRequest<DocumentTreeNode>(
+    `/document-repositories/${repositoryId}/nodes/${nodeId}/authorisation`,
+    { method: "POST", body: { user: userId } }
+  );
+}
+
+/** Short-lived signed URL for a document's file (preview or download). */
+export function getNodeFileUrl(
+  repositoryId: string,
+  nodeId: string,
+  disposition: "inline" | "attachment" = "inline"
+): Promise<{ url: string; fileName: string; expiresInSeconds: number }> {
+  return apiRequest(
+    `/document-repositories/${repositoryId}/nodes/${nodeId}/file-url?disposition=${disposition}`
+  );
+}
+
+/** Short-lived signed URL for a signature request's signed copy. */
+export function getSignedCopyUrl(
+  repositoryId: string,
+  nodeId: string,
+  signatureId: string,
+  disposition: "inline" | "attachment" = "inline"
+): Promise<{ url: string; fileName: string; expiresInSeconds: number }> {
+  return apiRequest(
+    `/document-repositories/${repositoryId}/nodes/${nodeId}/signatures/${signatureId}/signed-copy-url?disposition=${disposition}`
+  );
+}
+
+export type DocumentPdfCopyState = {
+  status: "pending" | "ready" | "failed" | "not-needed" | "unavailable";
+  pageCount: number | null;
+  error: string | null;
+};
+
+/**
+ * State of a document's PDF copy; the server queues it when missing.
+ * `retry` restarts a failed one. Idempotent.
+ */
+export function ensureDocumentPdfCopy(
+  repositoryId: string,
+  nodeId: string,
+  options: { retry?: boolean } = {}
+): Promise<DocumentPdfCopyState> {
+  return apiRequest(`/document-repositories/${repositoryId}/nodes/${nodeId}/rendition`, {
+    method: "PUT",
+    body: options,
+  });
+}
+
+/** R8: "Reviewed, no change needed": moves the review date on. */
+export function reviewDocument(
+  repositoryId: string,
+  nodeId: string,
+  body: { outcome: "no-change"; nextReviewDate: string; note?: string }
+): Promise<DocumentTreeNode> {
+  return apiRequest<DocumentTreeNode>(
+    `/document-repositories/${repositoryId}/file-nodes/${nodeId}/review`,
+    { method: "POST", body }
   );
 }

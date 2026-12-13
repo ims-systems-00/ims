@@ -25,7 +25,11 @@ export function createLiveStreamController(input: {
   const heartbeatMs = input.heartbeatMs ?? STREAM_HEARTBEAT_MS;
 
   const stream: RequestHandler = async (req, res, next) => {
-    let access: { organizationId: string; subjectId: string };
+    let access: {
+      organizationId: string;
+      subjectId: string;
+      canReadCompliance: boolean;
+    };
     try {
       access = await input.service.streamAccess(req.identity);
     } catch (error) {
@@ -51,6 +55,7 @@ export function createLiveStreamController(input: {
 
     const unsubscribe = input.hub.subscribe(access.organizationId, {
       userId: access.subjectId,
+      canReadCompliance: access.canReadCompliance,
       send: (event: LiveStreamEvent) => write(formatSseEvent(event)),
     });
     const heartbeat = setInterval(() => write(`: ping\n\n`), heartbeatMs);

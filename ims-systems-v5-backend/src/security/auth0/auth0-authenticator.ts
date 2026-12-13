@@ -55,7 +55,10 @@ export type Auth0AuthenticatorLookups = {
   findOrganisationByAuth0OrganizationId(
     auth0OrganizationId: string
   ): Promise<Auth0LinkedOrganisation | null>;
+  /** False for members of a paused organisation. */
   hasMembership(userId: string, organizationId: string): Promise<boolean>;
+  /** Every organisation this user could use is paused. */
+  isUserPaused?(userId: string): Promise<boolean>;
 };
 
 export type Auth0AuthenticatorDeps = {
@@ -221,8 +224,16 @@ export class Auth0Authenticator implements Authenticator {
           organizationId: clientOrgHint,
         };
       }
-      // Stale x-org-id from a previous session — ignore and continue user-only
+      // Stale (or paused) x-org-id from a previous session — ignore and continue user-only
       // so self-signup / list-mine can proceed to onboard.
+    }
+
+    // No usable organisation: without this, users of a paused organisation
+    // would fall through to the user-only flow and could onboard a new one.
+    if (await this.lookups.isUserPaused?.(user.id)) {
+      throw new AccountBlockedError(
+        "Access to your organisation has been blocked. Contact iMS OS for help."
+      );
     }
 
     return {

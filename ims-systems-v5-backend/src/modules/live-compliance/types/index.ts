@@ -61,6 +61,9 @@ export const LIVE_MODULES = [
   "documents",
   "suppliers",
   "certificates",
+  "ofi",
+  "tender",
+  "tasks",
 ] as const;
 export type LiveModule = (typeof LIVE_MODULES)[number];
 
@@ -79,6 +82,9 @@ export const LIVE_MODULE_NAMES: Record<LiveModule, string> = {
   documents: "Documents",
   suppliers: "Suppliers",
   certificates: "Certificates",
+  ofi: "Improvements (OFI)",
+  tender: "Tender",
+  tasks: "Tasks",
 };
 
 export type ClauseEvaluation = {
@@ -100,6 +106,8 @@ export type TrainingGapState = "none" | "grace" | "over" | "soon";
 export type TrainingSnapshot = {
   tracked: boolean;
   peopleCount: number;
+  /** False until at least one role and one competency exist. */
+  setUp: boolean;
   /** Mandatory requirements that are missing / expired / expiring. */
   gaps: Array<{
     personId: string;
@@ -111,6 +119,8 @@ export type TrainingSnapshot = {
     next: string | null;
     /** A planned session already includes this person for this competency. */
     booked: boolean;
+    /** Date of the earliest such planned session (L4). */
+    bookedFor?: string | null;
   }>;
   /** Roles that have people assigned but no required competencies. */
   rolesWithoutRequirements: Array<{ id: string; name: string }>;
@@ -121,6 +131,8 @@ export type TrainingSnapshot = {
     acknowledged: number;
     required: number;
   }>;
+  /** R2: entered results that nobody else has verified yet. */
+  awaitingVerification?: number;
 };
 
 export type InventoryCheckSnapshot = {
@@ -172,7 +184,14 @@ export type AuditsSnapshot = {
   /** Findings with clause/due/status — empty until audits store them. */
   findings: AuditFindingSnapshot[];
   findingsTracked: boolean;
+  /**
+   * Internal audits booked for a date and not completed yet, earliest first
+   * (L1: booking an audit must change "Internal audit overdue").
+   */
+  booked?: AuditBookingSnapshot[];
 };
+
+export type AuditBookingSnapshot = { id: string; reference: string; date: string };
 
 export type RisksSnapshot = {
   tracked: boolean;
@@ -201,6 +220,61 @@ export type IncidentsSnapshot = {
     occurredOn: string;
     area: string | null;
     investigation: "not_started" | "in_progress" | "done";
+    /** Investigation start date (YYYY-MM-DD), when recorded. */
+    investigationStartedOn?: string | null;
+    /** P1–P4 when recorded (L23: old P1s reach the brief). */
+    priority?: string | null;
+    resolved?: boolean;
+    ownerId?: string | null;
+  }>;
+};
+
+/** Open improvement opportunities (L31, clause 10.3). */
+/** Tender v2 (N4): open bids, for deadline and sign-off items in the brief. */
+export type TendersSnapshot = {
+  tracked: boolean;
+  items: Array<{
+    id: string;
+    buyer: string;
+    title: string;
+    /** YYYY-MM-DD, when known. */
+    due: string | null;
+    /** Answers still blank or needing input. */
+    blank: number;
+    /** Every answer approved. */
+    allApproved: boolean;
+    signedOff: boolean;
+    /** Mandatory requirements marked "cannot comply" (Action Centre v2). */
+    cannotComply?: number;
+    /** Library certificates that expire before this bid's deadline. */
+    certificatesExpiring?: Array<{ id: string; entityId?: string; name: string; expires: string }>;
+  }>;
+};
+
+/** Open tasks past their due date (Action Centre v2). */
+export type TasksSnapshot = {
+  tracked: boolean;
+  items: Array<{
+    id: string;
+    reference: string;
+    name: string;
+    /** YYYY-MM-DD. */
+    due: string;
+    assigneeIds: string[];
+    /** Module that raised the task (e.g. "audits"), when known. */
+    sourceModule: string | null;
+  }>;
+};
+
+export type OfiSnapshot = {
+  tracked: boolean;
+  items: Array<{
+    id: string;
+    reference: string;
+    title: string;
+    ownerId: string | null;
+    /** Last change (YYYY-MM-DD). */
+    lastUpdated: string | null;
   }>;
 };
 
@@ -211,6 +285,11 @@ export type ReviewsSnapshot = {
   intervalMonths: number | null;
   /** Next scheduled (not completed) review. */
   scheduled: { id: string; date: string } | null;
+  /**
+   * Scheduled reviews whose date has passed without being held, earliest
+   * first (L22: 35 of these showed as clause 9.3 "Sustained").
+   */
+  overdue?: Array<{ id: string; title: string; date: string }>;
   inputsTracked: boolean;
   inputs: Array<{ key: string; label: string; ready: boolean }>;
   actions: Array<{ id: string; title: string; due: string | null; open: boolean }>;
@@ -241,7 +320,16 @@ export type DocumentsSnapshot = {
   }>;
 };
 
-export type SupplierIssueKind = "expired" | "soon" | "missing" | "eval" | "evalsoon";
+export type SupplierIssueKind =
+  | "expired"
+  | "soon"
+  | "missing"
+  | "eval"
+  | "evalsoon"
+  /** Last evaluation scored below 3.0 (ASL collectIssues). */
+  | "score"
+  /** Requirements to the supplier not recorded (ISO 9001 8.4.3). */
+  | "reqs";
 
 export type SuppliersSnapshot = {
   tracked: boolean;
@@ -263,7 +351,14 @@ export type SuppliersSnapshot = {
 /** The organisation's own certificates (ISO, insurance, accreditations). */
 export type CertificatesSnapshot = {
   tracked: boolean;
-  items: Array<{ id: string; name: string; standard: string | null; expires: string | null }>;
+  items: Array<{
+    id: string;
+    /** Library API id (tender certificates are addressed by entityId). */
+    entityId?: string;
+    name: string;
+    standard: string | null;
+    expires: string | null;
+  }>;
 };
 
 /** Toolkit clauses marked Implemented with no evidence attached or linked. */
@@ -288,6 +383,12 @@ export type ComplianceSnapshot = {
   suppliers: SuppliersSnapshot;
   certificates: CertificatesSnapshot;
   evidence: EvidenceSnapshot;
+  /** Optional so older stored/test snapshots stay valid. */
+  ofi?: OfiSnapshot;
+  /** Tender v2 (N4) only: open bids. Optional so older snapshots stay valid. */
+  tenders?: TendersSnapshot;
+  /** Overdue tasks (Action Centre v2). Optional so older snapshots stay valid. */
+  tasks?: TasksSnapshot;
 };
 
 /* ------------------------------------------------------------------ */
@@ -305,6 +406,85 @@ export type AdviceAction =
   | { type: "navigate"; label: string; href: string }
   | { type: "execute"; label: string; command: string; ref: string | null };
 
+/* ------------------------------------------------------------------ */
+/* Action Centre v2: guided fixes                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * How the Action Centre helps the user fix an item inside the popup. The
+ * frontend has one guided fixer per kind; "handoff" (and any kind it does
+ * not know yet) opens the module screen prefilled and watches for the fix.
+ */
+export const FIX_KINDS = [
+  "risk.review",
+  "incident.investigate",
+  "legal.review",
+  "legal.evidence",
+  "document.review",
+  "training.book",
+  "training.result",
+  "training.verify",
+  "inventory.check",
+  "inventory.quarantine",
+  "certificate.renew",
+  "evidence.add",
+  "objective.create",
+  "audit.finding.close",
+  "audit.schedule",
+  "review.schedule",
+  "review.reschedule",
+  "supplier.request",
+  "supplier.upload",
+  "supplier.evaluate",
+  "ofi.assign",
+  "task.complete",
+  "tender.requirements",
+  "alice.approve",
+  "handoff",
+] as const;
+export type FixKind = (typeof FIX_KINDS)[number];
+
+export type FixParamValue = string | number | boolean | null | string[];
+
+export type AdviceFix = {
+  kind: FixKind;
+  /** Ids and prefill values the guided fixer needs (no id parsing). */
+  params: Record<string, FixParamValue>;
+};
+
+/**
+ * What is at stake if the item is ignored; decides the wording and weight.
+ * certification: an auditor would raise a nonconformity against a clause.
+ * bid: a tender deadline or a certificate a bid depends on.
+ */
+export const IMPACT_STAKES = [
+  "certification",
+  "bid",
+  "legal",
+  "safety",
+  "supplier",
+  "housekeeping",
+] as const;
+export type ImpactStake = (typeof IMPACT_STAKES)[number];
+
+export type ReadinessEffect = {
+  standard: LiveStandard;
+  /** gain: the clause should turn compliant; protect: it stops it lapsing. */
+  effect: "gain" | "protect";
+  clauses: number;
+  /** Share of the standard's monitored clauses, one decimal. */
+  percent: number;
+};
+
+export type AdviceImpact = {
+  stake: ImpactStake;
+  /** Why it matters, in one sentence. */
+  headline: string;
+  /** What happens if nobody acts. */
+  ifIgnored: string;
+  readiness: ReadinessEffect[];
+};
+
 export type AdviceItem = {
   /** Deterministic id so snooze/dedupe survive recalculation. */
   id: string;
@@ -320,6 +500,8 @@ export type AdviceItem = {
   offer?: { task: string; label: string; ref?: string | null };
   /** Record-level owners (e.g. document owners) — drives "my actions". */
   ownerUserIds?: string[];
+  /** Action Centre v2: the guided fix (missing = handoff). */
+  fix?: AdviceFix;
 };
 
 /* ------------------------------------------------------------------ */
@@ -332,20 +514,66 @@ export type ActionBucket = (typeof ACTION_BUCKETS)[number];
 
 export type ActionCentreItem = AdviceItem & { bucket: ActionBucket };
 
+export type ReadinessRow = {
+  standard: LiveStandard;
+  percentage: number;
+  atRisk: number;
+  lapsed: number;
+  worst: ClauseHealthStatus;
+  /** Clauses compliant today, and all monitored clauses (v2). */
+  compliant: number;
+  total: number;
+};
+
 export type ActionCentreResponse = {
   evaluatedAt: string | null;
   /** "mine": owned by me (record or clause) + unowned items for admins. */
   scope: "mine" | "all";
   counts: Record<ActionBucket, number> & { total: number };
   /** Audit readiness per standard ("compliant today"). */
-  readiness: Array<{
-    standard: LiveStandard;
-    percentage: number;
-    atRisk: number;
-    lapsed: number;
-    worst: ClauseHealthStatus;
-  }>;
+  readiness: ReadinessRow[];
   items: ActionCentreItem[];
+};
+
+/** Clause health for the item's clause, per standard (impact "before"). */
+export type IssueClause = {
+  standard: LiveStandard;
+  clause: string;
+  title: string;
+  status: ClauseHealthStatus;
+};
+
+/** One of the top issues: ranked, explained and with a guided fix. */
+export type TopIssue = ActionCentreItem & {
+  fix: AdviceFix;
+  priority: number;
+  impact: AdviceImpact;
+  /** Other open items of the same kind (rolled up, not shown). */
+  similar: number;
+  clauses: IssueClause[];
+};
+
+export type TopIssuesResponse = {
+  evaluatedAt: string | null;
+  scope: "mine" | "all";
+  readiness: ReadinessRow[];
+  counts: Record<ActionBucket, number> & { total: number };
+  top: TopIssue[];
+};
+
+/** After a guided fix: what really changed. */
+export type VerifyFixResponse = {
+  evaluatedAt: string;
+  /** resolved: the item is gone · progressed: still open but changed · unchanged. */
+  outcome: "resolved" | "progressed" | "unchanged";
+  /** The item as it is now (null when resolved). */
+  item: AdviceItem | null;
+  readiness: ReadinessRow[];
+  /** Current health of the clause that was fixed, per standard. */
+  clauses: IssueClause[];
+  /** The new most important issue for this user, if any. */
+  next: TopIssue | null;
+  remaining: number;
 };
 
 /* ------------------------------------------------------------------ */

@@ -368,9 +368,13 @@ export function createFilesService(deps: FilesServiceDeps): FilesService {
       assertFilesAvailable(config);
       const { organizationId } = requireIdentity(identity);
 
-      const bucket = decodeHeader(input.bucket ?? "").trim();
+      // No bucket: the organisation's private bucket, where record
+      // attachments (OFI, tasks, customers) are uploaded.
+      const bucket =
+        decodeHeader(input.bucket ?? "").trim() ||
+        resolvePrivateBucket(config, organizationId);
       const key = decodeHeader(input.key ?? "").trim();
-      if (!bucket || !key) {
+      if (!key) {
         throw new ValidationAppError(
           "Bucket and key are required (x-file-bucket, x-file-key)"
         );

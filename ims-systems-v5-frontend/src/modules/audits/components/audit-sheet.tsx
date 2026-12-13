@@ -6,6 +6,7 @@ import { Button } from "@/shared/components/ui/button";
 import { isApiClientError } from "@/shared/lib/http/errors";
 import { loadPublicEnv } from "@/shared/lib/env";
 import { notify } from "@/shared/lib/toast";
+import { formatDate } from "@/shared/lib/format-date";
 import { SheetPanelTabs } from "@/modules/activities";
 import {
   AnalyticalAssistantSheet,
@@ -32,6 +33,7 @@ import {
   useUpdateAuditMutation,
 } from "../hooks/use-audits";
 import type {
+  Audit,
   AuditAttachmentInput,
   AuditType,
   CreateAuditInput,
@@ -42,6 +44,8 @@ import { AuditForm, AuditFormActions } from "./audit-form";
 import { AuditLifecyclePanel } from "./audit-lifecycle-panel";
 import { AuditLinkedControls } from "./audit-linked-controls";
 import { AuditRelatedTasks } from "./audit-related-tasks";
+import { useCelebrate } from "@/shared/celebrate";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 
 export type AuditSheetMode = "create" | "view" | "edit";
 
@@ -52,14 +56,35 @@ type AuditSheetProps = {
   auditType: AuditType;
   onOpenChange: (open: boolean) => void;
   onModeChange: (mode: AuditSheetMode) => void;
-  onCreated?: (count: number) => void;
+  onCreated?: (count: number, ids: string[]) => void;
   onDeleted?: () => void;
-  onActionMessage?: (message: string) => void;
 };
 
 /**
  * Reusable create / view / edit sheet for Audits.
  */
+function plural(n: number, one: string, many: string): string | undefined {
+  if (n <= 0) return undefined;
+  return n === 1 ? one : many;
+}
+
+/** What completing raised elsewhere, for the outcome popup. */
+function completionRecord(audit: Audit) {
+  const nc = audit.identifications.length;
+  const risks = audit.risks.length;
+  const ofis = audit.ofis.length;
+  return {
+    ref: audit.reference,
+    ncCount: nc || undefined,
+    ncNoun: plural(nc, "non-conformity was", "non-conformities were"),
+    riskCount: risks || undefined,
+    riskNoun: plural(risks, "risk was", "risks were"),
+    ofiCount: ofis || undefined,
+    ofiNoun: plural(ofis, "improvement opportunity was", "improvement opportunities were"),
+    noFindings: nc + risks + ofis === 0,
+  };
+}
+
 export function AuditSheet({
   open,
   mode,
@@ -69,7 +94,6 @@ export function AuditSheet({
   onModeChange,
   onCreated,
   onDeleted,
-  onActionMessage,
 }: AuditSheetProps) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
@@ -100,6 +124,8 @@ export function AuditSheet({
   const updateMutation = useUpdateAuditMutation(auditId ?? "");
   const deleteMutation = useDeleteAuditMutation();
   const completeMutation = useCompleteAuditMutation();
+  const c = useCelebrate();
+  const action = useSheetAction();
   const addAttachmentsMutation = useAddAuditAttachmentsMutation(auditId ?? "");
   const removeAttachmentMutation = useRemoveAuditAttachmentMutation(
     auditId ?? ""
@@ -146,44 +172,83 @@ export function AuditSheet({
   const canAssist = hasAuditRead || isAuditParticipant;
 
   async function handleCreate(values: CreateAuditInput | UpdateAuditInput) {
-    const result = await createMutation.mutateAsync(values as CreateAuditInput);
-    const created = result.items[0];
+    const result = await action.run("audit.schedule", {
+      save: () => createMutation.mutateAsync(values as CreateAuditInput),
+      fromSaved: (saved) => {
+        const first = saved.items[0];
+        const count = saved.items.length;
+        return {
+          ref:
+            count > 1
+              ? `${first?.reference ?? ""} and ${count - 1} more`
+              : first?.reference,
+          repeats: count > 1,
+          interval: first?.interval.toLowerCase(),
+          count,
+          date: first ? formatDate(first.startDate) : undefined,
+        };
+      },
+      subtitle: (saved) => saved.items[0]?.title,
+      close: () => onOpenChange(false),
+      // The "Scheduled" stamp on the new row plays once the popup closes.
+      afterOutcome: (saved) =>
+        onCreated?.(saved.items.length, saved.items.map((item) => item.id)),
+      errorMessage: "Unable to schedule audit",
+    });
+    if (result.status !== "saved") return;
+    const created = result.saved.items[0];
     if (created) setLastAuditContext({ auditId: created.id });
     signalSetupEvent("audits.scheduled");
-    onCreated?.(result.items.length);
-    onOpenChange(false);
   }
 
   async function handleUpdate(values: CreateAuditInput | UpdateAuditInput) {
-    await updateMutation.mutateAsync(values as UpdateAuditInput);
-    notify.success("Audit updated successfully");
-    onModeChange("view");
+    await action.run("audit.update", {
+      save: () => updateMutation.mutateAsync(values as UpdateAuditInput),
+      record: { ref: audit?.reference },
+      close: () => onModeChange("view"),
+      errorMessage: "Unable to update audit",
+      stay: true,
+    });
   }
 
   async function confirmDelete() {
     if (!auditId) return;
-    try {
-      await deleteMutation.mutateAsync(auditId);
-      setDeleteOpen(false);
-      onDeleted?.();
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to delete audit");
-    }
+    const result = await action.run("audit.delete", {
+      save: () => deleteMutation.mutateAsync(auditId),
+      confirmed: true,
+      record: { ref: audit?.reference },
+      subtitle: audit?.title,
+      close: () => {
+        setDeleteOpen(false);
+        onDeleted?.();
+        onOpenChange(false);
+      },
+      errorMessage: "Unable to delete audit",
+      stay: true,
+    });
+    if (result.status === "error") setDeleteOpen(false);
   }
 
   async function confirmComplete() {
     if (!auditId) return;
-    try {
-      await completeMutation.mutateAsync(auditId);
-      setCompleteOpen(false);
-      const message = "Audit marked as completed";
-      onActionMessage?.(message);
-      if (!onActionMessage) notify.success(message);
-      onModeChange("view");
-    } catch (error) {
-      notify.fromError(error, "Unable to complete audit");
-    }
+    // The ConfirmDialog has already asked.
+    const result = await action.run("audit.complete", {
+      save: () => completeMutation.mutateAsync(auditId),
+      record: { ref: audit?.reference },
+      fromSaved: (done) => completionRecord(done),
+      subtitle: (done) => done.title,
+      confirmed: true,
+      close: () => {
+        setCompleteOpen(false);
+        onOpenChange(false);
+      },
+      // After the popup: the list row glows with a "Completed" stamp and the points fly.
+      afterOutcome: (done) =>
+        c.medium(c.target(done.id), { stamp: "Completed", points: true }),
+      errorMessage: "Unable to complete audit",
+      stay: true,
+    });
+    if (result.status === "error") setCompleteOpen(false);
   }
 
   async function handleUploadAttachments(files: AuditAttachmentInput[]) {
@@ -416,6 +481,7 @@ export function AuditSheet({
         title="Complete this audit?"
         description="Findings will be promoted to Incidents and Risks. The audit will become read-only."
         confirmLabel="Mark completed"
+        tone="default"
         pending={completeMutation.isPending}
         onConfirm={() => void confirmComplete()}
       />

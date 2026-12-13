@@ -117,7 +117,7 @@ describe("Phase 2.5 advice", () => {
       severity: "high",
       title: 'Policy "Doc p1" review overdue since 20 Nov 2026',
       ownerUserIds: ["owner-1"],
-      action: { type: "navigate", label: "Review document", href: "/documents/repositories/repo1/nodes/p1" },
+      action: { type: "navigate", label: "Review document", href: "/documents/repositories/repo1/nodes/p1?action=review" },
     });
     expect(byId["doc-p2-2027-05-01"]).toBeUndefined();
 
@@ -132,7 +132,7 @@ describe("Phase 2.5 advice", () => {
       clause: "",
       standards: ["ISO 45001"],
       severity: "low",
-      action: { href: "/tender?view=library" },
+      action: { href: "/tender?view=evidence" },
     });
     expect(byId["cert-c2-2028-01-01"]).toBeUndefined();
 

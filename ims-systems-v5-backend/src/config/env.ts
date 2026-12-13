@@ -158,7 +158,7 @@ const envSchema = z
     MAILTRAP_PASS: z.string().default(""),
 
     MAIL_FROM: z.string().default(""),
-    MAIL_FROM_NAME: z.string().min(1).default("iMS Systems"),
+    MAIL_FROM_NAME: z.string().min(1).default("iMS OS"),
 
     /**
      * Comma-separated support inbox list for Report Bug forwards.
@@ -201,6 +201,27 @@ const envSchema = z
      * Prefer a dedicated `pnpm worker:email` process in production.
      */
     EMAIL_WORKER_IN_API: booleanFromEnv.default(false),
+
+    /**
+     * Limit automated / notification email to one per recipient, per
+     * organisation, per day. When false, each one is sent immediately.
+     */
+    EMAIL_DIGEST_ENABLED: booleanFromEnv.default(true),
+    /** Local hour (0-23) from which the daily notification email may go out. */
+    EMAIL_DIGEST_HOUR: z.coerce.number().int().min(0).max(23).default(7),
+    EMAIL_DIGEST_TIMEZONE: z
+      .string()
+      .default("Europe/London")
+      .refine((value) => {
+        try {
+          new Intl.DateTimeFormat("en-GB", { timeZone: value });
+          return true;
+        } catch {
+          return false;
+        }
+      }, "EMAIL_DIGEST_TIMEZONE must be a valid IANA timezone"),
+    /** Wait this long after the first notification so others can join it. */
+    EMAIL_DIGEST_SETTLE_MINUTES: z.coerce.number().int().min(0).default(15),
 
     /** Max concurrent jobs for the transactional email worker. */
     EMAIL_TRANSACTIONAL_CONCURRENCY: z.coerce
@@ -379,6 +400,20 @@ const envSchema = z
      * Empty → falls back to OPEN_AI_MODEL.
      */
     OPEN_AI_CHAT_MODEL: z.string().default("gpt-4o"),
+    /**
+     * ALICE document knowledge: read Document Management files and record
+     * attachments so ALICE can answer from their content. Needs
+     * OPEN_AI_API_KEY (embeddings) and file storage. Text is sent to OpenAI
+     * for embeddings; organisations can switch it off in settings.
+     */
+    ALICE_DOC_INDEX_ENABLED: booleanFromEnv.default(true),
+    OPEN_AI_EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
+    /** Embedding tokens per organisation per day (0 = unlimited). */
+    ALICE_DOC_EMBED_DAILY_TOKENS: z.coerce.number().int().min(0).default(3_000_000),
+    /** Document profile (summary) calls per organisation per day. */
+    ALICE_DOC_PROFILE_DAILY_CAP: z.coerce.number().int().min(0).default(200),
+    /** Memory for in-app vector search across organisations (MB). */
+    ALICE_VECTOR_CACHE_MB: z.coerce.number().int().min(16).default(256),
     /** Groq API key when AI_PROVIDER=groq. */
     GROQ_API_KEY: z.string().default(""),
     /** Chat model when AI_PROVIDER=groq. */
@@ -395,8 +430,38 @@ const envSchema = z
      * browsers do not receive localhost. Host Vite may use http://localhost:8088.
      */
     ONLYOFFICE_URL: z.string().default(""),
+    /**
+     * Document Server base the API itself calls (PDF conversion), e.g.
+     * http://onlyoffice in Compose or http://localhost:8088 on a host.
+     * Defaults to ONLYOFFICE_URL when that is absolute.
+     */
+    ONLYOFFICE_INTERNAL_URL: z.string().default(""),
     /** Shared HS256 secret with Document Server JWT_SECRET. */
     ONLYOFFICE_JWT_SECRET: z.string().default("dev-onlyoffice-jwt-secret"),
+    /**
+     * Tender v2 (N4): "*" for every organisation, or a comma list of
+     * organisation ids. Organisations can also opt in from Tender settings.
+     */
+    TENDER_V2_ORGS: z.string().trim().default(""),
+    /** Tender v2 kill switch: everyone gets the classic Tender Hub. */
+    TENDER_V2_KILL: booleanFromEnv.default(false),
+    /** Nightly import of public tender notices (Growth). Off by default. */
+    GROWTH_FEED_ENABLED: booleanFromEnv.default(false),
+    /** ALICE calls Growth may make per day, across all organisations. */
+    GROWTH_AI_DAILY_CAP: z.coerce.number().int().min(0).default(300),
+    /** Signs buyer proof links (Growth). Proof links stay off until set. */
+    PROOF_LINK_SECRET: z.string().default(""),
+    /** Growth: domain that receives forwarded tender packs (SendGrid Inbound Parse). Empty: off. */
+    GROWTH_INBOUND_DOMAIN: z.string().trim().default(""),
+    /** Growth: Xero app for importing turnover and EBITDA. Hidden until both are set. */
+    XERO_CLIENT_ID: z.string().trim().default(""),
+    XERO_CLIENT_SECRET: z.string().trim().default(""),
+    /** Added to openid/profile/email/offline_access. Newer Xero apps may need accounting.reports.profitandloss.read. */
+    XERO_SCOPES: z.string().trim().default("accounting.reports.read"),
+    /** Growth: QuickBooks Online app. Hidden until both are set. */
+    QUICKBOOKS_CLIENT_ID: z.string().trim().default(""),
+    QUICKBOOKS_CLIENT_SECRET: z.string().trim().default(""),
+    QUICKBOOKS_ENVIRONMENT: z.enum(["sandbox", "production"]).default("sandbox"),
     /** HS256 secret for Training self-service / RSVP JWTs. */
     TRAINING_TOKEN_SECRET: z.string().default(""),
     /**

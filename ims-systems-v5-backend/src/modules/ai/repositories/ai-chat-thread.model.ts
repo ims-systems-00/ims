@@ -19,6 +19,8 @@ const citationSchema = new Schema(
     reference: { type: String, default: null },
     title: { type: String, required: true },
     href: { type: String, required: true },
+    /** Document passage location (version / section / page). */
+    cite: { type: Schema.Types.Mixed, default: null },
   },
   { _id: false }
 );

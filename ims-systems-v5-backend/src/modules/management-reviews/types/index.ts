@@ -3,6 +3,8 @@
  * Spec: docs/module-specifications/management-review.md
  */
 
+import type { ScheduleFilter } from "../../../shared/schedule/schedule-state";
+
 export const REVIEW_INTERVALS = [
   "Monthly",
   "Quarterly",
@@ -160,6 +162,8 @@ export type ListManagementReviewsQuery = {
   interval?: ReviewInterval;
   dateFrom?: Date;
   dateTo?: Date;
+  /** Same rule as the stat cards and sidebar (shared/schedule). */
+  schedule?: ScheduleFilter;
   sort?: "date" | "title" | "updatedAt" | "reference";
   sortDir?: "asc" | "desc";
 };
@@ -177,6 +181,9 @@ export type ManagementReviewStats = {
   scheduled: number;
   completed: number;
   upcoming: number;
+  overdue: number;
+  /** Not completed and no date (e.g. imported records). */
+  needsDate: number;
 };
 
 export const MANAGEMENT_REVIEWS_RESOURCE = "management-reviews";

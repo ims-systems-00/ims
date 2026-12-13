@@ -1,0 +1,390 @@
+/* Time machine dock: in flow under the page, so it never covers content. */
+.tm-dock {
+  position: relative;
+  flex-shrink: 0;
+  max-height: 50dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* Right padding keeps clear of the floating Alice button. */
+  padding: 0.75rem 5rem 1rem 1.5rem;
+  border-top: 1px solid color-mix(in oklch, var(--info) 40%, var(--border));
+  background: var(--surface);
+}
+
+/* In and out: the shell grows so the page above moves with it. Transitions,
+   not keyframes, so reopening mid-exit reverses from where it is. */
+.tm-shell {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tm-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tm-shell .tm-dock {
+  transition:
+    translate 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease-out;
+}
+
+@starting-style {
+  .tm-shell {
+    grid-template-rows: 0fr;
+  }
+
+  .tm-shell .tm-dock {
+    translate: 0 2rem;
+    opacity: 0;
+  }
+}
+
+/* Leaving is quicker than arriving. */
+.tm-shell[data-state="closed"] {
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tm-shell[data-state="closed"] .tm-dock {
+  translate: 0 1.5rem;
+  opacity: 0;
+  transition:
+    translate 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.22s ease-in;
+}
+
+/* Contents follow the window in, one row after another. */
+.tm-dock > * {
+  animation: tm-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.tm-dock > :nth-child(1) {
+  animation-delay: 0.06s;
+}
+
+.tm-dock > :nth-child(2) {
+  animation-delay: 0.11s;
+}
+
+.tm-dock > :nth-child(3) {
+  animation-delay: 0.16s;
+}
+
+.tm-dock > :nth-child(4) {
+  animation-delay: 0.21s;
+}
+
+@keyframes tm-rise {
+  from {
+    translate: 0 0.75rem;
+    opacity: 0;
+  }
+}
+
+@keyframes tm-pop {
+  from {
+    scale: 0;
+    opacity: 0;
+  }
+}
+
+.dark .tm-dock {
+  /* The default is too dark for text on this surface. */
+  --info: oklch(0.74 0.11 250);
+  color-scheme: dark;
+}
+
+.tm-slider {
+  position: relative;
+  margin: 1.5rem 0.875rem 0.75rem;
+  user-select: none;
+}
+
+.tm-markers {
+  position: relative;
+  height: 1.375rem;
+}
+
+.tm-marker {
+  position: absolute;
+  top: 0;
+  display: grid;
+  width: 1.375rem;
+  height: 1.375rem;
+  place-items: center;
+  transform: translateX(-50%);
+  cursor: pointer;
+  border-radius: 0.25rem;
+  animation: tm-pop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+.tm-marker:hover .tm-diamond {
+  scale: 1.25;
+}
+
+.tm-marker:focus-visible,
+.tm-rail:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.tm-diamond {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  rotate: 45deg;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.tm-count {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.25rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.tm-rail {
+  position: relative;
+  height: 3rem;
+  cursor: grab;
+  touch-action: none;
+}
+
+.tm-rail:active {
+  cursor: grabbing;
+}
+
+.tm-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.55;
+}
+
+.tm-track,
+.tm-fill {
+  position: absolute;
+  left: 0;
+  top: calc(50% - 3px);
+  height: 6px;
+  border-radius: 3px;
+}
+
+.tm-track {
+  background: color-mix(in srgb, var(--warning) 35%, var(--border));
+}
+
+/* The forecast is drawn broken, so it never looks like recorded data. */
+.tm-track-ahead {
+  right: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--info) 50%, var(--border)) 0 8px,
+    transparent 8px 13px
+  );
+}
+
+.tm-today {
+  position: absolute;
+  top: 0.375rem;
+  bottom: 0.375rem;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--foreground);
+  opacity: 0.55;
+}
+
+.tm-fill {
+  background: var(--warning);
+}
+
+.tm-fill[data-future="true"] {
+  background: var(--info);
+}
+
+.tm-handle {
+  position: absolute;
+  top: calc(50% - 0.75rem);
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-left: -0.75rem;
+  border: 4px solid var(--info);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.tm-months {
+  position: relative;
+  height: 1rem;
+  font-size: 0.6875rem;
+  color: var(--muted-foreground);
+}
+
+.tm-handle[data-mode="past"] {
+  border-color: var(--warning);
+}
+
+.tm-marker[data-future="true"] .tm-diamond {
+  border: 2px solid currentColor;
+  background: var(--surface);
+}
+
+.tm-months b {
+  position: absolute;
+  transform: translateX(-50%);
+  color: var(--foreground);
+}
+
+.tm-zones {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.125rem;
+  font-size: 0.6875rem;
+  color: var(--muted-foreground);
+}
+
+.tm-zones span:last-child {
+  color: var(--info);
+}
+
+/* Ghost styling while a forecast is shown. */
+.tm-dock[data-mode="future"] {
+  max-height: 62dvh;
+  border-top: 2px dashed color-mix(in oklch, var(--info) 65%, transparent);
+  background:
+    linear-gradient(
+      color-mix(in oklch, var(--info) 7%, transparent),
+      color-mix(in oklch, var(--info) 7%, transparent)
+    ),
+    var(--surface);
+}
+
+.tm-cards {
+  position: relative;
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scroll-behavior: smooth;
+}
+
+.tm-card {
+  display: flex;
+  flex: 0 0 12rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px dashed color-mix(in oklch, var(--info) 35%, var(--border));
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  opacity: 0.65;
+  transition:
+    opacity 0.25s,
+    border-color 0.25s,
+    background-color 0.25s;
+}
+
+.tm-card[data-hit="true"] {
+  border-color: color-mix(in oklch, var(--destructive) 45%, transparent);
+  background: color-mix(in oklch, var(--destructive) 6%, transparent);
+  opacity: 1;
+}
+
+.tm-card-title {
+  flex: 1;
+  color: var(--foreground);
+}
+
+.tm-card em {
+  font-style: normal;
+  font-weight: 600;
+}
+
+.tm-step {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+ol > li:has(> .tm-step) {
+  animation: tm-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.tm-step-number {
+  display: grid;
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--success) 15%, transparent);
+  font-weight: 700;
+  color: var(--success);
+}
+
+.tm-months span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.tm-tip {
+  position: absolute;
+  bottom: calc(100% + 0.125rem);
+  z-index: 2;
+  max-width: 18rem;
+  overflow: hidden;
+  padding: 0.125rem 0.5rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  font-size: 0.75rem;
+  color: var(--foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .tm-dock {
+    padding: 0.75rem 1rem 4.5rem;
+  }
+
+  .tm-months span:nth-child(even) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-shell,
+  .tm-shell[data-state="closed"],
+  .tm-shell .tm-dock,
+  .tm-shell[data-state="closed"] .tm-dock {
+    transition: none;
+  }
+
+  .tm-cards {
+    scroll-behavior: auto;
+  }
+
+  ol > li:has(> .tm-step),
+  .tm-dock > *,
+  .tm-marker {
+    animation: none;
+  }
+}

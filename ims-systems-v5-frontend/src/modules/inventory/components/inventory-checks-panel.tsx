@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FileText } from "lucide-react";
 import { FileDropZone, createViewUrl } from "@/modules/files";
 import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import {
   decodeInventoryFileId,
   encodeInventoryFileId,
@@ -25,7 +26,27 @@ import {
 type InventoryChecksPanelProps = {
   asset: InventoryAsset;
   canEdit?: boolean;
+  /** Check type from the link (e.g. the brief's overdue check). */
+  initialCheck?: string | null;
 };
+
+/**
+ * Which check the form opens on (L3, kit defaultCheck): the one the link asks
+ * for, else the asset's overdue check, else the first scheduled type. Before,
+ * it always opened on the first type ("Planned maintenance"), so the overdue
+ * inspection was never the one recorded.
+ */
+export function defaultCheckName(
+  scheduledNames: readonly string[],
+  asset: Pick<InventoryAsset, "issues">,
+  requested?: string | null
+): string {
+  if (requested && scheduledNames.includes(requested)) return requested;
+  const overdue = (asset.issues ?? []).find(
+    (i) => i.code === "overdue" && i.checkName && scheduledNames.includes(i.checkName)
+  )?.checkName;
+  return overdue ?? scheduledNames[0] ?? "";
+}
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -51,10 +72,12 @@ async function openCertificate(fileId: string) {
 export function InventoryChecksPanel({
   asset,
   canEdit = true,
+  initialCheck,
 }: InventoryChecksPanelProps) {
   const categoriesQuery = useInventoryCategoriesQuery();
   const settingsQuery = useInventorySettingsQuery();
   const recordMutation = useRecordInventoryCheckMutation(asset.id);
+  const action = useSheetAction();
   const eachUseMutation = useRecordInventoryEachUseMutation(asset.id);
 
   const defs = useMemo(() => {
@@ -67,7 +90,10 @@ export function InventoryChecksPanel({
   const scheduled = defs.filter((d) => d.intervalMonths > 0);
   const eachUse = defs.filter((d) => d.intervalMonths === 0);
 
-  const [checkName, setCheckName] = useState("");
+  const [checkName, setCheckName] = useState(initialCheck ?? "");
+  useEffect(() => {
+    if (initialCheck) setCheckName(initialCheck);
+  }, [initialCheck, asset.id]);
   const [date, setDate] = useState(todayIso());
   const [result, setResult] =
     useState<(typeof INVENTORY_CHECK_RESULTS)[number]>("Pass");
@@ -77,11 +103,15 @@ export function InventoryChecksPanel({
   const [fileId, setFileId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const selectedCheck = checkName || scheduled[0]?.name || "";
+  const selectedCheck =
+    (checkName && scheduled.some((d) => d.name === checkName) ? checkName : "") ||
+    defaultCheckName(
+      scheduled.map((d) => d.name),
+      asset
+    );
   const selectedDef = defs.find((d) => d.name === selectedCheck);
-  const isCalibration =
-    asset.category === "Measuring & test equipment" &&
-    selectedCheck === "Calibration";
+  // Any calibration check, whatever the category (L11: same rule as clause 7.1.5).
+  const isCalibration = /calibrat/i.test(selectedCheck);
 
   const labsQuery = useInventoryCalibrationLabsQuery(
     canEdit && isCalibration
@@ -107,29 +137,46 @@ export function InventoryChecksPanel({
       setError(parsed.error.issues[0]?.message ?? "Invalid form");
       return;
     }
-    try {
-      const saved = await recordMutation.mutateAsync({
-        checkName: parsed.data.checkName,
-        date: parsed.data.date,
+    const day = (iso: string) =>
+      new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    const res = await action.run("inventory.check", {
+      as: () => (parsed.data.result === "Fail" ? "inventory.check.fail" : undefined),
+      save: () =>
+        recordMutation.mutateAsync({
+          checkName: parsed.data.checkName,
+          date: parsed.data.date,
+          result: parsed.data.result,
+          by: parsed.data.by,
+          ref: parsed.data.ref || "",
+          fileId: parsed.data.fileId || null,
+          note: parsed.data.note || "",
+        }),
+      record: {
+        title: parsed.data.checkName,
         result: parsed.data.result,
-        by: parsed.data.by,
-        ref: parsed.data.ref || "",
-        fileId: parsed.data.fileId || null,
-        note: parsed.data.note || "",
-      });
-      if (saved.incidentId) {
-        notify.success("Check saved — NCR raised in Incidents");
-      } else {
-        notify.success("Check result saved");
-      }
+        date: day(parsed.data.date),
+        by: parsed.data.by || "you",
+        tag: asset.tag,
+        conditional: parsed.data.result === "Pass with observations",
+        backInService: asset.stage === "Quarantined" && parsed.data.result !== "Fail",
+        certificate: Boolean(parsed.data.fileId),
+      },
+      // Say what changed and what is next (L20).
+      fromSaved: (saved) => ({
+        nextDate: saved.nextDue ? day(saved.nextDue) : "",
+        next: saved.nextDue ? `. Next check due ${day(saved.nextDue)}` : "",
+        ncr: Boolean(saved.incidentId),
+      }),
+      subtitle: `${asset.tag} ${asset.name}`.trim(),
+      errorMessage: "Unable to save check result",
+    });
+    if (res.status === "saved") {
       setBy("");
       setRef("");
       setNote("");
       setFileId(null);
       setResult("Pass");
       setDate(todayIso());
-    } catch (err) {
-      notify.fromError(err, "Unable to save check result");
     }
   }
 

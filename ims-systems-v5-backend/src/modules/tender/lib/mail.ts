@@ -17,6 +17,7 @@ export function buildTenderSubmissionEmail(input: {
   body: string;
   actorName: string;
   attachmentNames?: string[];
+  questionnaire?: boolean;
   branding?: EmailBranding;
 }): TenderSubmissionMailContent {
   const rendered = renderEmail(
@@ -33,7 +34,9 @@ export function buildTenderSubmissionEmail(input: {
     { branding: input.branding }
   );
   return {
-    subject: rendered.subject,
+    subject: input.questionnaire
+      ? `${input.orgName}: completed questionnaire — ${input.buyer}`
+      : rendered.subject,
     text: rendered.text,
     html: rendered.html,
   };

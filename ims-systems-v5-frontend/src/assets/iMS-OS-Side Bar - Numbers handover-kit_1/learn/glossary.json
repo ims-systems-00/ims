@@ -1,0 +1,389 @@
+[
+  {
+    "term": "Accepted",
+    "definition": "Leadership has decided to live with it.",
+    "modules": [
+      "risks",
+      "tender"
+    ]
+  },
+  {
+    "term": "Active",
+    "definition": "Has signed in.",
+    "modules": [
+      "users"
+    ]
+  },
+  {
+    "term": "Approved",
+    "definition": "Cleared to use.",
+    "modules": [
+      "suppliers",
+      "tender"
+    ]
+  },
+  {
+    "term": "At risk",
+    "definition": "Evidence is going out of date or a check failed.",
+    "modules": [
+      "compliance"
+    ]
+  },
+  {
+    "term": "Awaiting approval",
+    "definition": "Sent to an approver.",
+    "modules": [
+      "documents"
+    ]
+  },
+  {
+    "term": "Band A to E",
+    "definition": "Assured, Strong, Developing, At risk, Unverified.",
+    "modules": [
+      "score"
+    ]
+  },
+  {
+    "term": "Complete",
+    "definition": "Task finished.",
+    "modules": [
+      "kpi-ofi-tasks"
+    ]
+  },
+  {
+    "term": "Completed",
+    "definition": "Carried out and recorded.",
+    "modules": [
+      "audits"
+    ]
+  },
+  {
+    "term": "Conditional",
+    "definition": "Usable with conditions or missing documents.",
+    "modules": [
+      "suppliers"
+    ]
+  },
+  {
+    "term": "Configure",
+    "definition": "Choose the module.",
+    "modules": [
+      "data-import"
+    ]
+  },
+  {
+    "term": "Critical",
+    "definition": "Failure would stop your work.",
+    "modules": [
+      "suppliers"
+    ]
+  },
+  {
+    "term": "Done",
+    "definition": "Step finished.",
+    "modules": [
+      "journey"
+    ]
+  },
+  {
+    "term": "Draft",
+    "definition": "Not yet approved.",
+    "modules": [
+      "documents",
+      "tender"
+    ]
+  },
+  {
+    "term": "Due in 30 days",
+    "definition": "Coming up.",
+    "modules": [
+      "audits"
+    ]
+  },
+  {
+    "term": "Due soon",
+    "definition": "Expires within 30 days.",
+    "modules": [
+      "training"
+    ]
+  },
+  {
+    "term": "Escalated",
+    "definition": "Sent above the owner for a decision; turns the pulse Hazardous.",
+    "modules": [
+      "risks",
+      "incidents"
+    ]
+  },
+  {
+    "term": "Escalated risks",
+    "definition": "Risks sent above the owner for a decision; they turn the pulse Hazardous.",
+    "modules": [
+      "risks"
+    ]
+  },
+  {
+    "term": "Expired",
+    "definition": "Past its date; renew it.",
+    "modules": [
+      "training"
+    ]
+  },
+  {
+    "term": "Fully compliant",
+    "definition": "Holds every competency their roles need, all in date.",
+    "modules": [
+      "training"
+    ]
+  },
+  {
+    "term": "Implemented",
+    "definition": "The clauses for this step are in place.",
+    "modules": [
+      "journey",
+      "kpi-ofi-tasks"
+    ]
+  },
+  {
+    "term": "In place",
+    "definition": "Evidence is there and current.",
+    "modules": [
+      "compliance"
+    ]
+  },
+  {
+    "term": "In progress",
+    "definition": "Some evidence, not complete.",
+    "modules": [
+      "compliance",
+      "kpi-ofi-tasks"
+    ]
+  },
+  {
+    "term": "In service",
+    "definition": "In use and in date.",
+    "modules": [
+      "inventory"
+    ]
+  },
+  {
+    "term": "Invited",
+    "definition": "Invitation sent.",
+    "modules": [
+      "users"
+    ]
+  },
+  {
+    "term": "Lapsed",
+    "definition": "Evidence has expired; the clause no longer counts.",
+    "modules": [
+      "compliance"
+    ]
+  },
+  {
+    "term": "Limit",
+    "definition": "A ceiling your score cannot pass until the cause is fixed.",
+    "modules": [
+      "score"
+    ]
+  },
+  {
+    "term": "Map",
+    "definition": "Match columns.",
+    "modules": [
+      "data-import"
+    ]
+  },
+  {
+    "term": "Met",
+    "definition": "Evidence shows the duty is met.",
+    "modules": [
+      "legal-register"
+    ]
+  },
+  {
+    "term": "Migrate",
+    "definition": "Import running.",
+    "modules": [
+      "data-import"
+    ]
+  },
+  {
+    "term": "Missing",
+    "definition": "Required by a role, never recorded.",
+    "modules": [
+      "training"
+    ]
+  },
+  {
+    "term": "Mitigated",
+    "definition": "Controls bring it to an acceptable level.",
+    "modules": [
+      "risks"
+    ]
+  },
+  {
+    "term": "Needs a date",
+    "definition": "No date set yet.",
+    "modules": [
+      "audits"
+    ]
+  },
+  {
+    "term": "Not set up",
+    "definition": "No roles or competencies defined yet.",
+    "modules": [
+      "training"
+    ]
+  },
+  {
+    "term": "Not started",
+    "definition": "Nothing recorded yet.",
+    "modules": [
+      "compliance",
+      "journey",
+      "legal-register"
+    ]
+  },
+  {
+    "term": "Open",
+    "definition": "Raised and being worked on.",
+    "modules": [
+      "risks",
+      "incidents"
+    ]
+  },
+  {
+    "term": "Organisational pulse",
+    "definition": "Overall posture from every module: escalated risks, open incidents and non-compliant suppliers.",
+    "modules": [
+      "dashboard"
+    ]
+  },
+  {
+    "term": "Overdue",
+    "definition": "The date has passed.",
+    "modules": [
+      "audits"
+    ]
+  },
+  {
+    "term": "Overdue checks",
+    "definition": "An inspection or calibration date has passed.",
+    "modules": [
+      "inventory"
+    ]
+  },
+  {
+    "term": "P1 to P4",
+    "definition": "P1 needs action today; P4 can wait for the next review.",
+    "modules": [
+      "incidents"
+    ]
+  },
+  {
+    "term": "Past review",
+    "definition": "Its review date has passed.",
+    "modules": [
+      "documents"
+    ]
+  },
+  {
+    "term": "Pending",
+    "definition": "Raised, not started.",
+    "modules": [
+      "kpi-ofi-tasks"
+    ]
+  },
+  {
+    "term": "Planned",
+    "definition": "On the schedule.",
+    "modules": [
+      "audits"
+    ]
+  },
+  {
+    "term": "Published",
+    "definition": "Approved and visible to the people who need it.",
+    "modules": [
+      "documents"
+    ]
+  },
+  {
+    "term": "Quarantined",
+    "definition": "Out of use until inspected.",
+    "modules": [
+      "inventory"
+    ]
+  },
+  {
+    "term": "Resolved",
+    "definition": "Closed with actions recorded.",
+    "modules": [
+      "incidents"
+    ]
+  },
+  {
+    "term": "Review due",
+    "definition": "The planned review date has passed.",
+    "modules": [
+      "legal-register"
+    ]
+  },
+  {
+    "term": "Signature expired",
+    "definition": "Not signed within 30 days; resend or cancel.",
+    "modules": [
+      "documents"
+    ]
+  },
+  {
+    "term": "Signature pending",
+    "definition": "Waiting for signers; reminders go out on day 3 and 7.",
+    "modules": [
+      "documents"
+    ]
+  },
+  {
+    "term": "Signed",
+    "definition": "Every invited signer has signed this version.",
+    "modules": [
+      "documents"
+    ]
+  },
+  {
+    "term": "Sustained",
+    "definition": "In place and kept up over time.",
+    "modules": [
+      "compliance"
+    ]
+  },
+  {
+    "term": "Tier 0 to 3",
+    "definition": "How much has been checked: public record, connected systems, verified certificates, auditor sealed.",
+    "modules": [
+      "score"
+    ]
+  },
+  {
+    "term": "Under maintenance",
+    "definition": "Being repaired or serviced.",
+    "modules": [
+      "inventory"
+    ]
+  },
+  {
+    "term": "Validate",
+    "definition": "Fix bad rows.",
+    "modules": [
+      "data-import"
+    ]
+  },
+  {
+    "term": "Verified evidence",
+    "definition": "The share of your points checked at source (a register, a connected system or an auditor) rather than uploaded by hand. Below 50% your score cannot pass 749.",
+    "modules": [
+      "score"
+    ]
+  }
+]

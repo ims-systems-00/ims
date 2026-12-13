@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { FileText, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, FileText, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   AttachmentRow,
   FileDropZone,
+  FilePreviewModal,
   type FileMetaInfo,
 } from "@/modules/files";
 import { EmptyState } from "@/shared/components/empty-state";
@@ -29,6 +30,10 @@ import {
   useUpsertTenderPolicyMutation,
 } from "../hooks/use-tender";
 import { formatDate } from "../lib/tender-display";
+import {
+  TENDER_CERTIFICATE_KINDS,
+  type TenderCertificateKind,
+} from "../types";
 import type {
   TenderCertificate,
   TenderFileMeta,
@@ -72,6 +77,60 @@ function encodeFileId(meta: TenderFileMeta): string {
   return JSON.stringify(meta);
 }
 
+/** The stored file behind a row: fileMeta, or the JSON kept in fileId. */
+function storedFileOf(row: {
+  fileId?: string | null;
+  fileName?: string | null;
+  fileMeta?: TenderFileMeta | null;
+}): FileMetaInfo | null {
+  let meta = row.fileMeta ?? null;
+  if (!meta && row.fileId?.trim().startsWith("{")) {
+    try {
+      meta = JSON.parse(row.fileId) as TenderFileMeta;
+    } catch {
+      meta = null;
+    }
+  }
+  const info = toFileMetaInfo(meta);
+  return info ? { ...info, Name: row.fileName || info.Name } : null;
+}
+
+/** File cell: opens the document full screen (preview + download). */
+function EvidenceFileCell({
+  row,
+  onView,
+}: {
+  row: { fileId?: string | null; fileName?: string | null; fileMeta?: TenderFileMeta | null };
+  onView: (file: FileMetaInfo) => void;
+}) {
+  const file = storedFileOf(row);
+  const name = row.fileName || row.fileMeta?.Name;
+  if (!file) {
+    return name ? (
+      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" title="The file isn’t stored in iMS OS">
+        <FileText className="size-3.5" />
+        {name}
+      </span>
+    ) : (
+      <span className="text-xs text-muted-foreground">—</span>
+    );
+  }
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      className="max-w-[16rem]"
+      title={`View ${file.Name}`}
+      onClick={() => onView(file)}
+    >
+      <Eye className="size-3.5 shrink-0" />
+      <span className="sr-only">View </span>
+      <span className="truncate">{file.Name}</span>
+    </Button>
+  );
+}
+
 export function TenderEvidencePanel({
   canEdit = true,
 }: TenderEvidencePanelProps) {
@@ -79,6 +138,7 @@ export function TenderEvidencePanel({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [attached, setAttached] = useState<TenderFileMeta | null>(null);
+  const [viewing, setViewing] = useState<FileMetaInfo | null>(null);
   const [dropKey, setDropKey] = useState(0);
 
   const certsQuery = useTenderCertificatesQuery();
@@ -94,6 +154,10 @@ export function TenderEvidencePanel({
   const [certForm, setCertForm] = useState({
     name: "",
     number: "",
+    kind: "certificate" as TenderCertificateKind,
+    coverType: "",
+    coverAmount: "",
+    grade: "",
     standard: "",
     issued: "",
     expires: "",
@@ -113,6 +177,10 @@ export function TenderEvidencePanel({
     setCertForm({
       name: "",
       number: "",
+      kind: "certificate",
+      coverType: "",
+      coverAmount: "",
+      grade: "",
       standard: "",
       issued: "",
       expires: "",
@@ -142,6 +210,10 @@ export function TenderEvidencePanel({
     setCertForm({
       name: row.name,
       number: row.number ?? "",
+      kind: row.kind ?? "certificate",
+      coverType: row.coverType ?? "",
+      coverAmount: row.coverAmount == null ? "" : String(row.coverAmount),
+      grade: row.grade ?? "",
       standard: row.standard ?? "",
       issued: row.issued?.slice(0, 10) ?? "",
       expires: row.expires?.slice(0, 10) ?? "",
@@ -187,10 +259,25 @@ export function TenderEvidencePanel({
           notify.error("Name is required");
           return;
         }
+        const coverAmount =
+          certForm.kind === "insurance" && certForm.coverAmount.trim()
+            ? Number(certForm.coverAmount)
+            : null;
+        if (coverAmount !== null && !(coverAmount >= 0)) {
+          notify.error("Cover amount must be a number");
+          return;
+        }
         await upsertCert.mutateAsync({
           id: editingId ?? undefined,
           name: certForm.name.trim(),
           number: certForm.number || undefined,
+          kind: certForm.kind,
+          coverType:
+            certForm.kind === "insurance" ? certForm.coverType.trim() : "",
+          coverAmount,
+          currency: certForm.kind === "insurance" ? "GBP" : "",
+          grade:
+            certForm.kind === "accreditation" ? certForm.grade.trim() : "",
           standard: certForm.standard || undefined,
           issued: certForm.issued || undefined,
           expires: certForm.expires || undefined,
@@ -306,7 +393,7 @@ export function TenderEvidencePanel({
                   <th>Standard</th>
                   <th>Expires</th>
                   <th>Status</th>
-                  <th>File</th>
+                  <th>Document</th>
                   {canEdit ? <th /> : null}
                 </tr>
               </thead>
@@ -326,14 +413,7 @@ export function TenderEvidencePanel({
                       />
                     </td>
                     <td>
-                      {row.fileMeta || row.fileName ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                          <FileText className="size-3.5" />
-                          {row.fileName || row.fileMeta?.Name || "Attached"}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
+                      <EvidenceFileCell row={row} onView={setViewing} />
                     </td>
                     {canEdit ? (
                       <td>
@@ -377,7 +457,7 @@ export function TenderEvidencePanel({
                 <th>Version</th>
                 <th>Next review</th>
                 <th>Status</th>
-                <th>File</th>
+                <th>Document</th>
                 {canEdit ? <th /> : null}
               </tr>
             </thead>
@@ -397,14 +477,7 @@ export function TenderEvidencePanel({
                     />
                   </td>
                   <td>
-                    {row.fileMeta || row.fileName ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                        <FileText className="size-3.5" />
-                        {row.fileName || row.fileMeta?.Name || "Attached"}
-                      </span>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    )}
+                    <EvidenceFileCell row={row} onView={setViewing} />
                   </td>
                   {canEdit ? (
                     <td>
@@ -435,6 +508,14 @@ export function TenderEvidencePanel({
         </div>
       )}
 
+      <FilePreviewModal
+        file={viewing}
+        open={viewing !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewing(null);
+        }}
+      />
+
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -458,6 +539,65 @@ export function TenderEvidencePanel({
                     }
                   />
                 </FormField>
+                <FormField label="Type">
+                  <select
+                    className="ims-field"
+                    value={certForm.kind}
+                    onChange={(e) =>
+                      setCertForm((f) => ({
+                        ...f,
+                        kind: e.target.value as TenderCertificateKind,
+                      }))
+                    }
+                  >
+                    {TENDER_CERTIFICATE_KINDS.map((k) => (
+                      <option key={k} value={k}>
+                        {k[0]!.toUpperCase() + k.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+                {certForm.kind === "insurance" ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <FormField label="Cover type">
+                      <Input
+                        value={certForm.coverType}
+                        placeholder="Employers' liability"
+                        onChange={(e) =>
+                          setCertForm((f) => ({
+                            ...f,
+                            coverType: e.target.value,
+                          }))
+                        }
+                      />
+                    </FormField>
+                    <FormField label="Cover amount (£)">
+                      <Input
+                        type="number"
+                        min={0}
+                        value={certForm.coverAmount}
+                        placeholder="10000000"
+                        onChange={(e) =>
+                          setCertForm((f) => ({
+                            ...f,
+                            coverAmount: e.target.value,
+                          }))
+                        }
+                      />
+                    </FormField>
+                  </div>
+                ) : null}
+                {certForm.kind === "accreditation" ? (
+                  <FormField label="Grade or level">
+                    <Input
+                      value={certForm.grade}
+                      placeholder="Gold"
+                      onChange={(e) =>
+                        setCertForm((f) => ({ ...f, grade: e.target.value }))
+                      }
+                    />
+                  </FormField>
+                ) : null}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <FormField label="Number">
                     <Input

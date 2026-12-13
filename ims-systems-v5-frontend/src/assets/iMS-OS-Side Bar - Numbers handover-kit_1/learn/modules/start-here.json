@@ -1,0 +1,48 @@
+{
+  "id": "start-here",
+  "title": "Start here: your first ten minutes",
+  "route": "/",
+  "module": null,
+  "clauses": [],
+  "what": "The first screen after you sign up. It asks what you want to achieve, sets up your organisation, and gives you a short plan of quick wins.",
+  "score": "Confirming your sector and size lets the score know which evidence is mandatory for you.",
+  "tabs": {},
+  "statuses": {},
+  "tips": [
+    "You can skip and come back from \"Get started\" in the sidebar.",
+    "Invite your managers early: evidence arrives without you chasing it."
+  ],
+  "video": "iMS-OS-guide-start-here.mp4",
+  "start": {
+    "label": "Answer three questions",
+    "target": "start.goal"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "The first screen after you sign up. It asks what you want to achieve, sets up your organisation, and gives you a short plan of quick wins."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": []
+    },
+    {
+      "h": "How it scores",
+      "body": "Confirming your sector and size lets the score know which evidence is mandatory for you."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Answer three questions",
+        "target": "start.goal"
+      }
+    }
+  ],
+  "howTo": [
+    "Sign up with your Microsoft or Google work account.",
+    "Pick what brings you here: get certified, stay compliant, win more work, or manage clients.",
+    "Choose your standards, your sector and how many people you employ. This decides which evidence is mandatory for you.",
+    "Work through the quick wins: they earn the most points for the least time and tick themselves when done.",
+    "Then follow Get ready for ISO, the 12-step path, at your own pace."
+  ]
+}

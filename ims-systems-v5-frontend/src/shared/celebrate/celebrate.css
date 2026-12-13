@@ -1,0 +1,238 @@
+/*
+ * iMS OS completion and milestone moments (kit v1.0, 27 Nov 2026), mapped to
+ * V5 theme tokens so every preset and light/dark mode is respected.
+ */
+:root {
+  --cel-gold: #e0a63e;
+  --cel-gold-ink: #3a2600;
+}
+.dark {
+  --cel-gold: #f2c46b;
+}
+
+.cel-host {
+  position: relative;
+}
+
+/* Tick that draws in */
+.cel-tick {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 3;
+}
+.cel-tick svg {
+  width: 64px;
+  height: 64px;
+}
+.cel-tick--inline {
+  justify-items: start;
+  left: -4px;
+}
+.cel-tick--inline svg {
+  width: 28px;
+  height: 28px;
+}
+.cel-tick circle {
+  fill: var(--success);
+  transform-origin: 50% 50%;
+  animation: cel-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.cel-tick path {
+  fill: none;
+  stroke: var(--success-foreground);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: cel-draw 0.35s 0.25s ease-out forwards;
+}
+@keyframes cel-pop {
+  0% { transform: scale(0); }
+  100% { transform: scale(1); }
+}
+@keyframes cel-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Card glow (table rows can't paint box-shadow reliably: flash the background) */
+.cel-glow {
+  animation: cel-glow 1.2s ease-out;
+}
+tr.cel-glow {
+  animation: cel-row-flash 1.2s ease-out;
+}
+@keyframes cel-row-flash {
+  0% { background-color: color-mix(in srgb, var(--success) 16%, transparent); }
+  100% { background-color: transparent; }
+}
+@keyframes cel-glow {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 55%, transparent); }
+  100% { box-shadow: 0 0 0 18px transparent; }
+}
+
+/* Rubber stamp */
+.cel-stamp {
+  position: absolute;
+  right: 16px;
+  top: 14px;
+  z-index: 4;
+  pointer-events: none;
+  border: 3px solid var(--success);
+  color: var(--success);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: rotate(-8deg);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  animation: cel-stamp 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes cel-stamp {
+  0% { transform: rotate(-8deg) scale(2.4); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: rotate(-8deg) scale(1); opacity: 1; }
+}
+.cel-stamp--compact {
+  top: 2px;
+  right: 8px;
+  border-width: 2px;
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+.cel-shake {
+  animation: cel-shake 0.3s;
+}
+@keyframes cel-shake {
+  0%, 100% { transform: none; }
+  30% { transform: translateY(2px) scale(0.99); }
+  60% { transform: translateY(-1px); }
+}
+
+/* "+N" points chip */
+.cel-chip {
+  position: fixed;
+  z-index: 65;
+  pointer-events: none;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-radius: 999px;
+  padding: 5px 11px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+
+/* Confetti sits above the dialog overlay (z-60) and below the banner (z-80) */
+.cel-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 70;
+}
+
+/* Milestone banner */
+.cel-banner {
+  text-align: center;
+  animation: cel-in 0.55s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.cel-medal {
+  width: 92px;
+  height: 92px;
+  margin: 0 auto 4px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #fff6, transparent 45%), var(--cel-gold);
+  color: var(--cel-gold-ink);
+  font-weight: 800;
+  font-size: 34px;
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--cel-gold) 25%, transparent);
+  animation: cel-spin 1s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+@keyframes cel-in {
+  from { transform: scale(0.8) translateY(20px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes cel-spin {
+  from { transform: rotateY(180deg) scale(0.4); }
+  to { transform: none; }
+}
+
+/* Value flips (v8 → v9) and status swaps */
+.cel-flip {
+  display: inline-block;
+  animation: cel-flip 0.42s ease-out both;
+}
+@keyframes cel-flip {
+  0% { transform: perspective(200px) rotateX(-90deg); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+.cel-swap {
+  display: inline-block;
+  animation: cel-swap 0.32s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+@keyframes cel-swap {
+  from { transform: translateX(-24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.cel-pulse {
+  animation: cel-pulse 0.45s ease-out;
+}
+@keyframes cel-pulse {
+  50% { transform: scale(1.18); }
+}
+
+/* Lifecycle step turning done */
+.cel-dot-pop {
+  animation: cel-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.cel-dot-tick path {
+  fill: none;
+  stroke: var(--success-foreground);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+  animation: cel-draw 0.3s 0.25s ease-out forwards;
+}
+
+/* Row settles after a small moment */
+.cel-settled {
+  opacity: 0.45;
+  transition: opacity 0.4s ease;
+}
+
+/* Progress ring */
+.cel-ring-arc {
+  transition: stroke-dasharray 1s ease, stroke 0.4s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cel-tick circle,
+  .cel-tick path,
+  .cel-stamp,
+  .cel-banner,
+  .cel-medal,
+  .cel-glow,
+  tr.cel-glow,
+  .cel-shake,
+  .cel-flip,
+  .cel-swap,
+  .cel-pulse,
+  .cel-dot-pop,
+  .cel-dot-tick path {
+    animation: none !important;
+    stroke-dashoffset: 0;
+  }
+  .cel-ring-arc {
+    transition: none;
+  }
+}

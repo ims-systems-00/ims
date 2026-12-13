@@ -1,0 +1,57 @@
+{
+  "id": "legal-register",
+  "title": "Legal register",
+  "route": "/compliance/legal-register",
+  "module": "Compliance",
+  "clauses": [
+    "6.1.3",
+    "9.1.2"
+  ],
+  "what": "Lists the laws and regulations that apply to you, who owns each, and the evidence that you meet it.",
+  "score": "Feeds clauses 6.1.3 (compliance obligations) and 9.1.2 (evaluation of compliance).",
+  "tabs": {},
+  "statuses": {
+    "Not started": "Duty listed, no evidence yet.",
+    "Met": "Evidence shows the duty is met.",
+    "Review due": "The planned review date has passed."
+  },
+  "tips": [
+    "Start with health and safety and environmental law for your sites."
+  ],
+  "video": "iMS-OS-guide-legal-register.mp4",
+  "start": {
+    "label": "Add your first duty",
+    "target": "legal.addDuty"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "Lists the laws and regulations that apply to you, who owns each, and the evidence that you meet it."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": [
+        "6.1.3",
+        "9.1.2"
+      ]
+    },
+    {
+      "h": "How it scores",
+      "body": "Feeds clauses 6.1.3 (compliance obligations) and 9.1.2 (evaluation of compliance)."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Add your first duty",
+        "target": "legal.addDuty"
+      }
+    }
+  ],
+  "howTo": [
+    "Open Compliance, then Legal register.",
+    "Press Add duty and name the law or regulation.",
+    "Give it an owner and say how you meet it.",
+    "Attach or link the evidence.",
+    "Review the register at the interval you set."
+  ]
+}

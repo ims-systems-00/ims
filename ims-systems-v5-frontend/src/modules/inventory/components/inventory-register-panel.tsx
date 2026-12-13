@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
-import { EmptyState } from "@/shared/components/empty-state";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
 import { SearchInput } from "@/shared/components/search-input";
 import { Button } from "@/shared/components/ui/button";
@@ -62,6 +62,17 @@ export function InventoryRegisterPanel({
   const pageSize = listQuery.data?.pageSize ?? 20;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const categories = categoriesQuery.data ?? [];
+  const hasFilters = Boolean(search || category || stage || site || issueOnly);
+
+  function clearFilters() {
+    setSearchInput("");
+    setSearch("");
+    setCategory("");
+    setStage("");
+    setSite("");
+    setIssueOnly(false);
+    setPage(1);
+  }
 
   return (
     <div className="space-y-4">
@@ -142,16 +153,12 @@ export function InventoryRegisterPanel({
       {listQuery.isLoading ? (
         <PageLoader label="Loading register…" />
       ) : items.length === 0 ? (
-        <EmptyState
-          title="No assets yet"
-          description="Add equipment to the register to track lifecycle and inspections."
-          action={
-            canCreate ? (
-              <Button type="button" onClick={onCreate}>
-                <Plus className="size-4" /> Add asset
-              </Button>
-            ) : undefined
-          }
+        <ModuleEmptyState
+          module="inventory"
+          state={hasFilters ? "no-results" : "first-use"}
+          query={search || undefined}
+          onPrimary={canCreate ? onCreate : undefined}
+          onClearFilters={clearFilters}
         />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border-subtle">

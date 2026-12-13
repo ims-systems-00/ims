@@ -17,6 +17,10 @@
 import type { Authorizer, SecurityIdentity } from "../../../security";
 import type { MembershipProjection } from "../../../security";
 import {
+  isMembershipAccessExpired,
+  supportsTemporaryAccess,
+} from "../../organisation/types";
+import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
@@ -182,6 +186,7 @@ export function createInvitationService(deps: InvitationServiceDeps) {
       role: invitation.role,
       acceptUrl: acceptUrl(rawToken, Boolean(existingUser)),
       expiresAt: invitation.expiresAt,
+      accessExpiresAt: invitation.accessExpiresAt,
       organizationId: invitation.organizationId,
     });
   }
@@ -245,6 +250,9 @@ export function createInvitationService(deps: InvitationServiceDeps) {
         organisationName: organisation.name,
         rawToken,
         expiresAt: new Date(Date.now() + INVITATION_TOKEN_TTL_MS),
+        accessExpiresAt: supportsTemporaryAccess(input.role)
+          ? (input.accessExpiresAt ?? null)
+          : null,
       });
 
       await sendInvitationEmail(invitation, rawToken);
@@ -311,6 +319,11 @@ export function createInvitationService(deps: InvitationServiceDeps) {
       const actor = requireOrgIdentity(identity);
       await assertAllowed(actor.identity, "update");
       const existing = await requireOrgInvitation(actor.organizationId, id);
+      if (isMembershipAccessExpired(existing.accessExpiresAt)) {
+        throw new ValidationAppError(
+          "The access period on this invitation has already ended. Remove it and send a new invitation."
+        );
+      }
 
       const rawToken = generateInvitationToken();
       const updated = await repository.rotateToken(
@@ -356,6 +369,7 @@ export function createInvitationService(deps: InvitationServiceDeps) {
         organisationName: invitation.organisationName,
         inviterName: invitation.inviterName,
         expiresAt: invitation.expiresAt,
+        accessExpiresAt: invitation.accessExpiresAt,
         hasAccount: Boolean(existingUser),
       };
     },
@@ -372,6 +386,12 @@ export function createInvitationService(deps: InvitationServiceDeps) {
       }
       if (invitation.expiresAt.getTime() <= Date.now()) {
         throw new ValidationAppError("Token expired.");
+      }
+
+      if (isMembershipAccessExpired(invitation.accessExpiresAt)) {
+        throw new ValidationAppError(
+          "The access period granted by this invitation has already ended. Ask your administrator for a new invitation."
+        );
       }
 
       const actorEmail =
@@ -421,6 +441,7 @@ export function createInvitationService(deps: InvitationServiceDeps) {
         organizationId: invitation.organizationId,
         userId: user.id,
         role: invitation.role,
+        accessExpiresAt: invitation.accessExpiresAt,
       });
       if (membershipProjection) {
         await membershipProjection.onMembershipCreated({

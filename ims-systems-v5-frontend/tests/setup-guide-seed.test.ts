@@ -210,13 +210,19 @@ describe("setup guide seed-record", () => {
   it("creates a starter audit when none exist", async () => {
     listAudits.mockResolvedValue({ items: [] });
     listFunctionalUnits.mockResolvedValue({
-      items: [{ id: "fu-1" }, { id: "fu-2" }],
+      items: [
+        { id: "fu-1", accessType: "Internal compliance function" },
+        { id: "fu-2", accessType: "Internal business function" },
+      ],
     });
     createAudit.mockResolvedValue({ items: [{ id: "audit-new" }] });
 
     const seeded = await ensureSetupAudit({ auditorId: "user-1" });
 
-    expect(createAudit).toHaveBeenCalled();
+    // L15: each field gets a unit of its own kind, whatever the list order.
+    expect(createAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ businessUnitId: "fu-2", complianceBodyId: "fu-1" })
+    );
     expect(seeded).toEqual({
       auditId: "audit-new",
       path: "/audits/internal?audit=audit-new",

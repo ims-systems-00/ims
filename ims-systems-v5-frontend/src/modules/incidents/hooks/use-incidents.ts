@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { registerMetricSource } from "@/shared/lib/metrics";
+import type { IncidentStats } from "../types";
 import {
   createIncident,
   deleteIncident,
@@ -30,23 +32,41 @@ export const incidentKeys = {
   stats: () => [...incidentKeys.all, "stats"] as const,
 };
 
+// Starts the refetches without waiting (L20): the save resolves as soon as
+// the server confirms, so panels close at once.
 async function invalidateIncidentQueries(
   queryClient: ReturnType<typeof useQueryClient>,
   id?: string
 ) {
-  await queryClient.invalidateQueries({ queryKey: incidentKeys.lists() });
-  await queryClient.invalidateQueries({ queryKey: incidentKeys.stats() });
+  void queryClient.invalidateQueries({ queryKey: incidentKeys.lists() });
+  void queryClient.invalidateQueries({ queryKey: incidentKeys.stats() });
   // Incidents drive live ISO clause health (9.1 / 10.2 / 6.1.2).
-  await queryClient.invalidateQueries({ queryKey: ["live-compliance"] });
+  void queryClient.invalidateQueries({ queryKey: ["live-compliance"] });
   if (id) {
-    await queryClient.invalidateQueries({ queryKey: incidentKeys.detail(id) });
+    void queryClient.invalidateQueries({ queryKey: incidentKeys.detail(id) });
   }
 }
 
-export function useIncidentsQuery(params: ListIncidentsParams) {
+
+// N2: the numbers on this module's tiles, for "Open 30 → 31" after an action.
+registerMetricSource("incidents", {
+  queryKey: incidentKeys.stats(),
+  fetch: () => getIncidentStats(),
+  read: (data) => {
+    const s = data as IncidentStats;
+    return { total: s.total, open: s.open, escalated: s.escalated, resolved: s.resolved };
+  },
+  labels: { total: "Total", open: "Open", escalated: "Escalated", resolved: "Resolved" },
+});
+
+export function useIncidentsQuery(
+  params: ListIncidentsParams,
+  options: { enabled?: boolean } = {}
+) {
   return useQuery({
     queryKey: incidentKeys.list(params),
     queryFn: () => listIncidents(params),
+    enabled: options.enabled ?? true,
   });
 }
 

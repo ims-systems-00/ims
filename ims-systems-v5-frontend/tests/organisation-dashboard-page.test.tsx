@@ -6,11 +6,11 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "@/shared/theme";
 import { OrganisationDashboardPage } from "@/modules/dashboard";
 import * as dashboardApi from "@/modules/dashboard/api/dashboard";
+import * as complianceApi from "@/modules/compliance/api/compliance";
 import * as statsApi from "@/modules/dashboard/api/stats";
 import type {
   AuditStatsResult,
   CipStatsResult,
-  ComplianceStats,
   CrmStatsResult,
   DigitalMaturityStats,
   GlobalStats,
@@ -170,10 +170,6 @@ const emptyMaturity: DigitalMaturityStats = {
   businessUnitMaturity: [],
   organisationalMaturity: [],
 };
-const unavailableCompliance: ComplianceStats = {
-  frameworks: [],
-  unavailable: true,
-};
 const crmWithUnavailableInvoices: CrmStatsResult = {
   totalContractValue: 1000,
   averageContractValue: 500,
@@ -189,8 +185,8 @@ function stubAllStatsSuccess() {
   vi.spyOn(statsApi, "getDigitalMaturityStats").mockResolvedValue(
     emptyMaturity
   );
-  vi.spyOn(statsApi, "getComplianceStats").mockResolvedValue(
-    unavailableCompliance
+  vi.spyOn(complianceApi, "listComplianceToolkits").mockRejectedValue(
+    new Error("unavailable")
   );
   vi.spyOn(statsApi, "getAuditStats").mockResolvedValue(emptyAudit);
   vi.spyOn(statsApi, "getRiskStats").mockResolvedValue(emptyRisk);
@@ -234,7 +230,7 @@ function renderDashboard(initial = "/") {
 
 describe("Organisation Live Dashboard", () => {
   it("is mounted at the workspace index route in navigation", () => {
-    const dashboard = navigationSections[0]!.items.find(
+    const dashboard = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "dashboard"
     )!;
     expect(dashboard.href).toBe("/");
@@ -304,23 +300,54 @@ describe("Organisation Live Dashboard", () => {
       (await screen.findAllByText(/risk stats failed/i)).length
     ).toBeGreaterThan(0);
     expect(
-      screen.getByText(/compliance statistics unavailable/i)
+      await screen.findByText(/unable to load standards progress/i)
     ).toBeInTheDocument();
   });
 
-  it("renders compliance unavailable distinctly from zero", async () => {
+  it("shows a card per subscribed standard, live ones first", async () => {
     vi.spyOn(dashboardApi, "getOrganisationDashboard").mockResolvedValue(
       makeDashboard()
     );
     stubAllStatsSuccess();
+    const names = [
+      "DSPT", "ISO 27001", "ISO 27002", "ISO 9001", "ISO 45001", "ISO 20000", "BS 9997",
+    ] as const;
+    vi.spyOn(complianceApi, "listComplianceToolkits").mockResolvedValue(
+      names.map((name) => ({
+        name,
+        licensed: true,
+        provisioned: name !== "DSPT",
+        totalPercentage: name === "DSPT" ? null : 40,
+        controlsSelected: name === "DSPT" ? null : 10,
+        controlsImplemented: name === "DSPT" ? null : 4,
+      }))
+    );
+
+    renderDashboard();
+
+    const section = await screen.findByRole("region", { name: "Standards progress" });
+    const cards = within(section).getAllByRole("link");
+    expect(cards).toHaveLength(6);
+    expect(cards[0]).toHaveTextContent("ISO 9001");
+    expect(cards[1]).toHaveTextContent("ISO 45001");
+    expect(cards[2]).toHaveTextContent("Not started");
+    expect(cards[3]).toHaveTextContent("Self-assessed");
+    expect(cards[3]).toHaveTextContent("4 of 10 selected controls implemented");
+    await userEvent.click(within(section).getByRole("button", { name: /view all 7/i }));
+    expect(within(section).getAllByRole("link")).toHaveLength(7);
+  });
+
+  it("says so when no standard is subscribed", async () => {
+    vi.spyOn(dashboardApi, "getOrganisationDashboard").mockResolvedValue(
+      makeDashboard()
+    );
+    stubAllStatsSuccess();
+    vi.spyOn(complianceApi, "listComplianceToolkits").mockResolvedValue([]);
 
     renderDashboard();
 
     expect(
-      await screen.findByText(/compliance statistics unavailable/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/compliance overview could not be loaded/i)
+      await screen.findByText(/no compliance standards on this subscription/i)
     ).toBeInTheDocument();
   });
 

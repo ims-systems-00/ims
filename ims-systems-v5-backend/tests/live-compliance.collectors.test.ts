@@ -6,13 +6,13 @@ import {
 } from "../src/modules/live-compliance/adapters/collectors";
 
 describe("live compliance collectors", () => {
-  it("maps legacy incidents without investigation tracking to handled", () => {
+  it("treats an open incident with no investigation status as not investigated, like the sidebar (L23)", () => {
     const snap = incidentsSnapshotFromDocs([
       { _id: "1", reference: "INC-1", title: "Open legacy", raisedOn: new Date("2026-11-01"), resolved: { status: false } },
       { _id: "2", reference: "INC-2", title: "Resolved legacy", raisedOn: new Date("2026-11-02"), resolved: { status: true } },
     ]);
     expect(snap.detailTracked).toBe(false);
-    expect(snap.items.map((i) => i.investigation)).toEqual(["in_progress", "done"]);
+    expect(snap.items.map((i) => i.investigation)).toEqual(["not_started", "done"]);
     expect(snap.items[0]!.occurredOn).toBe("2026-11-01");
   });
 

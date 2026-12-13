@@ -31,6 +31,7 @@ export type IncidentInvestigation = {
   startedBy: string | null;
   completedOn: Date | null;
   rootCause?: string;
+  lessonsLearned?: string;
 };
 export type IncidentPrivacy = (typeof INCIDENT_PRIVACY)[number];
 
@@ -158,6 +159,7 @@ export type UpdateIncidentInput = {
   area?: string | null;
   investigationStatus?: InvestigationStatus;
   rootCause?: string | null;
+  lessonsLearned?: string | null;
   privacy?: IncidentPrivacy;
   resolution?: string | null;
   /** Applied via general update path (UI journey). */
@@ -202,8 +204,11 @@ export type PaginatedIncidents = {
 
 export type IncidentStats = {
   total: number;
+  /** Unresolved and not escalated (the "Open" card). */
   open: number;
   escalated: number;
+  /** open + escalated: every incident still to close (dashboard pulse). */
+  unresolved: number;
   resolved: number;
   byPriority: Record<IncidentPriority, number>;
 };

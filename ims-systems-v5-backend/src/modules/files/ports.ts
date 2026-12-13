@@ -1,3 +1,12 @@
+import { Readable } from "node:stream";
+import {
+  RangeNotSatisfiableError,
+  resolveByteRange,
+  StoredObjectNotFoundError,
+  type ByteRange,
+  type OpenedObject,
+} from "./byte-range";
+
 /**
  * Object storage port used by the File Handler module.
  */
@@ -30,6 +39,26 @@ export type ObjectStoragePort = {
    * local adapters treat every logical bucket as available.
    */
   assertBucketExists?: (input: { bucket: string }) => Promise<void>;
+  /**
+   * Server-side read stream (optionally one byte range), so the API can
+   * serve file bytes from its own origin: no CORS, no expiring links.
+   * Throws StoredObjectNotFoundError / RangeNotSatisfiableError.
+   */
+  openObject?: (input: {
+    bucket: string;
+    key: string;
+    range?: ByteRange;
+  }) => Promise<OpenedObject>;
+  /**
+   * Server-side write (signed copies, PDF copies). Preferred over a signed
+   * upload URL, which may point at a host only the browser can reach.
+   */
+  writeObject?: (input: {
+    bucket: string;
+    key: string;
+    body: Buffer;
+    contentType?: string;
+  }) => Promise<void>;
 };
 
 /**
@@ -80,4 +109,35 @@ export class MemoryObjectStorageAdapter implements ObjectStoragePort {
   async deleteObject(input: { bucket: string; key: string }): Promise<void> {
     this.deleted.push({ bucket: input.bucket, key: input.key });
   }
+
+  /** Test seam: bytes served by openObject. */
+  readonly objects = new Map<string, Buffer>();
+
+  putObject(input: { bucket: string; key: string; body: Buffer }): void {
+    this.objects.set(`${input.bucket}/${input.key}`, input.body);
+  }
+
+  async openObject(input: {
+    bucket: string;
+    key: string;
+    range?: ByteRange;
+  }): Promise<OpenedObject> {
+    const bytes = this.objects.get(`${input.bucket}/${input.key}`);
+    if (!bytes) throw new StoredObjectNotFoundError();
+    const range = input.range ? resolveByteRange(input.range, bytes.length) : null;
+    const slice = range ? bytes.subarray(range.start, range.end + 1) : bytes;
+    return {
+      body: Readable.from([slice]),
+      contentLength: slice.length,
+      totalSize: bytes.length,
+      range,
+    };
+  }
 }
+
+export {
+  RangeNotSatisfiableError,
+  StoredObjectNotFoundError,
+  type ByteRange,
+  type OpenedObject,
+};

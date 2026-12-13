@@ -16,6 +16,7 @@ import {
   type OfiImplementationStatus,
   type OfiSource,
   type OfiStats,
+  OFI_STALE_DAYS,
   type PaginatedOfis,
 } from "../types";
 import { getOfiModel, type OfiDocument } from "./ofi.model";
@@ -318,7 +319,7 @@ export function createOfiRepository(): OfiRepository {
 
       const docs = await model
         .find(filter)
-        .select({ implemented: 1 })
+        .select({ implemented: 1, ownerId: 1, updatedOn: 1, createdOn: 1, updatedAt: 1 })
         .lean()
         .exec();
 
@@ -327,13 +328,22 @@ export function createOfiRepository(): OfiRepository {
         pending: 0,
         inProgress: 0,
         implemented: 0,
+        unowned: 0,
+        stale: 0,
       };
+      const staleBefore = Date.now() - OFI_STALE_DAYS * 86_400_000;
 
       for (const doc of docs) {
         const status = toImplemented(doc.implemented).status;
-        if (status === "Implemented") result.implemented += 1;
-        else if (status === "In Progress") result.inProgress += 1;
+        if (status === "Implemented") {
+          result.implemented += 1;
+          continue;
+        }
+        if (status === "In Progress") result.inProgress += 1;
         else result.pending += 1;
+        if (!doc.ownerId?.trim()) result.unowned! += 1;
+        const touched = doc.updatedOn ?? doc.updatedAt ?? doc.createdOn;
+        if (touched && new Date(touched).getTime() < staleBefore) result.stale! += 1;
       }
 
       return result;

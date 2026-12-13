@@ -1,8 +1,8 @@
 import { Loader2 } from "lucide-react";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Button } from "@/shared/components/ui/button";
-import { notify } from "@/shared/lib/toast";
-import { useNotifyAslMutation } from "../hooks/use-asl-supplier";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
+import { useAslSettingsQuery, useNotifyAslMutation } from "../hooks/use-asl-supplier";
 import type { AslNotifyResult } from "../types";
 
 type AslNotifyDialogProps = {
@@ -24,30 +24,42 @@ export function AslNotifyDialog({
   onDone,
 }: AslNotifyDialogProps) {
   const mutation = useNotifyAslMutation();
+  const settingsQuery = useAslSettingsQuery();
+  const action = useSheetAction();
   const count = ids.length;
 
   async function handleConfirm() {
     if (!count) return;
-    try {
-      const results = await mutation.mutateAsync(ids);
-      const sent = results.filter((r) => r.sent).length;
-      const failed = results.length - sent;
-      if (failed === 0) {
-        notify.success(
-          sent === 1
-            ? "Upload link sent"
-            : `Upload links sent to ${sent} suppliers`
-        );
-      } else {
-        notify.info(
-          `Sent ${sent}, failed ${failed}. Check results for details.`
-        );
-      }
-      onDone?.(results);
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to send upload links");
-    }
+    await action.run("supplier.notify", {
+      // The dialog itself is the confirmation.
+      confirmed: true,
+      save: () => mutation.mutateAsync(ids),
+      as: (results) => (results.some((r) => r.sent) ? undefined : "supplier.notify.none"),
+      fromSaved: (results) => {
+        const sent = results.filter((r) => r.sent);
+        const failed = results.filter((r) => !r.sent);
+        const reasons = [...new Set(failed.map((r) => r.error || "send failed"))];
+        return {
+          sentTo: sent.length === 1 ? sent[0]!.name || "1 supplier" : `${sent.length} suppliers`,
+          sent: sent.length
+            ? sent.length === 1
+              ? `${sent[0]!.name || "The supplier"} was`
+              : `${sent.length} suppliers were`
+            : "",
+          failed: failed.length
+            ? failed.length === 1
+              ? failed[0]!.name || "1 supplier"
+              : `${failed.length} suppliers`
+            : "",
+          reasons: reasons.join(", ").replace(/^./, (c) => c.toLowerCase()),
+          noEmail: failed.some((r) => /no email/i.test(r.error ?? "")),
+          esc: String(settingsQuery.data?.esc ?? 14),
+        };
+      },
+      close: () => onOpenChange(false),
+      afterOutcome: (results) => onDone?.(results),
+      errorMessage: "Unable to send upload links",
+    });
   }
 
   return (

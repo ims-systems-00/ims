@@ -1,0 +1,52 @@
+{
+  "id": "users",
+  "title": "Users and roles",
+  "route": "/users",
+  "module": "Organisation",
+  "clauses": [],
+  "what": "Invite people and give each a role, so managers act and staff acknowledge from their phones.",
+  "score": "More people involved means evidence arrives without chasing.",
+  "tabs": {
+    "All Users": "Everyone with access.",
+    "Invitations": "Invites not yet accepted."
+  },
+  "statuses": {
+    "Active": "Has signed in.",
+    "Invited": "Invitation sent."
+  },
+  "tips": [
+    "People who sign in with the same Microsoft or Google domain can be added automatically."
+  ],
+  "video": "iMS-OS-guide-users.mp4",
+  "start": {
+    "label": "Invite your managers",
+    "target": "users.add"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "Invite people and give each a role, so managers act and staff acknowledge from their phones."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": []
+    },
+    {
+      "h": "How it scores",
+      "body": "More people involved means evidence arrives without chasing."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Invite your managers",
+        "target": "users.add"
+      }
+    }
+  ],
+  "howTo": [
+    "Open Organisation, then Users, and press Add user.",
+    "Enter their work email and choose their role.",
+    "They receive an invitation; pending ones are under Invitations.",
+    "Give staff their training roles in Training, People."
+  ]
+}

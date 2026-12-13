@@ -232,7 +232,7 @@ export function createInvoiceService(deps: InvoiceServiceDeps) {
       }
       const issuer = deps.issuerName
         ? await deps.issuerName(actor.organizationId)
-        : "iMS Systems";
+        : "iMS OS";
       const pdf = await buildInvoicePdf(invoice, issuer);
       await mailer.sendInvoice({
         invoice,
@@ -271,7 +271,7 @@ export function createInvoiceService(deps: InvoiceServiceDeps) {
       const invoice = await requireInvoice(actor.organizationId, id);
       const issuer = deps.issuerName
         ? await deps.issuerName(actor.organizationId)
-        : "iMS Systems";
+        : "iMS OS";
       const pdf = await buildInvoicePdf(invoice, issuer);
       return {
         filename: `Invoice#00${invoice.number}-${new Date().toISOString().slice(0, 10)}.pdf`,

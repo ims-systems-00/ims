@@ -109,6 +109,10 @@ export function createRelyableSettingsRepository() {
   const Model = getRelyableSettingsModel();
 
   return {
+    async listEnabledOrganizationIds(): Promise<string[]> {
+      return Model.distinct("organizationId", { enabled: { $ne: false } });
+    },
+
     async getOrCreate(organizationId: string): Promise<RelyableSettings> {
       const existing = await Model.findOne({ organizationId }).lean();
       if (existing) return toDomain(existing as RelyableSettingsDocument);
@@ -190,7 +194,8 @@ export function createRelyableSettingsRepository() {
     async updateScope(
       organizationId: string,
       input: UpdateRelyableScopeInput,
-      actorId: string
+      actorId: string,
+      declarations?: RelyableScope["declarations"]
     ): Promise<RelyableSettings> {
       const current = await this.getOrCreate(organizationId);
       const attrs = fillAttrs({
@@ -205,7 +210,7 @@ export function createRelyableSettingsRepository() {
           input.confirmed !== undefined
             ? input.confirmed
             : current.scope.confirmed,
-        declarations: current.scope.declarations,
+        declarations: declarations ?? current.scope.declarations,
       };
       const now = new Date();
       const doc = await Model.findOneAndUpdate(
@@ -221,6 +226,28 @@ export function createRelyableSettingsRepository() {
       ).lean();
       if (!doc) return this.getOrCreate(organizationId);
       return toDomain(doc as RelyableSettingsDocument);
+    },
+
+    /**
+     * Store a scope derived from the organisation's records. Only applies while
+     * the scope is unconfirmed, so it never overwrites the admin's answers.
+     */
+    async applyDerivedScope(
+      organizationId: string,
+      scope: RelyableScope
+    ): Promise<RelyableSettings | null> {
+      const doc = await Model.findOneAndUpdate(
+        { organizationId, "scope.confirmed": { $ne: true } },
+        {
+          $set: {
+            "scope.family": scope.family,
+            "scope.sizeBand": scope.sizeBand,
+            "scope.attrs": scope.attrs,
+          },
+        },
+        { returnDocument: "after" }
+      ).lean();
+      return doc ? toDomain(doc as RelyableSettingsDocument) : null;
     },
 
     async markSynced(

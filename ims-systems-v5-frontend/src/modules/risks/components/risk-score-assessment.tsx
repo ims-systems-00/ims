@@ -23,7 +23,7 @@ export function RiskScoreAssessment({
         <div>
           <p className="ims-text-label">{label}</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">
-            {score.total}
+            <span data-celebrate-score>{score.total}</span>
             {band ? (
               <span className="ml-2 text-sm font-medium capitalize text-muted-foreground">
                 {band}

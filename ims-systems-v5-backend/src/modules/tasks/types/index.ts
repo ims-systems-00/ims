@@ -23,6 +23,7 @@ export const LIST_STATUS_PRESETS = [
   "in_progress",
   "pending",
   "assigned_to_me",
+  "overdue",
 ] as const;
 export type ListStatusPreset = (typeof LIST_STATUS_PRESETS)[number];
 

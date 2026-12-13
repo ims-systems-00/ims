@@ -10,6 +10,7 @@ import {
   healthQuerySchema,
   moduleParamSchema,
   snoozeBodySchema,
+  verifyFixBodySchema,
 } from "../schemas";
 import type { LiveComplianceService } from "../services/live-compliance.service";
 
@@ -18,9 +19,13 @@ export type LiveComplianceController = {
   moduleHealth: RequestHandler;
   advice: RequestHandler;
   snooze: RequestHandler;
+  unsnooze: RequestHandler;
+  snoozed: RequestHandler;
   runAction: RequestHandler;
   activity: RequestHandler;
   actionCentre: RequestHandler;
+  topIssues: RequestHandler;
+  verifyFix: RequestHandler;
   journey: RequestHandler;
   setJourneyStep: RequestHandler;
 };
@@ -53,9 +58,14 @@ export function createLiveComplianceController(
     }),
     snooze: handle((req) => {
       const { id } = parseWithSchema(adviceIdParamSchema, req.params);
-      const { days } = parseWithSchema(snoozeBodySchema, req.body ?? {});
-      return service.snooze(req.identity, id, days);
+      const body = parseWithSchema(snoozeBodySchema, req.body ?? {});
+      return service.snooze(req.identity, id, body);
     }),
+    unsnooze: handle((req) => {
+      const { id } = parseWithSchema(adviceIdParamSchema, req.params);
+      return service.unsnooze(req.identity, id);
+    }),
+    snoozed: handle((req) => service.snoozed(req.identity)),
     runAction: handle((req) => {
       const { id } = parseWithSchema(adviceIdParamSchema, req.params);
       return service.runAction(req.identity, id);
@@ -67,6 +77,12 @@ export function createLiveComplianceController(
     actionCentre: handle((req) => {
       const { scope } = parseWithSchema(actionCentreQuerySchema, req.query);
       return service.actionCentre(req.identity, scope);
+    }),
+    topIssues: handle((req) => service.topIssues(req.identity)),
+    verifyFix: handle((req) => {
+      const { id } = parseWithSchema(adviceIdParamSchema, req.params);
+      const { clause } = parseWithSchema(verifyFixBodySchema, req.body ?? {});
+      return service.verifyFix(req.identity, id, clause ?? null);
     }),
     journey: handle((req) => service.journey(req.identity)),
     setJourneyStep: handle((req) => {

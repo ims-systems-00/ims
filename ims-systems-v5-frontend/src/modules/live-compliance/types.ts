@@ -27,6 +27,9 @@ export const LIVE_MODULES = [
   "documents",
   "suppliers",
   "certificates",
+  "ofi",
+  "tender",
+  "tasks",
 ] as const;
 export type LiveModule = (typeof LIVE_MODULES)[number];
 
@@ -41,6 +44,9 @@ export const LIVE_MODULE_NAMES: Record<LiveModule, string> = {
   documents: "Documents",
   suppliers: "Suppliers",
   certificates: "Certificates",
+  ofi: "Improvements (OFI)",
+  tender: "Tender",
+  tasks: "Tasks",
 };
 
 /** Where each live module lives in the app (clause table "Module" links). */
@@ -54,7 +60,10 @@ export const LIVE_MODULE_PATHS: Record<LiveModule, string> = {
   reviews: "/management-reviews",
   documents: "/documents",
   suppliers: "/suppliers",
-  certificates: "/tender?view=library",
+  certificates: "/tender?view=evidence",
+  ofi: "/ofi",
+  tender: "/tender",
+  tasks: "/tasks",
 };
 
 export type LiveClause = {
@@ -103,6 +112,60 @@ export type AdviceAction =
   | { type: "navigate"; label: string; href: string }
   | { type: "execute"; label: string; command: string; ref: string | null };
 
+/* ------------------------- Action Centre v2: guided fixes ------------------------- */
+
+export type FixKind =
+  | "risk.review"
+  | "incident.investigate"
+  | "legal.review"
+  | "legal.evidence"
+  | "document.review"
+  | "training.book"
+  | "training.result"
+  | "training.verify"
+  | "inventory.check"
+  | "inventory.quarantine"
+  | "certificate.renew"
+  | "evidence.add"
+  | "objective.create"
+  | "audit.finding.close"
+  | "audit.schedule"
+  | "review.schedule"
+  | "review.reschedule"
+  | "supplier.request"
+  | "supplier.upload"
+  | "supplier.evaluate"
+  | "ofi.assign"
+  | "task.complete"
+  | "tender.requirements"
+  | "alice.approve"
+  | "handoff";
+
+export type FixParamValue = string | number | boolean | null | string[];
+export type AdviceFix = { kind: FixKind; params: Record<string, FixParamValue> };
+
+export type ImpactStake =
+  | "certification"
+  | "bid"
+  | "legal"
+  | "safety"
+  | "supplier"
+  | "housekeeping";
+
+export type ReadinessEffect = {
+  standard: LiveStandard;
+  effect: "gain" | "protect";
+  clauses: number;
+  percent: number;
+};
+
+export type AdviceImpact = {
+  stake: ImpactStake;
+  headline: string;
+  ifIgnored: string;
+  readiness: ReadinessEffect[];
+};
+
 export type AdviceItem = {
   id: string;
   module: LiveModule;
@@ -115,24 +178,63 @@ export type AdviceItem = {
   action: AdviceAction;
   offer?: { task: string; label: string; ref?: string | null };
   ownerUserIds?: string[];
+  fix?: AdviceFix;
 };
 
 /** now: overdue / failing · week: due within 7 days · later: the rest. */
 export type ActionBucket = "now" | "week" | "later";
 export type ActionCentreItem = AdviceItem & { bucket: ActionBucket };
 
+export type ReadinessRow = {
+  standard: LiveStandard;
+  percentage: number;
+  atRisk: number;
+  lapsed: number;
+  worst: ClauseHealthStatus;
+  /** v2: compliant clauses and all monitored clauses. */
+  compliant?: number;
+  total?: number;
+};
+
 export type ActionCentreResponse = {
   evaluatedAt: string | null;
   scope: "mine" | "all";
   counts: Record<ActionBucket, number> & { total: number };
-  readiness: Array<{
-    standard: LiveStandard;
-    percentage: number;
-    atRisk: number;
-    lapsed: number;
-    worst: ClauseHealthStatus;
-  }>;
+  readiness: ReadinessRow[];
   items: ActionCentreItem[];
+};
+
+export type IssueClause = {
+  standard: LiveStandard;
+  clause: string;
+  title: string;
+  status: ClauseHealthStatus;
+};
+
+export type TopIssue = ActionCentreItem & {
+  fix: AdviceFix;
+  priority: number;
+  impact: AdviceImpact;
+  similar: number;
+  clauses: IssueClause[];
+};
+
+export type TopIssuesResponse = {
+  evaluatedAt: string | null;
+  scope: "mine" | "all";
+  readiness: ReadinessRow[];
+  counts: Record<ActionBucket, number> & { total: number };
+  top: TopIssue[];
+};
+
+export type VerifyFixResponse = {
+  evaluatedAt: string;
+  outcome: "resolved" | "progressed" | "unchanged";
+  item: AdviceItem | null;
+  readiness: ReadinessRow[];
+  clauses: IssueClause[];
+  next: TopIssue | null;
+  remaining: number;
 };
 
 export type AdviceList = { items: AdviceItem[]; total: number };

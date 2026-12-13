@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { registerMetricSource } from "@/shared/lib/metrics";
+import type { ManagementReviewStats } from "../types";
 import {
   addReviewAgenda,
   addReviewAttendee,
@@ -49,6 +51,18 @@ async function invalidateReviewQueries(
     });
   }
 }
+
+
+// N2: the numbers on this module's tiles, for "Open 30 → 31" after an action.
+registerMetricSource("reviews", {
+  queryKey: managementReviewKeys.stats(),
+  fetch: () => getManagementReviewStats(),
+  read: (data) => {
+    const s = data as ManagementReviewStats;
+    return { total: s.total, scheduled: s.scheduled, upcoming: s.upcoming, overdue: s.overdue, needsDate: s.needsDate, completed: s.completed };
+  },
+  labels: { total: "Total", scheduled: "Scheduled", upcoming: "Upcoming", overdue: "Overdue", needsDate: "Needs a date", completed: "Completed" },
+});
 
 export function useManagementReviewsQuery(params: ListManagementReviewsParams) {
   return useQuery({

@@ -40,7 +40,7 @@ describe("relyable score engine", () => {
     const result = compute({ scope, items, now, facts: {} });
     expect(result.score).toBeGreaterThanOrEqual(0);
     expect(result.score).toBeLessThanOrEqual(1000);
-    expect(result.modelVersion).toBe("2026.11");
+    expect(result.modelVersion).toBe("2026.12");
     expect(result.caps.some((c) => c.limit === 699)).toBe(true);
   });
 
@@ -171,5 +171,75 @@ describe("relyable score engine", () => {
     });
     expect(risks.some((r) => r.type === "fin.insurance.el")).toBe(true);
     expect(risks[0]!.in).toBeLessThanOrEqual(90);
+  });
+});
+
+describe("optional evidence is scored fairly", () => {
+  const base = () => registerEvidenceFromFacts({}, "2026-11-24");
+  const pro = () => defaultScope({ sic: ["69201"], employees: 40 }); // data: 1
+  const noData = () => {
+    const s = pro();
+    s.attrs.data = 0;
+    return s;
+  };
+
+  it("removing an optional certificate scores the same as never having it", () => {
+    const never = compute({ scope: pro(), items: base(), now });
+    const removed = compute({
+      scope: pro(),
+      items: [
+        ...base(),
+        { type: "cert.iso14001", status: "expired", observedAt: "2026-11-20", level: 3, validUntil: null, payload: { removed: true } },
+      ],
+      now,
+    });
+    expect(removed.score).toBe(never.score);
+    expect(removed.raw).toBe(never.raw);
+  });
+
+  it("lapsed optional evidence is not a zero against the org", () => {
+    const never = compute({ scope: pro(), items: base(), now });
+    const lapsed = compute({
+      scope: pro(),
+      items: [
+        ...base(),
+        { type: "cert.iso14001", status: "valid", observedAt: "2025-01-01", level: 3, validUntil: "2026-01-01T00:00:00.000Z" },
+      ],
+      now,
+    });
+    expect(lapsed.raw).toBe(never.raw);
+  });
+
+  it("held optional evidence counts even where nothing in its domain is expected", () => {
+    const scope = noData();
+    expect(applicability(scope).domains.infosec).toBe(false);
+    const without = compute({ scope, items: base(), now });
+    expect(without.domains.infosec).toBeNull();
+    const withCert = compute({
+      scope,
+      items: [
+        ...base(),
+        { type: "cert.cyberessentials", status: "valid", observedAt: "2026-11-20", level: 3, validUntil: "2027-11-20T00:00:00.000Z" },
+      ],
+      now,
+    });
+    expect(withCert.domains.infosec).toBe(100);
+    expect(withCert.raw).toBeGreaterThan(without.raw);
+  });
+});
+
+describe("caps and rounding", () => {
+  it("an open RIDDOR investigation limits the rating, not only the Safety figure shown", () => {
+    const scope = defaultScope({ sic: ["25620"], employees: 120 });
+    const items = [
+      ...registerEvidenceFromFacts({}, "2026-11-24"),
+      { type: "fire.risk.assessment", status: "valid" as const, observedAt: "2026-11-20", level: 3 as const, validUntil: "2027-11-20T00:00:00.000Z" },
+      { type: "policy.hs", status: "valid" as const, observedAt: "2026-11-20", level: 3 as const, validUntil: null },
+    ];
+    const clear = compute({ scope, items, now });
+    const riddor = compute({ scope, items, now, facts: { riddorOpen: true } });
+    expect(clear.domains.safety).toBeGreaterThan(40);
+    expect(riddor.domains.safety).toBe(40);
+    expect(riddor.raw).toBeLessThan(clear.raw);
   });
 });

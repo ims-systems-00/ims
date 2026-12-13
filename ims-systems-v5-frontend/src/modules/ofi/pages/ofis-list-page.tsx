@@ -9,7 +9,7 @@ import { RowActionsMenu } from "@/shared/components/row-actions-menu";
 import { SearchInput } from "@/shared/components/search-input";
 import { PageHeader } from "@/shared/layout";
 import { isApiClientError } from "@/shared/lib/http/errors";
-import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { useFunctionalUnitsQuery } from "@/modules/functional-units/hooks/use-functional-units";
 import { useUserQuery, useUsersQuery } from "@/modules/users/hooks/use-users";
 import { OfiStatusBadge } from "../components/ofi-badges";
@@ -97,6 +97,7 @@ export function OfisListPage() {
   const unitsQuery = useFunctionalUnitsQuery({ page: 1, pageSize: 100 });
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
   const deleteMutation = useDeleteOfiMutation();
+  const action = useSheetAction();
 
   const hasFilters = Boolean(search || status || businessUnitId || ownerId);
 
@@ -134,16 +135,20 @@ export function OfisListPage() {
 
   async function confirmDelete() {
     if (!pendingDelete) return;
-    const { id } = pendingDelete;
-    try {
-      await deleteMutation.mutateAsync(id);
-      setPendingDelete(null);
-      notify.success("OFI deleted successfully");
-      if (ofiId === id) closeSheet();
-    } catch (error) {
-      setPendingDelete(null);
-      notify.fromError(error, "Unable to delete OFI");
-    }
+    const { id, label } = pendingDelete;
+    const row = listQuery.data?.items.find((item) => item.id === id);
+    const result = await action.run("ofi.delete", {
+      save: () => deleteMutation.mutateAsync(id),
+      confirmed: true,
+      record: { ref: row?.reference },
+      subtitle: row?.title ?? label,
+      close: () => {
+        setPendingDelete(null);
+        if (ofiId === id) closeSheet();
+      },
+      errorMessage: "Unable to delete OFI",
+    });
+    if (result.status === "error") setPendingDelete(null);
   }
 
   return (
@@ -292,6 +297,7 @@ export function OfisListPage() {
               {listQuery.data.items.map((ofi) => (
                 <EntityTableRow
                   key={ofi.id}
+                  celebrateId={ofi.id}
                   onOpen={() => openOfi(ofi.id)}
                 >
                   <td className="font-mono text-xs text-muted-foreground">
@@ -385,9 +391,6 @@ export function OfisListPage() {
           if (!open) closeSheet();
         }}
         onModeChange={handleModeChange}
-        onCreated={() => notify.success("OFI raised successfully")}
-        onDeleted={() => notify.success("OFI deleted successfully")}
-        onActionMessage={(message) => notify.success(message)}
       />
 
       <ConfirmDialog

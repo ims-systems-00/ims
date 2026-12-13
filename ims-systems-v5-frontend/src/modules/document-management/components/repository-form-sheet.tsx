@@ -5,7 +5,7 @@ import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
-import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { cn } from "@/shared/lib/utils";
 import { useSessionProfileUserId } from "@/security";
 import { useFunctionalUnitsQuery } from "@/modules/functional-units/hooks/use-functional-units";
@@ -32,6 +32,7 @@ export function RepositoryFormSheet({
   onOpenChange,
 }: RepositoryFormSheetProps) {
   const createMutation = useCreateDocumentRepositoryMutation();
+  const action = useSheetAction();
   const unitsQuery = useFunctionalUnitsQuery({ page: 1, pageSize: 100 });
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
   const setLastRepositoryContext = useSetupGuideStore(
@@ -138,24 +139,44 @@ export function RepositoryFormSheet({
       }
       return;
     }
-    try {
-      const created = await createMutation.mutateAsync({
-        name: parsed.data.name,
-        description: parsed.data.description,
-        privacy: parsed.data.privacy,
-        businessUnitId: parsed.data.businessUnitId,
-        owners: parsed.data.owners,
-        sharedWith: parsed.data.sharedWith,
-        reviewInterval: parsed.data.reviewInterval,
-      });
-      setLastRepositoryContext({ repositoryId: created.id });
-      signalSetupEvent("docs.repo.created");
-      notify.success("Repository created");
-      reset();
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to create repository");
-    }
+    const ACCESS: Record<string, string> = {
+      Organisational: "Everyone in your organisation can see it",
+      "Business unit": "People in its business unit can see it",
+      "Only me": "Only you can see it",
+      Custom: "Only its owners and the people you shared it with can see it",
+    };
+    await action.run("document.repo.create", {
+      save: () =>
+        createMutation.mutateAsync({
+          name: parsed.data.name,
+          description: parsed.data.description,
+          privacy: parsed.data.privacy,
+          businessUnitId: parsed.data.businessUnitId,
+          owners: parsed.data.owners,
+          sharedWith: parsed.data.sharedWith,
+          reviewInterval: parsed.data.reviewInterval,
+        }),
+      fromSaved: (created) => {
+        const told = new Set([...created.owners, ...created.sharedWith]);
+        told.delete(defaultOwnerId);
+        return {
+          title: created.name,
+          ref: created.reference,
+          access: ACCESS[created.privacy] ?? "",
+          people: told.size ? (told.size === 1 ? "1 person" : `${told.size} people`) : "",
+          interval: created.reviewInterval.toLowerCase().replace("half yearly", "every six months"),
+        };
+      },
+      close: () => {
+        reset();
+        onOpenChange(false);
+      },
+      afterOutcome: (created) => {
+        setLastRepositoryContext({ repositoryId: created.id });
+        signalSetupEvent("docs.repo.created");
+      },
+      errorMessage: "Unable to create repository",
+    });
   }
 
   const ownersLocked = privacy === "Only me";

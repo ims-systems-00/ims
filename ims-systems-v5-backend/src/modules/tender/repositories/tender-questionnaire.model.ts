@@ -28,6 +28,9 @@ const tenderQuestionnaireSchema = new Schema(
     owner: { type: String, default: "" },
     status: { type: String, default: "new" },
     notes: { type: String },
+    contractValue: { type: Number, default: null },
+    outcome: { type: Schema.Types.Mixed, default: null },
+    sourceNoticeId: { type: String },
     questions: { type: [Schema.Types.Mixed], default: [] },
     documents: { type: [Schema.Types.Mixed], default: [] },
     requirements: { type: [Schema.Types.Mixed], default: [] },
@@ -41,6 +44,10 @@ const tenderQuestionnaireSchema = new Schema(
     submittedVia: { type: String },
     submission: { type: Schema.Types.Mixed },
     hist: { type: [histSchema], default: [] },
+    rev: { type: Number },
+    sending: { type: Schema.Types.Mixed },
+    signoff: { type: Schema.Types.Mixed, default: null },
+    gapTasks: { type: Schema.Types.Mixed, default: {} },
   },
   { timestamps: true, collection: "tender_questionnaires" }
 );
@@ -48,6 +55,15 @@ const tenderQuestionnaireSchema = new Schema(
 tenderQuestionnaireSchema.index(
   { organizationId: 1, entityId: 1 },
   { unique: true }
+);
+
+// One bid per public notice per organisation.
+tenderQuestionnaireSchema.index(
+  { organizationId: 1, sourceNoticeId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { sourceNoticeId: { $type: "string" } },
+  }
 );
 
 export type TenderQuestionnaireDocument = InferSchemaType<

@@ -1,133 +1,77 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createTestApp, type TestContext } from "./helpers/create-test-app";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import mongoose from "mongoose";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { createOwnershipIntegrityAdapter } from "../src/modules/users/adapters/ownership-integrity.adapter";
+import { createMemoryMongo } from "./helpers/memory-mongo";
 import { getAiResponseModel } from "../src/modules/ai/repositories/ai-response.model";
-import { createOwnershipIntegrityAdapter } from "../src/modules/users";
+import { getAuditModel } from "../src/modules/audits/repositories/audit.model";
+import { getDocumentTreeModel } from "../src/modules/document-management/repositories/document-tree.model";
+import { getIncidentModel } from "../src/modules/incidents/repositories/incident.model";
+import { getManagementReviewModel } from "../src/modules/management-reviews/repositories/management-review.model";
+import { getOfiModel } from "../src/modules/ofi/repositories/ofi.model";
+import { getOrganisationModel } from "../src/modules/organisation/repositories/organisation.model";
 import { getRiskModel } from "../src/modules/risks/repositories/risk.model";
 import { getTaskModel } from "../src/modules/tasks/repositories/task.model";
 
-async function seedRisk(reference: string, ownerId: string) {
-  await getRiskModel().create({
-    organizationId: ORG,
-    reference,
-    title: "Owned risk",
-    description: "seed",
-    type: "Organisational",
-    ownerId,
-    initialScore: { likelihood: 1, consequence: 1, total: 1 },
-    currentScore: { likelihood: 1, consequence: 1, total: 1 },
-    raisedBy: ownerId,
-    raisedOn: new Date(),
-    createdBy: ownerId,
-    createdOn: new Date(),
-  });
-}
+const col = (model: { collection: { collectionName: string } }) =>
+  mongoose.connection.db!.collection(model.collection.collectionName);
 
-async function seedTask(name: string, assigneeIds: string[]) {
-  await getTaskModel().create({
-    organizationId: ORG,
-    reference: `TSK-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
-    name,
-    dueDate: new Date(),
-    assignees: assigneeIds.map((userId) => ({ userId })),
-    createdBy: "user-b",
-    createdOn: new Date(),
-  });
-}
+const ORG = "000000000000000000000001";
+const SRC = "100000000000000000000001";
+const DST = "100000000000000000000002";
 
-async function seedAiResponse(createdBy: string) {
-  await getAiResponseModel().create({
-    organizationId: ORG,
-    source: { moduleType: "risks", moduleId: "risk-owned-1" },
-    template: {
-      dataDisplay: "# Risk",
-      context: "Alice context",
-      reportStructure: [
-        {
-          name: "Impact",
-          description: null,
-          prompt: "Assess impact",
-          response: "High",
-        },
-      ],
-    },
-    createdBy,
-    createdOn: new Date(),
-  });
-}
-
-const ORG = "org-ownership";
-
-describe("OwnershipIntegrityAdapter (U-06)", () => {
-  let ctx: TestContext | undefined;
+describe("ownership integrity adapter (real Mongo)", () => {
+  let server: MongoMemoryServer;
 
   beforeAll(async () => {
-    ctx = await createTestApp();
+    server = await createMemoryMongo("ims_v5_ownership_integrity");
+    await mongoose.connect(server.getUri());
   }, 60_000);
 
   afterAll(async () => {
-    if (ctx) await ctx.cleanup();
+    await mongoose.disconnect();
+    try {
+      await server.stop({ doCleanup: true, force: true });
+    } catch {
+      /* ignore */
+    }
   });
 
-  beforeEach(async () => {
-    await getRiskModel().deleteMany({});
-    await getTaskModel().deleteMany({});
-    await getAiResponseModel().deleteMany({});
-  });
-
-  it("reports no owned data for a user with no records", async () => {
-    const adapter = createOwnershipIntegrityAdapter();
-    const result = await adapter.check({
-      organizationId: ORG,
-      userId: "user-none",
+  it("check is clean after transfer", async () => {
+    const base = { organizationId: ORG, deletedAt: null };
+    await col(getRiskModel()).insertOne({ ...base, ownerId: SRC });
+    await col(getIncidentModel()).insertOne({ ...base, ownerId: SRC });
+    await col(getOfiModel()).insertOne({ ...base, ownerId: SRC });
+    await col(getAuditModel()).insertOne({ ...base, auditorId: SRC });
+    await col(getTaskModel())
+      .insertOne({ ...base, assignees: [{ userId: SRC }, { userId: DST }] });
+    await col(getManagementReviewModel())
+      .insertOne({ ...base, attendees: [SRC, DST] });
+    await col(getDocumentTreeModel())
+      .insertOne({ ...base, documentData: { owners: [SRC] } });
+    await col(getAiResponseModel())
+      .insertOne({ organizationId: ORG, createdBy: SRC });
+    await col(getOrganisationModel()).insertOne({
+      _id: new mongoose.Types.ObjectId(ORG),
+      createdBy: SRC,
     });
-    expect(result).toEqual({
-      hasOwnedData: false,
-      inProgress: false,
-      modules: [],
-    });
-  });
-
-  it("detects owned risks, task assignments, and AI analyses, scoped to the organisation", async () => {
-    await seedRisk("RSK-OWN-1", "user-a");
-    await seedTask("Owned task", ["user-a"]);
-    await seedAiResponse("user-a");
-
-    const adapter = createOwnershipIntegrityAdapter();
-    const inOrg = await adapter.check({ organizationId: ORG, userId: "user-a" });
-    expect(inOrg.hasOwnedData).toBe(true);
-    expect(inOrg.modules).toEqual(
-      expect.arrayContaining(["Risks", "Tasks", "AI Responses"])
-    );
-
-    const otherOrg = await adapter.check({
-      organizationId: "org-other",
-      userId: "user-a",
-    });
-    expect(otherOrg.hasOwnedData).toBe(false);
-  });
-
-  it("transfers risk owners, task assignees, and AI analyses to the destination user", async () => {
-    await seedRisk("RSK-OWN-2", "user-a");
-    await seedTask("Transfer task", ["user-a", "user-c"]);
-    await seedAiResponse("user-a");
 
     const adapter = createOwnershipIntegrityAdapter();
+    const before = await adapter.check({ organizationId: ORG, userId: SRC });
+    expect(before.modules).toHaveLength(9);
+    expect(before.modules).toContain("Organisation");
     await adapter.transfer({
       organizationId: ORG,
-      sourceUserId: "user-a",
-      destinationUserId: "user-b",
-      initiatorUserId: "admin-1",
+      sourceUserId: SRC,
+      destinationUserId: DST,
+      initiatorUserId: DST,
     });
-
-    const after = await adapter.check({ organizationId: ORG, userId: "user-a" });
+    const after = await adapter.check({ organizationId: ORG, userId: SRC });
+    expect(after.modules).toEqual([]);
     expect(after.hasOwnedData).toBe(false);
-
-    const dest = await adapter.check({ organizationId: ORG, userId: "user-b" });
-    expect(dest.modules).toEqual(
-      expect.arrayContaining(["Risks", "Tasks", "AI Responses"])
-    );
-    const tasks = await getTaskModel().find({ organizationId: ORG }).lean();
-    const assigneeIds = (tasks[0]?.assignees ?? []).map((a) => a.userId);
-    expect(assigneeIds).toEqual(["user-b", "user-c"]);
-  });
+    const org = await col(getOrganisationModel()).findOne({
+      _id: new mongoose.Types.ObjectId(ORG),
+    });
+    expect(org?.createdBy).toBe(DST);
+  }, 60_000);
 });

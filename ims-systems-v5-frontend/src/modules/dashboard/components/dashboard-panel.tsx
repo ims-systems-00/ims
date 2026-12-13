@@ -15,21 +15,8 @@ type DashboardPanelProps = {
   error?: unknown;
   children?: ReactNode;
   className?: string;
-  /**
-   * featured — primary analytics (risk trends)
-   * default — standard module panel
-   * compact — secondary / lower-priority tiles
-   */
+  /** compact: tighter padding for secondary tiles. */
   emphasis?: "default" | "featured" | "compact";
-};
-
-const shellClass: Record<
-  NonNullable<DashboardPanelProps["emphasis"]>,
-  string
-> = {
-  default: "border-border bg-surface",
-  featured: "border-border bg-surface shadow-sm ring-1 ring-border-subtle",
-  compact: "border-border-subtle bg-surface",
 };
 
 export function DashboardPanel({
@@ -49,30 +36,22 @@ export function DashboardPanel({
   return (
     <section
       className={cn(
-        "flex h-full min-h-0 flex-col rounded-lg border",
-        shellClass[emphasis],
+        "ld-card flex h-full min-h-fit flex-1 flex-col",
+        emphasis === "compact" ? "p-5" : "p-5 sm:p-6",
         className
       )}
       aria-labelledby={headingId}
     >
-      <header
-        className={cn(
-          "flex flex-wrap items-start justify-between gap-2 border-b border-border-subtle",
-          emphasis === "compact" ? "px-3.5 py-2.5" : "px-4 py-3.5"
-        )}
-      >
+      <header className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
           <h2
             id={headingId}
-            className={cn(
-              "font-semibold tracking-tight text-foreground",
-              emphasis === "featured" ? "text-[0.9375rem]" : "text-sm"
-            )}
+            className="ld-eyebrow"
           >
             {title}
           </h2>
           {description ? (
-            <p className="max-w-prose text-[0.75rem] leading-relaxed text-muted-foreground">
+            <p className="max-w-prose text-[0.8125rem] leading-relaxed text-muted-foreground">
               {description}
             </p>
           ) : null}
@@ -80,19 +59,14 @@ export function DashboardPanel({
         {href ? (
           <Link
             to={href}
-            className="shrink-0 text-[0.75rem] font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="shrink-0 text-[0.75rem] font-semibold text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           >
             {hrefLabel}
           </Link>
         ) : null}
       </header>
 
-      <div
-        className={cn(
-          "flex flex-1 flex-col",
-          emphasis === "compact" ? "px-3.5 py-3" : "px-4 py-4"
-        )}
-      >
+      <div className="flex flex-1 flex-col pt-4">
         {isLoading ? (
           <div
             className="flex flex-1 items-center gap-2 py-8 text-sm text-muted-foreground"

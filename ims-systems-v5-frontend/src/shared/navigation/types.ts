@@ -16,6 +16,8 @@ export type NavItem = {
    * Enforced in Auth0 mode via GET /security/capabilities.
    */
   requiredPermission?: string;
+  /** Opens a panel instead of a route. */
+  action?: "notifications";
   /** Visually available but not navigable (future module placeholder). */
   disabled?: boolean;
   /** Marks placeholder entries in the config (not a live module). */

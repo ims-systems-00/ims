@@ -46,3 +46,4 @@ export {
   MAX_NOTIFICATION_MESSAGE_LENGTH,
   NOTIFICATION_CHANNELS,
 } from "./types";
+export { createActivityNotifier, safeHref, ACTIVITY_ADMIN_ROLES } from "./adapters/activity-notifier";

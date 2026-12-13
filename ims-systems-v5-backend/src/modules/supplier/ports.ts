@@ -10,6 +10,8 @@ export type AslEmailPort = {
     html: string;
     text?: string;
     organizationId?: string;
+    /** Automated mail: batched into the recipient's one email per day. */
+    automated?: boolean;
     from?: string;
   }): Promise<void>;
 };

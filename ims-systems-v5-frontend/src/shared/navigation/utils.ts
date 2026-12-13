@@ -13,6 +13,32 @@ export function isNavBranchActive(pathname: string, item: NavItem): boolean {
   );
 }
 
+/** Length of the longest href in this branch that matches, or -1. */
+function matchLength(pathname: string, item: NavItem): number {
+  const own = isNavItemActive(pathname, item.href) ? item.href!.length : -1;
+  return Math.max(own, ...(item.children ?? []).map((c) => matchLength(pathname, c)));
+}
+
+/**
+ * Of sibling items, the id of the one that best matches the path: the most
+ * specific href wins, so "/documents" gives way to "/documents/forms".
+ */
+export function activeNavChildId(
+  pathname: string,
+  items: NavItem[]
+): string | undefined {
+  let best: string | undefined;
+  let bestLength = -1;
+  for (const item of items) {
+    const length = matchLength(pathname, item);
+    if (length > bestLength) {
+      best = item.id;
+      bestLength = length;
+    }
+  }
+  return best;
+}
+
 export function flattenNavItems(sections: NavSection[]): NavItem[] {
   const items: NavItem[] = [];
 

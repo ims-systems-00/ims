@@ -1,8 +1,10 @@
+import { filterEmailRecipients } from "../modules/organisation/adapters/organisation-pause";
 import { config as loadDotenv } from "dotenv";
 import type { Server } from "node:http";
 import { loadConfig } from "../config";
 import { createLogger } from "../infrastructure/logging/logger";
 import { createMongoConnection } from "../infrastructure/mongodb/connection";
+import { createNotificationOutbox } from "../infrastructure/notification-digest";
 import { createEmailSystem } from "../infrastructure/queue";
 import { createApp } from "./create-app";
 
@@ -15,7 +17,14 @@ async function main(): Promise<void> {
     uri: config.MONGODB_URI,
     logger,
   });
-  const email = createEmailSystem({ config, logger });
+  const email = createEmailSystem({
+    config,
+    logger,
+    filterRecipients: filterEmailRecipients,
+    ...(config.EMAIL_DIGEST_ENABLED
+      ? { notificationOutbox: createNotificationOutbox() }
+      : {}),
+  });
 
   await mongo.connect();
 

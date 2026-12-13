@@ -12,6 +12,7 @@ import type { CalendarEventRepository } from "../src/modules/calendar/repositori
 import {
   applyTimeOfDay,
   createCalendarService,
+  mergeProjected,
 } from "../src/modules/calendar/services/calendar.service";
 import type { CalendarEvent } from "../src/modules/calendar/types";
 
@@ -40,6 +41,37 @@ function makeEvent(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
     ...overrides,
   };
 }
+
+describe("mergeProjected", () => {
+  const query = { page: 1, pageSize: 100, sort: "start" as const, sortDir: "asc" as const };
+  const incidentId = "bbbbbbbbbbbbbbbbbbbbbbbb";
+
+  it("lets a stored event replace the record's primary projection but keeps its milestones", () => {
+    const stored = makeEvent({ systemEventId: incidentId, eventReference: "incident", title: "P1 stored" });
+    const primary = makeEvent({ id: `live:incident:${incidentId}`, systemEventId: incidentId, eventReference: "incident", projected: true });
+    const resolved = makeEvent({
+      id: `live:incident-resolved:${incidentId}`,
+      systemEventId: incidentId,
+      eventReference: "incident",
+      title: "Incident resolved",
+      projected: true,
+    });
+
+    const result = mergeProjected([stored], [primary, resolved], query);
+
+    expect(result.items.map((e) => e.id)).toEqual([stored.id, resolved.id]);
+    expect(result.total).toBe(2);
+  });
+
+  it("filters projected items by event reference", () => {
+    const risk = makeEvent({ id: "live:risk-raised:r1", systemEventId: "r1", eventReference: "risk", projected: true });
+    const ofi = makeEvent({ id: "live:ofi:o1", systemEventId: "o1", eventReference: "ofi", projected: true });
+
+    const result = mergeProjected([], [risk, ofi], { ...query, eventReferences: ["ofi"] });
+
+    expect(result.items.map((e) => e.id)).toEqual(["live:ofi:o1"]);
+  });
+});
 
 describe("applyTimeOfDay", () => {
   it("applies HH:mm onto UTC components", () => {

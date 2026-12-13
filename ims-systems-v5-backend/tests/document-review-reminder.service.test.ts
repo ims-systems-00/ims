@@ -26,13 +26,9 @@ describe("document review reminder service", () => {
     });
   });
 
-  it("sends one digest email per recipient covering docs, folders, and repos", async () => {
+  it("notifies in-app covering docs, folders, and repos", async () => {
     const runDate = new Date(Date.UTC(2026, 0, 10));
     const notify = vi.fn().mockResolvedValue(undefined);
-    const sendDocumentEmail = vi.fn().mockResolvedValue(undefined);
-    const findIdentitySummariesByIds = vi.fn().mockResolvedValue([
-      { id: "u1", name: "Owner", email: "owner@example.com" },
-    ]);
 
     const trees = {
       listDocumentsDueForReviewOnDay: vi.fn(
@@ -127,9 +123,6 @@ describe("document review reminder service", () => {
       repositories: repositories as never,
       organisations,
       notifications: { notify },
-      email: { sendDocumentEmail },
-      users: { findIdentitySummariesByIds },
-      accessLinkBaseUrl: "https://app.example.com",
     });
 
     const sent = await service.processRun(runDate);
@@ -137,9 +130,7 @@ describe("document review reminder service", () => {
     // doc on_day + folder on_day + repo on_day + doc 1_week = 4 ledger claims
     expect(ledgerCreate).toHaveBeenCalled();
     expect(notify).toHaveBeenCalled();
-    // One digest email for the single recipient, not one per entity.
-    expect(sendDocumentEmail).toHaveBeenCalledTimes(1);
-    expect(sent).toBe(1);
+    expect(sent).toBe(4);
 
     const titles = notify.mock.calls.flatMap(
       (call) => call[0].recipients?.map((r: { title: string }) => r.title) ?? []
@@ -151,14 +142,6 @@ describe("document review reminder service", () => {
         "Repository review reminder",
       ])
     );
-
-    expect(sendDocumentEmail.mock.calls[0][0].to).toEqual([
-      "owner@example.com",
-    ]);
-    expect(sendDocumentEmail.mock.calls[0][0].subject).toMatch(/review/i);
-    expect(sendDocumentEmail.mock.calls[0][0].html).toContain(
-      "https://app.example.com/documents"
-    );
   });
 
   it("skips duplicate ledger writes (already reminded)", async () => {
@@ -169,7 +152,6 @@ describe("document review reminder service", () => {
     });
 
     const notify = vi.fn();
-    const sendDocumentEmail = vi.fn();
     const service = createDocumentReviewReminderService({
       trees: {
         listDocumentsDueForReviewOnDay: vi.fn(async () => [
@@ -202,18 +184,11 @@ describe("document review reminder service", () => {
         ]),
       },
       notifications: { notify },
-      email: { sendDocumentEmail },
-      users: {
-        findIdentitySummariesByIds: vi.fn().mockResolvedValue([
-          { id: "u1", name: "Owner", email: "owner@example.com" },
-        ]),
-      },
     });
 
     const sent = await service.processRun(new Date(Date.UTC(2026, 0, 10)));
     expect(sent).toBe(0);
     expect(notify).not.toHaveBeenCalled();
-    expect(sendDocumentEmail).not.toHaveBeenCalled();
     expect(ledgerCreate).not.toHaveBeenCalled();
   });
 });

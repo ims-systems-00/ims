@@ -1,8 +1,10 @@
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { updateControlStatusSchema } from "../schemas";
 import type { ControlStatus, UpdateControlStatusInput } from "../types";
 import { useState } from "react";
+import { describeAction } from "@/shared/lib/actions/registry";
 
 type ControlStatusFormProps = {
   control: ControlStatus;
@@ -25,6 +27,12 @@ export function ControlStatusForm({
       : "Not implemented"
   );
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<UpdateControlStatusInput | null>(null);
+  const wasImplemented = control.state === "Implemented" || control.state === "Yes";
+  const confirmText = describeAction("compliance.control.implement", {
+    ref: control.clause,
+    title: control.title,
+  }).confirm;
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -34,7 +42,19 @@ export function ControlStatusForm({
       return;
     }
     setError(null);
+    // R9: implementing a control moves the score; confirm first.
+    if (parsed.data.state === "Implemented" && !wasImplemented) {
+      setConfirming(parsed.data);
+      return;
+    }
     await onSubmit(parsed.data);
+  }
+
+  async function confirmImplement() {
+    if (!confirming) return;
+    const values = confirming;
+    setConfirming(null);
+    await onSubmit(values);
   }
 
   return (
@@ -78,6 +98,19 @@ export function ControlStatusForm({
           {pending ? "Saving…" : "Update status"}
         </Button>
       </div>
+      <ConfirmDialog
+        open={Boolean(confirming)}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null);
+        }}
+        title="Implement this control?"
+        description={confirmText ?? "Mark this control as implemented?"}
+        confirmLabel="Implement"
+        cancelLabel="Cancel"
+        pending={pending}
+        destructive={false}
+        onConfirm={() => void confirmImplement()}
+      />
     </form>
   );
 }

@@ -1,5 +1,6 @@
 import { cn } from "@/shared/lib/utils";
 import type { RiskStats } from "../types";
+import { AnimatedValue } from "@/shared/celebrate";
 
 type StatTone = "neutral" | "info" | "warning" | "success" | "muted";
 
@@ -81,6 +82,8 @@ export function RiskStatsCards({
         return (
           <button
             key={card.key}
+            data-metric={`risks.${card.key}`}
+            data-value={stats[card.key]}
             type="button"
             disabled={!interactive}
             aria-pressed={interactive ? isActive : undefined}
@@ -112,7 +115,7 @@ export function RiskStatsCards({
                 valueClass[card.tone]
               )}
             >
-              {stats[card.key]}
+              <AnimatedValue value={stats[card.key]} />
             </p>
           </button>
         );

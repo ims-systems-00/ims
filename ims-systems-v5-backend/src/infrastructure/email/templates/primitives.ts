@@ -239,10 +239,10 @@ export function renderBrandHeader(hero?: string): string {
 
 export function renderBrandFooter(footerNote: string): string {
   const brand = getActiveEmailBranding();
-  const isIms = brand.brandName === "iMS Systems";
+  const isIms = brand.brandName === "iMS OS";
   const poweredBy = isIms
     ? ""
-    : `<p style="margin:8px 0 0;font-size:12px;line-height:1.4;color:${EMAIL_MUTED};">Powered by iMS Systems</p>`;
+    : `<p style="margin:8px 0 0;font-size:12px;line-height:1.4;color:${EMAIL_MUTED};">Powered by iMS OS</p>`;
 
   return `
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">

@@ -6,6 +6,10 @@ import type {
   UpdateMembershipEmploymentInput,
 } from "../types";
 import {
+  activeAccessPeriodFilter,
+  isMembershipAccessActive,
+} from "../types";
+import {
   getOrganisationMembershipModel,
   type OrganisationMembershipDocument,
 } from "./organisation-membership.model";
@@ -42,6 +46,7 @@ function toDomain(
     userId: doc.userId,
     role: doc.role as OrganisationRole,
     accessStatus: doc.accessStatus === "Blocked" ? "Blocked" : "Active",
+    accessExpiresAt: doc.accessExpiresAt ?? null,
     jobTitle: doc.jobTitle?.trim() ? doc.jobTitle : "Not set",
     workLocationType:
       doc.workLocationType === "Remote" ? "Remote" : "On-site",
@@ -75,6 +80,7 @@ export function createOrganisationMembershipRepository() {
       userId: string;
       role: OrganisationRole;
       jobTitle?: string;
+      accessExpiresAt?: Date | null;
       createdOn: Date;
     }): Promise<OrganisationMembership> {
       const doc = await Model.create({
@@ -82,6 +88,7 @@ export function createOrganisationMembershipRepository() {
         userId: input.userId,
         role: input.role,
         jobTitle: input.jobTitle ?? "Not set",
+        accessExpiresAt: input.accessExpiresAt ?? null,
         createdOn: input.createdOn,
       });
       return toDomain(doc);
@@ -109,10 +116,23 @@ export function createOrganisationMembershipRepository() {
       const docs = await Model.find({
         userId,
         accessStatus: { $ne: "Blocked" },
+        ...activeAccessPeriodFilter(),
       })
         .select("organizationId")
         .lean();
       return docs.map((doc) => String(doc.organizationId));
+    },
+
+    async listAllForUser(
+      userId: string
+    ): Promise<{ organizationId: string; blocked: boolean }[]> {
+      const docs = await Model.find({ userId })
+        .select("organizationId accessStatus accessExpiresAt")
+        .lean();
+      return docs.map((doc) => ({
+        organizationId: String(doc.organizationId),
+        blocked: !isMembershipAccessActive(doc),
+      }));
     },
 
     /**
@@ -125,6 +145,7 @@ export function createOrganisationMembershipRepository() {
       const docs = await Model.find({
         userId,
         accessStatus: { $ne: "Blocked" },
+        ...activeAccessPeriodFilter(),
       })
         .select("organizationId isDefault createdOn createdAt")
         .sort({ createdOn: 1, createdAt: 1, _id: 1 })
@@ -159,6 +180,20 @@ export function createOrganisationMembershipRepository() {
       const doc = await Model.findOneAndUpdate(
         { userId, organizationId },
         { $set: { accessStatus } },
+        { returnDocument: "after" }
+      ).lean();
+      return doc ? toDomain(doc as OrganisationMembershipDocument) : null;
+    },
+
+    /** Set (or clear, with null) the temporary access end date. */
+    async setAccessExpiry(
+      userId: string,
+      organizationId: string,
+      accessExpiresAt: Date | null
+    ): Promise<OrganisationMembership | null> {
+      const doc = await Model.findOneAndUpdate(
+        { userId, organizationId },
+        { $set: { accessExpiresAt } },
         { returnDocument: "after" }
       ).lean();
       return doc ? toDomain(doc as OrganisationMembershipDocument) : null;

@@ -10,11 +10,13 @@ export {
 } from "./api/notifications";
 export {
   useUnsentCountQuery,
+  useNotificationBadge,
   useNotificationsInfiniteQuery,
   useMarkAllSentMutation,
   useMarkReadMutation,
   usePopupNotificationsQuery,
 } from "./hooks/use-notifications";
+export { useOpenNotifications } from "./hooks/use-open-notifications";
 export { useNotificationsUiStore } from "./store/use-notifications-ui-store";
 export {
   resolveNotificationLink,

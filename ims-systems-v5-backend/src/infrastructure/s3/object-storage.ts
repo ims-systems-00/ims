@@ -6,6 +6,13 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { Readable } from "node:stream";
+import {
+  RangeNotSatisfiableError,
+  StoredObjectNotFoundError,
+  toRangeHeader,
+} from "../../modules/files/byte-range";
+import { contentTypeForKey } from "../../modules/files/content-type";
 import type { AppConfig } from "../../config";
 import type { Logger } from "../logging/logger";
 import {
@@ -35,38 +42,6 @@ export function createS3Client(options: CreateS3ClientOptions): S3Client {
       secretAccessKey: options.secretAccessKey,
     },
   });
-}
-
-const CONTENT_TYPES_BY_EXTENSION: Record<string, string> = {
-  pdf: "application/pdf",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  svg: "image/svg+xml",
-  txt: "text/plain; charset=utf-8",
-  md: "text/plain; charset=utf-8",
-  log: "text/plain; charset=utf-8",
-  json: "application/json",
-  csv: "text/csv",
-  doc: "application/msword",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  xls: "application/vnd.ms-excel",
-  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  ppt: "application/vnd.ms-powerpoint",
-  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-};
-
-/**
- * MIME type inferred from the storage key extension. Stored objects are
- * not guaranteed to carry a useful Content-Type (e.g. octet-stream
- * uploads), and browsers will download PDFs/images served without one
- * even when the disposition is inline.
- */
-function contentTypeForKey(key: string): string | undefined {
-  const ext = key.split(".").pop()?.toLowerCase() ?? "";
-  return CONTENT_TYPES_BY_EXTENSION[ext];
 }
 
 /**
@@ -128,6 +103,58 @@ export function createS3ObjectStorageAdapter(options: {
         "Created S3 view URL"
       );
       return url;
+    },
+
+    async openObject(input) {
+      let result;
+      try {
+        result = await client.send(
+          new GetObjectCommand({
+            Bucket: input.bucket,
+            Key: input.key,
+            ...(input.range ? { Range: toRangeHeader(input.range) } : {}),
+          })
+        );
+      } catch (error) {
+        const e = error as {
+          name?: string;
+          Code?: string;
+          $metadata?: { httpStatusCode?: number };
+        };
+        const status = e.$metadata?.httpStatusCode;
+        if (e.name === "NoSuchKey" || e.Code === "NoSuchKey" || status === 404) {
+          throw new StoredObjectNotFoundError();
+        }
+        if (e.name === "InvalidRange" || status === 416) {
+          throw new RangeNotSatisfiableError(null);
+        }
+        throw error;
+      }
+      if (!result.Body) throw new StoredObjectNotFoundError();
+      // "bytes 0-99/1234" when a range was served.
+      const match = /^bytes (\d+)-(\d+)\/(\d+|\*)$/.exec(result.ContentRange ?? "");
+      const contentLength = Number(result.ContentLength ?? 0);
+      const range = match ? { start: Number(match[1]), end: Number(match[2]) } : null;
+      const totalSize =
+        match && match[3] !== "*" ? Number(match[3]) : contentLength;
+      return {
+        body: result.Body as Readable,
+        contentLength,
+        totalSize,
+        range,
+        contentType: contentTypeForKey(input.key) ?? result.ContentType,
+      };
+    },
+
+    async writeObject(input) {
+      await client.send(
+        new PutObjectCommand({
+          Bucket: input.bucket,
+          Key: input.key,
+          Body: input.body,
+          ContentType: input.contentType ?? contentTypeForKey(input.key),
+        })
+      );
     },
 
     async deleteObject(input) {

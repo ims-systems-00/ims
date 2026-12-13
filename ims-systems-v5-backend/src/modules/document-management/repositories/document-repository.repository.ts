@@ -33,6 +33,9 @@ function toDomain(doc: DocumentRepositoryDocument): DocumentRepository {
     updatedBy: doc.updatedBy ?? null,
     updatedOn: doc.updatedOn ?? null,
     deletedAt: doc.deletedAt ?? null,
+    deletedBy:
+      (doc as { deletedBy?: string | null }).deletedBy ??
+      (doc.deletedAt ? (doc.updatedBy ?? null) : null),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -63,6 +66,59 @@ export type PersistRepositoryPatch = {
   updatedBy: string;
   updatedOn: Date;
 };
+
+/**
+ * Who can see a repository: the privacy rules of the repository list.
+ * Shared so other readers (ALICE retrieval) apply the same rules as the UI.
+ */
+export function repositoryVisibilityOr(
+  viewerId: string
+): Record<string, unknown>[] {
+  return [
+    { privacy: "Organisational" },
+    {
+      privacy: "Business unit",
+      $or: [
+        { owners: viewerId },
+        { createdBy: viewerId },
+        { sharedWith: viewerId },
+      ],
+    },
+    {
+      privacy: "Only me",
+      $or: [{ owners: viewerId }, { createdBy: viewerId }],
+    },
+    {
+      privacy: "Custom",
+      $or: [
+        { owners: viewerId },
+        { createdBy: viewerId },
+        { sharedWith: viewerId },
+      ],
+    },
+    // Always include repos the user owns/created regardless of privacy label.
+    { owners: viewerId },
+    { createdBy: viewerId },
+  ];
+}
+
+/** Ids of the active repositories this viewer may see. */
+export async function listVisibleRepositoryIds(
+  organizationId: string,
+  viewerId: string
+): Promise<string[]> {
+  const docs = await getDocumentRepositoryModel()
+    .find(
+      {
+        organizationId,
+        deletedAt: null,
+        $or: repositoryVisibilityOr(viewerId),
+      },
+      { _id: 1 }
+    )
+    .lean();
+  return docs.map((d) => String(d._id));
+}
 
 export type DocumentRepositoryStore = ReturnType<
   typeof createDocumentRepositoryStore
@@ -150,35 +206,7 @@ export function createDocumentRepositoryStore() {
 
       // Privacy visibility (active list only — recycle bin shows all org deleted).
       if (!deleted) {
-        filter.$or = [
-          { privacy: "Organisational" },
-          {
-            privacy: "Business unit",
-            $or: [
-              { owners: viewer.subjectId },
-              { createdBy: viewer.subjectId },
-              { sharedWith: viewer.subjectId },
-            ],
-          },
-          {
-            privacy: "Only me",
-            $or: [
-              { owners: viewer.subjectId },
-              { createdBy: viewer.subjectId },
-            ],
-          },
-          {
-            privacy: "Custom",
-            $or: [
-              { owners: viewer.subjectId },
-              { createdBy: viewer.subjectId },
-              { sharedWith: viewer.subjectId },
-            ],
-          },
-          // Always include repos the user owns/created regardless of privacy label.
-          { owners: viewer.subjectId },
-          { createdBy: viewer.subjectId },
-        ];
+        filter.$or = repositoryVisibilityOr(viewer.subjectId);
       }
 
       if (query.search?.trim()) {
@@ -257,6 +285,7 @@ export function createDocumentRepositoryStore() {
         {
           $set: {
             deletedAt: new Date(),
+            deletedBy: actorId,
             updatedBy: actorId,
             updatedOn: new Date(),
           },
@@ -276,6 +305,7 @@ export function createDocumentRepositoryStore() {
         {
           $set: {
             deletedAt: null,
+            deletedBy: null,
             updatedBy: actorId,
             updatedOn: new Date(),
           },
@@ -283,6 +313,15 @@ export function createDocumentRepositoryStore() {
         { returnDocument: "after" }
       ).lean();
       return doc ? toDomain(doc as DocumentRepositoryDocument) : null;
+    },
+
+    /** Ids of repositories currently in the bin. */
+    async listBinnedIds(organizationId: string): Promise<string[]> {
+      const docs = await Model.find(
+        { organizationId, deletedAt: { $ne: null } },
+        { _id: 1 }
+      ).lean();
+      return docs.map((doc) => String(doc._id));
     },
 
     async hardDelete(organizationId: string, id: string): Promise<boolean> {

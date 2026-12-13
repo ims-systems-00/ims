@@ -14,7 +14,7 @@ import {
   useRemoveInvitationMutation,
   useResendInvitationMutation,
 } from "../hooks/use-invitations";
-import { formatDateTime } from "@/shared/lib/format-date";
+import { formatDate, formatDateTime } from "@/shared/lib/format-date";
 import { PageLoader } from "@/shared/components/ims-loader";
 
 /**
@@ -126,7 +126,14 @@ export function InvitationsPanel() {
               {listQuery.data.items.map((invitation) => (
                 <tr key={invitation.id}>
                   <td className="font-medium">{invitation.email}</td>
-                  <td className="text-muted-foreground">{invitation.role}</td>
+                  <td className="text-muted-foreground">
+                    <div>{invitation.role}</div>
+                    {invitation.accessExpiresAt ? (
+                      <div className="text-xs">
+                        Access until {formatDate(invitation.accessExpiresAt)}
+                      </div>
+                    ) : null}
+                  </td>
                   <td>
                     <StatusBadge
                       tone={invitation.status === "Pending" ? "warning" : "neutral"}

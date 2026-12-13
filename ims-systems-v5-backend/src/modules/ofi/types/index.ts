@@ -151,7 +151,14 @@ export type OfiStats = {
   pending: number;
   inProgress: number;
   implemented: number;
+  /** Not implemented and with no owner (L31). */
+  unowned?: number;
+  /** Not implemented and untouched for OFI_STALE_DAYS (L31). */
+  stale?: number;
 };
+
+/** An open OFI untouched this long counts as stalled (L31). */
+export const OFI_STALE_DAYS = 60;
 
 export type SetComplianceLinksInput = {
   links: ComplianceLink[];

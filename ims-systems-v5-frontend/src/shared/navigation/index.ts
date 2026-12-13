@@ -9,6 +9,7 @@ export { filterNavigationSections } from "./filter-by-permission";
 export {
   isNavItemActive,
   isNavBranchActive,
+  activeNavChildId,
   flattenNavItems,
   breadcrumbsForPath,
   pageTitleForPath,

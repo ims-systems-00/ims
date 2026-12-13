@@ -12,6 +12,14 @@ import {
 } from "../lib/resolve-directory";
 import { toAbsoluteAppHref } from "../lib/rewrite-app-urls";
 import type { AiContextPort } from "../ports";
+import type { AliceKnowledge } from "../knowledge";
+import type { AliceRegisters } from "../registers/service";
+import {
+  executeRegisterTool,
+  LEGACY_REGISTER_TOOL_NAMES,
+  REGISTER_TOOL_NAMES,
+} from "./register-tools";
+import { DOCUMENT_TOOL_NAMES, executeDocumentTool } from "./document-tools";
 import type { AiContextCard } from "../types/chat";
 import {
   analyticsComplianceArgsSchema,
@@ -165,6 +173,10 @@ export type AliceToolExecuteContext = {
   context: AiContextPort;
   /** Public frontend origin for absolute deep links in tool payloads. */
   clientAppOrigin?: string;
+  /** Document knowledge (content search). Absent: legacy metadata tools. */
+  knowledge?: AliceKnowledge | null;
+  /** Risk + incident query layer. Absent: legacy list_risks / list_incidents. */
+  registers?: AliceRegisters | null;
 };
 
 export type AliceToolResult = {
@@ -175,6 +187,9 @@ export type AliceToolResult = {
   content: string;
   /** Non-card payloads (e.g. confirmed-write proposals). */
   meta?: Record<string, unknown>;
+  /** Exact document text the answer may quote (quote verifier). */
+  passages?: string[];
+  citeLabels?: string[];
 };
 
 function parseArgs(raw: string): unknown {
@@ -249,6 +264,24 @@ export async function executeAliceTool(
   const { organizationId, identity, context, clientAppOrigin } = ctx;
   const pack = (cards: AiContextCard[], extra?: Record<string, unknown>) =>
     cardsContent(name, cards, extra, clientAppOrigin);
+
+  if (ctx.registers && (REGISTER_TOOL_NAMES.has(name) || LEGACY_REGISTER_TOOL_NAMES.has(name))) {
+    return executeRegisterTool(name, parseArgs(rawArgs), {
+      organizationId,
+      identity,
+      registers: ctx.registers,
+      clientAppOrigin,
+    });
+  }
+
+  if (ctx.knowledge && DOCUMENT_TOOL_NAMES.has(name)) {
+    return executeDocumentTool(name, parseArgs(rawArgs), {
+      organizationId,
+      identity,
+      knowledge: ctx.knowledge,
+      clientAppOrigin,
+    });
+  }
 
   switch (name) {
     case "resolve_directory": {
@@ -643,6 +676,13 @@ export async function executeAliceTool(
     }
     case "get_record": {
       const args = getRecordArgsSchema.parse(parseArgs(rawArgs));
+      if (ctx.knowledge && args.module === "documents") {
+        return executeDocumentTool(
+          "get_document",
+          { documentId: args.id },
+          { organizationId, identity, knowledge: ctx.knowledge, clientAppOrigin }
+        );
+      }
       const card = await context.getRecordCard({
         organizationId,
         identity,

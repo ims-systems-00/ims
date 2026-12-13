@@ -80,6 +80,9 @@ describe("NotificationBell", () => {
       pageSize: 10,
       total: 1,
       totalPages: 1,
+      // L26: the badge reads these, from the same request as the list.
+      unsent: 2,
+      unread: 1,
     });
   });
 
@@ -103,10 +106,34 @@ describe("NotificationBell", () => {
     await user.click(
       screen.getByRole("button", { name: /notifications, 2 new/i })
     );
+    expect(await screen.findByText("Task assigned")).toBeInTheDocument();
     await waitFor(() => {
       expect(markAllSent).toHaveBeenCalled();
     });
-    expect(await screen.findByText("Task assigned")).toBeInTheDocument();
+  });
+
+  it("badge and list come from the same request, and seen is marked only after the list loads (L26)", async () => {
+    // A stale separate count must not drive the badge.
+    getUnsentCount.mockResolvedValue({ count: 9 });
+    let release!: () => void;
+    listNotifications
+      .mockResolvedValueOnce({ items: [sampleNotification()], page: 1, pageSize: 10, total: 1, totalPages: 1, unsent: 1, unread: 1 })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () =>
+              resolve({ items: [sampleNotification()], page: 1, pageSize: 10, total: 1, totalPages: 1, unsent: 1, unread: 1 });
+          })
+      );
+    const user = userEvent.setup();
+    renderBell();
+    const bell = await screen.findByRole("button", { name: /notifications, 1 new/i });
+    expect(getUnsentCount).not.toHaveBeenCalled();
+    await user.click(bell);
+    // The drawer refreshes its list first; nothing is marked seen meanwhile.
+    expect(markAllSent).not.toHaveBeenCalled();
+    release();
+    await waitFor(() => expect(markAllSent).toHaveBeenCalledTimes(1));
   });
 
   it("marks a notification read on click", async () => {

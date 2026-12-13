@@ -7,7 +7,11 @@ export function renderInvitation(data: {
   role: string;
   acceptUrl: string;
   expiresAt: Date;
+  accessExpiresAt?: Date | null;
 }): RenderedEmail {
+  const accessUntil = data.accessExpiresAt
+    ? data.accessExpiresAt.toUTCString()
+    : null;
   return renderEmailLayout(
     `You're invited to join ${data.organisationName}`,
     {
@@ -19,10 +23,16 @@ export function renderInvitation(data: {
       paragraphs: [
         `${data.inviterName} invited you to join ${data.organisationName} as a ${data.role}.`,
         "Open the link below. If you do not have an iMS account yet, you can create one from that page and you will join this organisation automatically.",
+        ...(accessUntil
+          ? [
+              `This is temporary access. It ends on ${accessUntil}, after which you will no longer be able to open ${data.organisationName}.`,
+            ]
+          : []),
       ],
       meta: [
         { label: "Organisation", value: data.organisationName },
         { label: "Role", value: data.role },
+        ...(accessUntil ? [{ label: "Access until", value: accessUntil }] : []),
         { label: "Expires", value: data.expiresAt.toUTCString() },
       ],
       cta: { label: "Accept invitation", href: data.acceptUrl },
@@ -38,7 +48,7 @@ export function renderWelcome(data: {
   includeServiceCharter?: boolean;
 }): RenderedEmail {
   const paragraphs = [
-    "Your iMS Systems account is now active. Sign in to start working with your organisation’s records, documents, and compliance tools.",
+    "Your iMS OS account is now active. Sign in to start working with your organisation’s records, documents, and compliance tools.",
   ];
   if (data.includeServiceCharter) {
     paragraphs.push(
@@ -49,7 +59,7 @@ export function renderWelcome(data: {
     "If anything looks unexpected, contact your organisation administrator or our support team."
   );
 
-  return renderEmailLayout("Welcome to iMS Systems", {
+  return renderEmailLayout("Welcome to iMS OS", {
     mode: "success",
     eyebrow: "Welcome",
     statusChip: { label: "Account ready", tone: "success" },
@@ -61,28 +71,28 @@ export function renderWelcome(data: {
 }
 
 export function renderAccessRevoked(data: { name: string }): RenderedEmail {
-  return renderEmailLayout("Your iMS Systems access has changed", {
+  return renderEmailLayout("Your iMS OS access has changed", {
     mode: "alert",
     eyebrow: "Access update",
     statusChip: { label: "Access revoked", tone: "danger" },
     title: "Your access has been updated",
     greeting: `Hi ${data.name},`,
     paragraphs: [
-      "Your access to iMS Systems has been revoked or deactivated by your organisation.",
+      "Your access to iMS OS has been revoked or deactivated by your organisation.",
       "If you believe this is a mistake, please contact your organisation administrator.",
     ],
   });
 }
 
 export function renderEmailVerification(data: { name: string }): RenderedEmail {
-  return renderEmailLayout("Verify your iMS Systems email", {
+  return renderEmailLayout("Verify your iMS OS email", {
     mode: "action",
     eyebrow: "Verification",
     statusChip: { label: "Confirm email", tone: "info" },
     title: "Verify your email address",
     greeting: `Hi ${data.name},`,
     paragraphs: [
-      "Please verify this email address for your iMS Systems account so we can keep your workspace secure.",
+      "Please verify this email address for your iMS OS account so we can keep your workspace secure.",
       "If you did not request this, you can ignore this message.",
     ],
   });

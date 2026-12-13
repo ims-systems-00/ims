@@ -53,6 +53,19 @@ export type FunctionalUnitServiceDeps = {
   dashboardInit: DashboardInitPort;
   unitUsers: FunctionalUnitUsersPort;
   invitations: InvitationPort;
+  /**
+   * Which units' records the caller can see: the same resolution the
+   * incident and risk lists use. Absent (development stub) means every unit.
+   */
+  recordScope?: {
+    resolveScope(input: {
+      organizationId: string;
+      subjectId: string;
+    }): Promise<
+      | { mode: "all" }
+      | { mode: "businessUnits"; businessUnitIds: string[] }
+    >;
+  };
 };
 
 export function createFunctionalUnitService(deps: FunctionalUnitServiceDeps) {
@@ -169,7 +182,20 @@ export function createFunctionalUnitService(deps: FunctionalUnitServiceDeps) {
     ): Promise<PaginatedFunctionalUnits> {
       const actor = requireOrgIdentity(identity);
       await assertAllowed(actor.identity, "read");
-      return repository.list(actor.organizationId, query);
+      const { ids: _clientIds, ...rest } = query;
+      if (rest.scope === "mine" && deps.recordScope) {
+        const scope = await deps.recordScope.resolveScope({
+          organizationId: actor.organizationId,
+          subjectId: actor.identity.subjectId,
+        });
+        if (scope.mode !== "all") {
+          return repository.list(actor.organizationId, {
+            ...rest,
+            ids: scope.businessUnitIds.filter((id) => /^[a-f0-9]{24}$/i.test(id)),
+          });
+        }
+      }
+      return repository.list(actor.organizationId, rest);
     },
 
     async getById(

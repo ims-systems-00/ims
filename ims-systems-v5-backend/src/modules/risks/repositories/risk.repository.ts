@@ -3,6 +3,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { riskCounts, type RiskCountInput } from "../lib/risk-counts";
 import {
   deriveDisplayStatus,
   riskScoreBand,
@@ -33,6 +34,23 @@ function toLifecycle(value: unknown): LifecycleFlag {
     status: Boolean(flag?.status),
     by: flag?.by ?? null,
     on: flag?.on ?? null,
+  };
+}
+
+/** A stored risk as the shared counter reads it (R1). */
+function countInput(doc: {
+  mitigated?: unknown;
+  accepted?: unknown;
+  escalated?: unknown;
+  currentScore?: unknown;
+  nextReviewDate?: Date | null;
+}): RiskCountInput {
+  return {
+    mitigated: toLifecycle(doc.mitigated),
+    accepted: toLifecycle(doc.accepted),
+    escalated: toLifecycle(doc.escalated),
+    scoreTotal: toScore(doc.currentScore).total,
+    nextReviewDate: doc.nextReviewDate ?? null,
   };
 }
 
@@ -204,6 +222,18 @@ export type PersistRiskPatch = {
 };
 
 export type RiskRepository = {
+  /** What is scheduled ahead, inside the caller's list scope. */
+  listUpcoming: (
+    organizationId: string,
+    range: { start: Date; end: Date },
+    scope: RiskListScope
+  ) => Promise<Risk[]>;
+  /** Dated events for the time machine, inside the caller's list scope. */
+  listForTimeline: (
+    organizationId: string,
+    range: { start: Date; end: Date },
+    scope: RiskListScope
+  ) => Promise<Risk[]>;
   create: (
     organizationId: string,
     input: PersistRiskCreate
@@ -224,6 +254,19 @@ export type RiskRepository = {
     patch: PersistRiskPatch
   ) => Promise<Risk | null>;
   softDelete: (organizationId: string, id: string) => Promise<boolean>;
+  /** Counts for the sidebar, inside the caller's list scope. */
+  navFacts: (
+    organizationId: string,
+    scope: RiskListScope,
+    today: Date
+  ) => Promise<{
+    total: number;
+    open: number;
+    escalated: number;
+    high: number;
+    withReviewDate: number;
+    pastReview: number;
+  }>;
   stats: (
     organizationId: string,
     scope: RiskListScope
@@ -239,6 +282,34 @@ export function createRiskRepository(): RiskRepository {
   const model = getRiskModel();
 
   return {
+    async listUpcoming(organizationId, range, scope) {
+      const within = { $gte: range.start, $lt: range.end };
+      const filter: Record<string, unknown> = {
+        organizationId,
+        deletedAt: null,
+        nextReviewDate: within,
+      };
+      applyListScope(filter, scope);
+      const docs = await model.find(filter).limit(500).exec();
+      return docs.map((doc) => toDomain(doc));
+    },
+
+    async listForTimeline(organizationId, range, scope) {
+      const within = { $gte: range.start, $lt: range.end };
+      const filter: Record<string, unknown> = {
+        organizationId,
+        deletedAt: null,
+        $or: [
+          { "mitigated.status": true, "mitigated.on": within },
+          { "accepted.status": true, "accepted.on": within },
+          { "escalated.status": true, "escalated.on": within },
+        ],
+      };
+      applyListScope(filter, scope);
+      const docs = await model.find(filter).limit(2000).exec();
+      return docs.map((doc) => toDomain(doc));
+    },
+
     async create(organizationId, input) {
       const created = await model.create({
         organizationId,
@@ -295,6 +366,13 @@ export function createRiskRepository(): RiskRepository {
 
       if (query.businessUnitIds && query.businessUnitIds.length > 0) {
         filter.businessUnitId = { $in: query.businessUnitIds };
+      }
+
+      if (query.sourceModuleType) {
+        filter["source.moduleType"] = query.sourceModuleType;
+      }
+      if (query.sourceModuleId) {
+        filter["source.moduleId"] = query.sourceModuleId;
       }
 
       if (query.ownerIds && query.ownerIds.length > 0) {
@@ -441,6 +519,29 @@ export function createRiskRepository(): RiskRepository {
       return result.modifiedCount === 1;
     },
 
+    async navFacts(organizationId, scope, today) {
+      const filter: Record<string, unknown> = {
+        organizationId,
+        deletedAt: null,
+      };
+      applyListScope(filter, scope);
+      const docs = await model
+        .find(filter)
+        .select({ mitigated: 1, accepted: 1, escalated: 1, currentScore: 1, nextReviewDate: 1 })
+        .lean()
+        .exec();
+      // Same numbers as the risks page (R1): "open" excludes escalated.
+      const c = riskCounts(docs.map(countInput), today);
+      return {
+        total: c.total,
+        open: c.open,
+        escalated: c.escalated,
+        high: c.high,
+        withReviewDate: c.withReviewDate,
+        pastReview: c.pastReview,
+      };
+    },
+
     async stats(organizationId, scope) {
       const filter: Record<string, unknown> = {
         organizationId,
@@ -455,31 +556,30 @@ export function createRiskRepository(): RiskRepository {
           accepted: 1,
           escalated: 1,
           currentScore: 1,
+          nextReviewDate: 1,
         })
         .lean()
         .exec();
 
+      const c = riskCounts(docs.map(countInput));
       const result: RiskStats = {
-        total: docs.length,
-        open: 0,
-        escalated: 0,
-        mitigated: 0,
-        accepted: 0,
+        total: c.total,
+        open: c.open,
+        escalated: c.escalated,
+        mitigated: c.mitigated,
+        accepted: c.accepted,
         byScoreBand: { low: 0, medium: 0, high: 0 },
+        dataIssues: { unscored: 0, noReview: 0, noDecider: 0 },
       };
+      const issues = result.dataIssues!;
 
       for (const doc of docs) {
-        const mitigated = toLifecycle(doc.mitigated);
-        const accepted = toLifecycle(doc.accepted);
-        const escalated = toLifecycle(doc.escalated);
-        const status = deriveDisplayStatus({ mitigated, accepted, escalated });
-        if (status === "Mitigated") result.mitigated += 1;
-        else if (status === "Accepted") result.accepted += 1;
-        else if (status === "Escalated") result.escalated += 1;
-        else result.open += 1;
-
-        const total = toScore(doc.currentScore).total;
-        result.byScoreBand[riskScoreBand(total)] += 1;
+        const score = toScore(doc.currentScore);
+        if (score.likelihood === 1 && score.consequence === 1) issues.unscored += 1;
+        if (!doc.nextReviewDate) issues.noReview += 1;
+        const flags = [doc.mitigated, doc.accepted, doc.escalated].map(toLifecycle);
+        if (flags.some((f) => f.status && (!f.by || !f.on))) issues.noDecider += 1;
+        result.byScoreBand[riskScoreBand(score.total)] += 1;
       }
 
       return result;

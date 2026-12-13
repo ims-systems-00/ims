@@ -1,0 +1,85 @@
+<title>iMS OS Sidebar Numbers</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design fix you can click, then the spec to build it
+   IDEA the real iMS OS sidebar, today vs proposed, on today's live numbers
+   PICTURE the navy sidebar with hover card open, next to the Inventory page it explains
+   COLOUR iMS OS navy #002d72 on #f4f6fb; red = needs action now, amber = due soon
+   TYPE Inter, as in the live app
+   LAYOUT release bar; prototype fills the screen; handover tab is a readable spec page */
+:root{--navy:#002d72;--ink:#0e1a3d;--mute:#5d6785;--line:#e5e9f2;--bad:#c22a3a;--warn:#b26a00;--good:#0f8a5f}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}html,body{height:100%}
+body{margin:0;background:#f4f6fb;color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;overflow:hidden}button{font:inherit;color:inherit}
+.rbar{height:52px;display:flex;align-items:center;gap:14px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));background:#fff;border-bottom:1px solid var(--line)}
+.rbar b{font-size:15px}.rbar .v{color:var(--mute);font-size:13px}.rtabs{display:flex;gap:4px;margin-left:auto;background:#eef1f8;padding:4px;border-radius:12px}
+.rtabs button{border:0;background:none;padding:6px 14px;border-radius:9px;font-weight:600;font-size:13px;cursor:pointer;color:#41507a}.rtabs button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(14,26,61,.12)}
+#demo{height:calc(100% - 52px);display:flex;gap:16px;padding:16px}#guide{height:calc(100% - 52px);overflow:auto}
+.side{width:304px;flex:none;background:var(--navy);background-image:linear-gradient(180deg,rgba(255,255,255,.06),transparent 40%);border-radius:28px;color:#fff;padding:16px 12px;display:flex;flex-direction:column;overflow:hidden;transition:width .25s}
+.side.collapsed{width:80px}.side.collapsed .tx,.side.collapsed .bt{display:none}
+.brand{display:flex;gap:10px;align-items:center;padding:2px 8px 14px}.logo{width:38px;height:38px;border-radius:12px;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}.brand b{display:block}.brand small{opacity:.7;font-size:12.5px}
+.nav{display:flex;flex-direction:column;gap:2px;flex:1;overflow:auto;scrollbar-width:none}
+.nv{display:flex;align-items:center;gap:12px;min-height:52px;padding:7px 10px;border-radius:15px;color:#fff;text-decoration:none;position:relative}
+.nv:hover,.nv:focus-visible{background:rgba(255,255,255,.1);outline:none}.nv.on{background:rgba(255,255,255,.16)}
+.ic{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.09);display:grid;place-items:center;flex:none;position:relative}
+.side.collapsed .ic .bd,.side.collapsed .ic .dot{position:absolute;top:-6px;right:-8px;transform:scale(.88)}
+.tx{flex:1;min-width:0;display:flex;flex-direction:column}.tx b{font-size:14.5px;font-weight:600}.tx small{font-size:12.5px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd{min-width:23px;height:23px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:11.5px;padding:0 6px;flex:none}
+.bd.bad{background:#f28a85;color:var(--navy)}.bd.warn{background:#f0be62;color:var(--navy)}.side .bd.bad{background:#ff5a6a;color:#fff}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}.dot.warn{background:#f0be62}.dot.bad{background:#f28a85}
+.alice{display:flex;gap:10px;align-items:center;margin-top:8px;padding:12px;border-radius:20px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14)}.al{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#7b6bff,#3f8cff);display:grid;place-items:center;font-weight:800;flex:none}
+.mw{flex:1;display:flex;flex-direction:column;min-width:0}.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.seg{display:flex;background:#fff;border:1px solid var(--line);border-radius:12px;padding:3px}.seg button{border:0;background:none;padding:7px 16px;border-radius:9px;font-weight:600;cursor:pointer}.seg [aria-pressed=true]{background:var(--navy);color:#fff}
+.btn{border:1px solid var(--line);background:#fff;border-radius:11px;padding:8px 13px;font-weight:600;font-size:13px;cursor:pointer}.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}.btn.sm{padding:5px 10px;font-size:12.5px}
+.hint{color:var(--mute);font-size:13px}.main{flex:1;overflow:auto;padding:4px 2px 30px}
+.ph h1{margin:0;font-size:28px;letter-spacing:-.02em}.ph p{margin:4px 0 16px;color:var(--mute)}.back{color:#2b4fd1;text-decoration:none;font-weight:600;font-size:13px}.cnt{background:#fdecee;color:#9b1c2c;border-radius:10px;padding:2px 10px;font-size:20px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}.tile{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 16px}.tile span{color:var(--mute);font-size:13px}.tile b{display:block;font-size:28px;letter-spacing:-.02em}.tile.bad b{color:var(--bad)}.tile b.small{font-size:20px;padding-top:6px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:14px;overflow-x:auto}.card h2{margin:0 0 8px;font-size:16px}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12.5px;color:var(--mute);font-weight:600;padding:8px;border-bottom:1px solid var(--line)}td{padding:10px 8px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}
+.bad{color:var(--bad);font-weight:600}.warn{color:var(--warn);font-weight:600}.good{color:var(--good);font-weight:600}
+.fresh{font-size:13px;color:var(--mute)}.fresh.live{color:#11663d;font-weight:600}.fresh.stale{color:#8a5200;font-weight:600}
+.toast{position:fixed;right:22px;bottom:22px;background:#0e1a3d;color:#fff;padding:12px 16px;border-radius:14px;font-weight:600;box-shadow:0 14px 34px rgba(14,26,61,.3);animation:tin .3s ease-out;z-index:50}@keyframes tin{from{opacity:0;transform:translateY(10px)}}
+.gw{max-width:1100px;margin:0 auto;padding:28px max(5vw,16px) 80px}.gw h1{font-size:38px;line-height:1.08;letter-spacing:-.025em;margin:0 0 10px}.lede{font-size:16px;color:#334166;max-width:70ch}
+.gw h2{font-size:22px;letter-spacing:-.02em;margin:32px 0 8px}.gw p{max-width:75ch}.gw li{margin:4px 0}
+pre{background:#0d1530;color:#dfe6ff;border-radius:14px;padding:14px;overflow:auto;font:12.5px/1.55 ui-monospace,Menlo,monospace}code{font:12.5px ui-monospace,Menlo,monospace;background:#eef1f8;padding:1px 5px;border-radius:5px}pre code{background:none;padding:0}
+.ok{display:inline-block;background:#e6f6ee;color:#11663d;font-weight:700;border-radius:999px;padding:2px 10px;font-size:12.5px}
+.files{display:grid;grid-template-columns:260px 1fr;gap:12px}.fl{background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;max-height:520px;overflow:auto}.fl button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;border-radius:8px;font:12.5px ui-monospace,Menlo,monospace;cursor:pointer}.fl button[aria-current=true]{background:var(--navy);color:#fff}
+.fv pre{max-height:520px;margin:0}.tests{columns:2;font-size:13px;list-style:none;padding:0}.tests li::before{content:"✓ ";color:var(--good);font-weight:800}
+@media (max-width:800px){#demo{flex-direction:column;overflow:auto}.side{width:100%!important;max-height:none}.tiles{grid-template-columns:1fr 1fr}.files{grid-template-columns:1fr}.tests{columns:1}.rbar .v{display:none}}
+</style>
+<div class="rbar"><b>iMS OS · Sidebar numbers</b><span class="v">Today vs proposed, on live numbers from 4 Dec 2026</span><div class="rtabs" role="tablist"><button role="tab" aria-selected="true" data-t="demo">Prototype</button><button role="tab" aria-selected="false" data-t="guide">Developer handover</button></div></div>
+<div id="demo"></div>
+<div id="guide" hidden><div class="gw">
+<h1>Sidebar numbers: build notes</h1><p class="lede">Everything here sits on top of the current build. The API keeps its URL and its response shape, the sidebar keeps its markup, and every change is behind a flag with a fallback to today’s behaviour. The full spec is in <a href="https://claude.ai/artifact/2wyWqnrHynAjzQyi285Jx2">iMS OS sidebar numbers: developer spec</a>. Build order: live updates first (1 day), then the four worst items, the hover card, and the rest: 4–6 developer days in all.</p>
+<h2>What ships, and why it can’t break the build</h2><ol>
+<li><b>Server: <code>fixes/server/nav-summary-v2.js</code></b>. It wraps the existing <code>/nav-summary</code> handler. With the <code>nav_summary_v2</code> flag off, the old handler answers untouched. With it on, each module’s counts come from the same function as that module’s tiles; if any module fails, its legacy item is used. Items keep <code>id</code>, <code>sub</code> and <code>badge {kind, value, tone}</code> with tone only <code>bad</code> or <code>warn</code>, so today’s sidebar renders the clearer numbers with no front-end change. New fields (<code>lines</code>, <code>status</code>, <code>clause</code>, <code>updatedAt</code>, <code>aria</code>, <code>v</code>) are optional and ignored by today’s code. Tests NS4, NS7 and NS8.</li>
+<li><b>Front end: <code>components/ims-nav-card.js</code></b>. One call, <code>attachNavCards()</code>, adds the hover card to the existing sidebar by listening on its container. It renders in its own shadow root (no Tailwind clashes), shows nothing for items without <code>lines</code>, and <code>detach()</code> removes it. Behind the <code>nav_cards</code> flag.</li>
+<li><b>Live: existing code</b>. The sidebar already refreshes single modules on <code>module.summary.changed</code> and flashes them for 1.3 s. Add: invalidate those modules in the global <code>MutationCache.onSuccess</code>; publish the event after each write; fix the stream (L5); call <code>flashNav()</code> for the old → new chip.</li></ol>
+<h2>The one badge rule</h2><p>Lines are <b>bad</b> (late: overdue, expired, lapsed, missing evidence, P1, a bid deadline passed), <b>soon</b> (within 30 days, waiting on someone, or a risk to manage such as a high risk or quarantined kit) or <b>info</b> (context, never counted). The badge is the sum of bad lines in red; if there are none, the sum of soon lines in amber; otherwise no badge. Always a number, never a bare dot. The grey line leads with what the badge counts. Product can change any line’s tone per organisation with <code>configure()</code>, without a code change.</p>
+<h2>Response, v2 (same URL, same envelope)</h2><pre><code id="sample"></code></pre>
+<h2>Wiring</h2><pre><code>// server (wrap, don't replace)
+router.get('/nav-summary', authenticate, navSummaryV2({ legacyHandler: existingNavSummary, countsFor, clauseFor, flags }));
+// after every write
+bus.publish(orgId, 'module.summary.changed', { modules: ['inventory', 'dashboard', 'compliance'] });
+
+// front end, once, after the sidebar mounts
+if (flags.nav_cards) detach = attachNavCards({ root: sidebarEl, itemSelector: 'a[href], button[aria-label]', idOf, getItem, isLive, navigate });
+// in the existing nrt() refresh, after setQueryData, for each changed item
+flashNav(itemEl(id), { from, to, better: to &lt; from });</code></pre>
+<h2>Tests</h2><p><span class="ok" id="tcount"></span> Run <code>node --test tests/*.test.js</code>.</p><ul class="tests" id="tests"></ul>
+<h2>Source</h2><div class="files"><div class="fl" id="fl"></div><div class="fv"><pre><code id="fc"></code></pre></div></div>
+</div></div>
+<script>
+/*__BUNDLE__*/
+const KIT = "__DATA__";
+NS_sbapp.mountSidebarDemo(document.getElementById('demo'));
+document.querySelectorAll('.rtabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.rtabs button').forEach(x => x.setAttribute('aria-selected', x === b)); document.getElementById('demo').hidden = b.dataset.t !== 'demo'; document.getElementById('guide').hidden = b.dataset.t !== 'guide'; });
+(() => { const { navSummary, toLegacyItem, SAMPLE_COUNTS, SAMPLE_CLAUSES } = NS_nav;
+  const s = navSummary({ inventory: SAMPLE_COUNTS.inventory }, SAMPLE_CLAUSES, '2026-12-04T14:20:04Z').map(x => toLegacyItem(x));
+  document.getElementById('sample').textContent = JSON.stringify({ success: true, data: { items: s, generatedAt: '2026-12-04T14:20:04Z', v: 2 } }, null, 2);
+  document.getElementById('tcount').textContent = `${KIT.tests.filter(t => t[0]).length} of ${KIT.tests.length} pass`;
+  document.getElementById('tests').innerHTML = KIT.tests.filter(t => /^NS/.test(t[1])).map(t => `<li>${t[1].replace(/[<>&]/g, '')}</li>`).join('');
+  const fl = document.getElementById('fl'); const names = Object.keys(KIT.files);
+  fl.innerHTML = names.map(n => `<button data-f="${n}">${n}</button>`).join(''); const show = n => { document.getElementById('fc').textContent = KIT.files[n]; fl.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', b.dataset.f === n)); };
+  fl.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.f); }; show(names[0]); })();
+</script>

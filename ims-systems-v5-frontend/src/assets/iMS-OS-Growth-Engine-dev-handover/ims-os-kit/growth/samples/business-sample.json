@@ -1,0 +1,59 @@
+{
+  "_note": "Sample data for Blue Manufacturing Ltd, a fictional company. Not real figures.",
+  "now": "2026-12-06T09:00:00Z",
+  "score": { "value": 742, "band": "B", "tier": 3 },
+  "applies": ["iso45001", "loler", "professionalIndemnity", "ssip", "iso14001"],
+  "financials": {
+    "years": [
+      { "year": "2023/24", "revenue": 5200000, "ebitda": 690000 },
+      { "year": "2024/25", "revenue": 5800000, "ebitda": 820000 },
+      { "year": "2025/26", "revenue": 6400000, "ebitda": 960000 }
+    ],
+    "multiple": { "low": 4.5, "high": 6.5, "source": "Set by your adviser (sample range)" },
+    "customers": [
+      { "name": "Customer A (water utility)", "revenue": 1408000, "recurring": true },
+      { "name": "Customer B (city council)", "revenue": 896000, "recurring": true },
+      { "name": "Customer C (combined authority)", "revenue": 640000, "recurring": true },
+      { "name": "Customer D (housing association)", "revenue": 576000, "recurring": true },
+      { "name": "Customer E (manufacturer)", "revenue": 512000, "recurring": false },
+      { "name": "Customer F (NHS trust)", "revenue": 448000, "recurring": true },
+      { "name": "Customer G (logistics)", "revenue": 384000, "recurring": false },
+      { "name": "Other customers", "revenue": 1536000, "recurring": false, "aggregate": true, "count": 31 }
+    ],
+    "contracts": [
+      { "id": "c-st", "buyer": "Customer A", "title": "Lifting equipment maintenance 2027–2030", "annualValue": 140000, "start": "2027-04-01", "end": "2030-03-31", "requires": ["iso9001", "loler", "publicLiability"], "source": "growth" },
+      { "id": "c-bcc", "buyer": "Customer B", "title": "Plant maintenance framework", "annualValue": 420000, "start": "2025-10-01", "end": "2028-09-30", "requires": ["iso9001", "iso45001", "employersLiability"], "source": "growth" },
+      { "id": "c-wm", "buyer": "Customer C", "title": "Depot equipment servicing", "annualValue": 380000, "start": "2026-01-01", "end": "2028-12-31", "requires": ["iso9001", "ssip", "cyberEssentials"], "source": "growth" },
+      { "id": "c-ha", "buyer": "Customer D", "title": "Planned maintenance", "annualValue": 520000, "start": "2025-04-01", "end": "2027-11-30", "requires": ["iso9001", "publicLiability"], "source": "manual" },
+      { "id": "c-nhs", "buyer": "Customer F", "title": "Estates engineering support", "annualValue": 410000, "start": "2026-06-01", "end": "2029-05-31", "requires": ["iso9001", "iso14001", "carbonReductionPlan"], "source": "growth" },
+      { "id": "c-ut", "buyer": "Customer A", "title": "Pump station mechanical works", "annualValue": 960000, "start": "2024-07-01", "end": "2027-06-30", "requires": ["iso9001", "iso45001"], "source": "manual" }
+    ]
+  },
+  "evidence": [
+    { "key": "incorporation", "id": "trust:inc", "label": "Certificate of incorporation", "module": "Trust Centre", "verified": true },
+    { "key": "orgChart", "id": "trust:org", "label": "Organisation chart", "module": "Trust Centre", "verified": true, "reviewDate": "2027-06-01" },
+    { "key": "accounts", "id": "trust:acc", "label": "Filed accounts 2024/25 and 2025/26", "module": "Trust Centre", "verified": true },
+    { "key": "financials", "id": "value:fin", "label": "Revenue and EBITDA, three years", "module": "Growth › Business value", "verified": false },
+    { "key": "vat", "id": "trust:vat", "label": "VAT registration", "module": "Trust Centre", "verified": true },
+    { "key": "contracts", "id": "growth:contracts", "label": "Contract register · 6 live contracts", "module": "Growth › Won work", "verified": true },
+    { "key": "references", "id": "trust:refs", "label": "Client references · 4", "module": "Trust Centre", "verified": true },
+    { "key": "training", "id": "trn", "label": "Org Matrix · 64 staff, 96% competent", "module": "Training (Org Matrix)", "verified": true },
+    { "key": "equalityPolicy", "id": "pol-edi", "label": "EDI policy v2", "module": "Documents", "reviewDate": "2027-03-01", "status": "Approved", "verified": true },
+    { "key": "healthSafetyPolicy", "id": "pol-hs", "label": "Health and safety policy v9", "module": "Documents", "reviewDate": "2027-02-01", "status": "Approved", "verified": true },
+    { "key": "incidents", "id": "inc", "label": "Incidents · 0 RIDDOR in 3 years", "module": "Incidents", "verified": true, "open": 0 },
+    { "key": "risks", "id": "rsk", "label": "Risk register · 34 risks in date", "module": "Risk Register", "verified": true },
+    { "key": "iso45001", "id": "cert-45001", "label": "ISO 45001:2018 certificate", "module": "Documents", "validTo": "2027-02-14", "verified": true },
+    { "key": "loler", "id": "inv-loler", "label": "LOLER register · 42 records", "module": "Inventory", "verified": true, "reviewDate": "2027-01-31" },
+    { "key": "employersLiability", "id": "ins-el", "label": "Employers' liability £10m", "module": "Trust Centre", "validTo": "2027-06-30", "verified": true },
+    { "key": "publicLiability", "id": "ins-pl", "label": "Public liability £10m", "module": "Trust Centre", "validTo": "2027-06-30", "verified": true },
+    { "key": "professionalIndemnity", "id": "ins-pi", "label": "Professional indemnity £2m", "module": "Trust Centre", "validTo": "2027-06-30", "verified": true },
+    { "key": "gdpr", "id": "pol-dp", "label": "Data protection policy v3", "module": "Documents", "reviewDate": "2027-05-01", "status": "Approved", "verified": true },
+    { "key": "cyberEssentials", "id": "trust:ce", "label": "Cyber Essentials", "module": "Trust Centre", "validTo": "2026-11-20", "verified": true },
+    { "key": "environmentalPolicy", "id": "pol-env", "label": "Environmental policy v4", "module": "Documents", "reviewDate": "2027-03-01", "status": "Approved", "verified": true },
+    { "key": "iso14001", "id": "cert-14001", "label": "ISO 14001:2015 certificate", "module": "Documents", "validTo": "2027-08-31", "verified": true },
+    { "key": "iso9001", "id": "cert-9001", "label": "ISO 9001:2015 certificate", "module": "Documents", "validTo": "2028-03-14", "verified": true },
+    { "key": "ssip", "id": "trust:ssip", "label": "SSIP (CHAS)", "module": "Trust Centre", "validTo": "2027-05-31", "verified": true },
+    { "key": "antiBribery", "id": "pol-ab", "label": "Anti-bribery policy v1", "module": "Documents", "reviewDate": "2027-04-01", "status": "Approved", "verified": false },
+    { "key": "modernSlavery", "id": "pol-ms", "label": "Modern slavery statement 2025", "module": "Documents", "reviewDate": "2026-10-01", "status": "Approved", "verified": true }
+  ]
+}

@@ -38,11 +38,14 @@ export function OrganisationProfileHeader({
             uploadLabel="Upload logo"
             changeLabel="Change logo"
             onUploaded={async (meta, viewUrl) => {
+              const key = meta.Key || meta.key;
               await logoMutation.mutateAsync({
-                logoSrc: viewUrl,
+                // L32: the view URL expires in minutes; with a key the logo
+                // is re-signed on demand, so only storage is kept.
+                logoSrc: key ? null : viewUrl,
                 logoStorage: {
                   bucket: meta.Bucket,
-                  key: meta.Key || meta.key,
+                  key,
                   fileName: meta.Name,
                 },
               });

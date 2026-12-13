@@ -4,6 +4,8 @@ import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Button } from "@/shared/components/ui/button";
 import { isApiClientError } from "@/shared/lib/http/errors";
 import { notify } from "@/shared/lib/toast";
+import { formatDate } from "@/shared/lib/format-date";
+import { celebrate } from "@/shared/celebrate";
 import { useSessionSubjectId } from "@/security";
 import {
   ActivityTimeline,
@@ -28,6 +30,7 @@ import type {
 } from "../types";
 import { TaskDetails, TaskDetailsLoading } from "./task-details";
 import { TaskForm, TaskFormActions } from "./task-form";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 
 export type TaskSheetMode = "create" | "view" | "edit";
 
@@ -39,7 +42,6 @@ type TaskSheetProps = {
   onModeChange: (mode: TaskSheetMode) => void;
   onCreated?: () => void;
   onDeleted?: () => void;
-  onActionMessage?: (message: string) => void;
   /** Override current subject for tests / future auth wiring. */
   subjectId?: string;
   /** Optional source link when creating a task from another module. */
@@ -78,6 +80,17 @@ function nudgeCooling(task: Task): boolean {
  * Reusable create / view / edit sheet for Tasks.
  * Prefer this from the Tasks list and any future module embeddings.
  */
+function peopleCount(n: number): string | undefined {
+  if (n <= 0) return undefined;
+  return n === 1 ? "1 person" : `${n} people`;
+}
+
+/** "management-reviews" → "management review". */
+function sourceLabel(moduleType: string | undefined): string | undefined {
+  if (!moduleType) return undefined;
+  return moduleType.replace(/[-_]/g, " ").replace(/s$/, "");
+}
+
 export function TaskSheet({
   open,
   mode,
@@ -86,7 +99,6 @@ export function TaskSheet({
   onModeChange,
   onCreated,
   onDeleted,
-  onActionMessage,
   subjectId: subjectIdProp,
   createSource,
   createBusinessUnitId,
@@ -96,9 +108,6 @@ export function TaskSheet({
   const subjectId = subjectIdProp ?? sessionSubjectId ?? "";
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
-  const [removingAttachmentId, setRemovingAttachmentId] = useState<
-    string | null
-  >(null);
   const [panelTab, setPanelTab] = useState("details");
 
   useEffect(() => {
@@ -108,12 +117,18 @@ export function TaskSheet({
   const taskQuery = useTaskQuery(
     mode === "create" ? undefined : (taskId ?? undefined)
   );
+  const action = useSheetAction();
   const createMutation = useCreateTaskMutation();
   const updateMutation = useUpdateTaskMutation(taskId ?? "");
   const deleteMutation = useDeleteTaskMutation();
   const acceptMutation = useAcceptTaskMutation();
   const declineMutation = useDeclineTaskMutation();
-  const completeMutation = useCompleteTaskMutation();
+  const completeMutation = useCompleteTaskMutation({
+    // Pip + tick on the list row behind the sheet (if it is on screen).
+    onConfirmed: (completedTask) => {
+      celebrate.small(celebrate.target(completedTask.id));
+    },
+  });
   const nudgeMutation = useNudgeTaskMutation();
   const removeAttachmentMutation = useRemoveTaskAttachmentMutation(
     taskId ?? ""
@@ -150,88 +165,104 @@ export function TaskSheet({
         ? { businessUnitId: createBusinessUnitId }
         : {}),
     };
-    await createMutation.mutateAsync(payload);
-    onCreated?.();
-    onOpenChange(false);
+    const result = await action.run("task.create", {
+      save: () => createMutation.mutateAsync(payload),
+      fromSaved: (saved: Task) => ({
+        ref: saved.reference,
+        assignees: peopleCount(saved.assignees.length),
+        due: saved.dueDate ? formatDate(saved.dueDate) : undefined,
+        source: sourceLabel(saved.source?.moduleType),
+      }),
+      subtitle: (saved) => saved.name,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to create task",
+    });
+    if (result.status === "saved") onCreated?.();
   }
 
   async function handleUpdate(values: CreateTaskInput | UpdateTaskInput) {
-    await updateMutation.mutateAsync(values as UpdateTaskInput);
-    notify.success("Task updated successfully");
-    onModeChange("view");
+    await action.run("task.update", {
+      save: () => updateMutation.mutateAsync(values as UpdateTaskInput),
+      close: () => onModeChange("view"),
+      errorMessage: "Unable to update task",
+    });
   }
 
   async function confirmDelete() {
     if (!taskId) return;
-    try {
-      await deleteMutation.mutateAsync(taskId);
-      setDeleteOpen(false);
-      onDeleted?.();
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to delete task");
-    }
+    const result = await action.run("task.delete", {
+      save: () => deleteMutation.mutateAsync(taskId),
+      confirmed: true,
+      record: { ref: task?.reference },
+      subtitle: task?.name,
+      close: () => {
+        setDeleteOpen(false);
+        onDeleted?.();
+        onOpenChange(false);
+      },
+      errorMessage: "Unable to delete task",
+      stay: true,
+    });
+    if (result.status === "error") setDeleteOpen(false);
   }
 
   async function confirmComplete() {
     if (!taskId) return;
-    try {
-      await completeMutation.mutateAsync(taskId);
-      setCompleteOpen(false);
-      const message = "Task marked complete";
-      onActionMessage?.(message);
-      if (!onActionMessage) notify.success(message);
-    } catch (error) {
-      notify.fromError(error, "Unable to complete task");
-    }
+    // The ConfirmDialog has already asked; done closes the panel (R5 / L20).
+    const result = await action.run("task.complete", {
+      save: () => completeMutation.mutateAsync(taskId),
+      confirmed: true,
+      record: { ref: task?.reference },
+      subtitle: task?.name,
+      close: () => {
+        setCompleteOpen(false);
+        onOpenChange(false);
+      },
+      errorMessage: "Unable to complete task",
+    });
+    if (result.status === "error") setCompleteOpen(false);
   }
 
   async function handleAccept() {
     if (!taskId) return;
-    try {
-      await acceptMutation.mutateAsync(taskId);
-      const message = "Assignment accepted";
-      onActionMessage?.(message);
-      if (!onActionMessage) notify.success(message);
-    } catch (error) {
-      notify.fromError(error, "Unable to accept assignment");
-    }
+    await action.run("task.accept", {
+      save: () => acceptMutation.mutateAsync(taskId),
+      record: { title: task?.name },
+      subtitle: task?.name,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to accept assignment",
+    });
   }
 
   async function handleDecline() {
     if (!taskId) return;
-    try {
-      await declineMutation.mutateAsync(taskId);
-      const message = "Assignment declined";
-      onActionMessage?.(message);
-      if (!onActionMessage) notify.success(message);
-    } catch (error) {
-      notify.fromError(error, "Unable to decline assignment");
-    }
+    await action.run("task.decline", {
+      save: () => declineMutation.mutateAsync(taskId),
+      record: { title: task?.name },
+      subtitle: task?.name,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to decline assignment",
+    });
   }
 
   async function handleNudge() {
     if (!taskId) return;
-    try {
-      await nudgeMutation.mutateAsync(taskId);
-      const message = "Assignees nudged";
-      onActionMessage?.(message);
-      if (!onActionMessage) notify.success(message);
-    } catch (error) {
-      notify.fromError(error, "Unable to nudge assignees");
-    }
+    await action.run("task.nudge", {
+      save: () => nudgeMutation.mutateAsync(taskId),
+      record: { ref: task?.reference },
+      subtitle: task?.name,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to nudge assignees",
+    });
   }
 
   async function handleRemoveAttachment(attachmentId: string) {
     if (!taskId) return;
-    setRemovingAttachmentId(attachmentId);
     try {
       await removeAttachmentMutation.mutateAsync(attachmentId);
       notify.success("Attachment removed");
     } catch (error) {
       notify.fromError(error, "Unable to remove attachment");
-    } finally {
-      setRemovingAttachmentId(null);
     }
   }
 
@@ -394,10 +425,9 @@ export function TaskSheet({
                 task={task}
                 onRemoveAttachment={
                   !completed
-                    ? (id) => void handleRemoveAttachment(id)
+                    ? (id) => handleRemoveAttachment(id)
                     : undefined
                 }
-                removingAttachmentId={removingAttachmentId}
               />
             ) : null}
             {panelTab === "activity" ? (
@@ -448,7 +478,8 @@ export function TaskSheet({
         title="Mark task complete?"
         description="Completed tasks cannot be edited. Assignees will no longer be able to accept or decline."
         confirmLabel="Mark complete"
-        pending={completeMutation.isPending}
+        tone="default"
+        pending={completeMutation.isPending || action.pending}
         onConfirm={() => void confirmComplete()}
       />
     </>

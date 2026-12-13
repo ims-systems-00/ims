@@ -16,6 +16,7 @@ vi.mock("@/modules/files", () => ({
   getFilePreviewKind: (name: string) =>
     name.toLowerCase().endsWith(".pdf") ? "pdf" : "unsupported",
   ONLYOFFICE_EDITABLE_KINDS: new Set(["pdf", "docx", "excel"]),
+  previewNameOf: (file: { Name: string }) => file.Name,
   useFileViewUrlQuery: () => ({
     data: { url: "https://storage.example/signed.pdf?sig=1" },
   }),
@@ -72,9 +73,7 @@ function signedSignature(overrides: Partial<DocumentSignature> = {}): DocumentSi
     organisation: "Acme Ltd",
     signedCopy: {
       Name: "policy-signed.pdf",
-      Key: "uuid-signed.pdf",
-      key: "uuid-signed.pdf",
-      Bucket: "org-bucket",
+      Extension: "pdf",
     },
     lastOpenedAt: null,
     signedAt: "2026-10-21T10:00:00.000Z",
@@ -96,9 +95,7 @@ describe("SignedDocumentPanel", () => {
         signedAt: "2026-10-21T12:00:00.000Z",
         signedCopy: {
           Name: "policy-signed-grace.pdf",
-          Key: "uuid-signed-2.pdf",
-          key: "uuid-signed-2.pdf",
-          Bucket: "org-bucket",
+          Extension: "pdf",
         },
       }),
     ]);

@@ -2,13 +2,16 @@ import { z } from "zod";
 import {
   DOCUMENT_APPLICABLE_MODULES,
   DOCUMENT_COMPLIANCE_TOOLS,
+  DOCUMENT_EVIDENCE_CHOICES,
   DOCUMENT_NODE_TYPES,
   DOCUMENT_PRIVACY_VALUES,
   DOCUMENT_PURPOSES,
   DOCUMENT_REVIEW_INTERVALS,
   DOCUMENT_SOURCE_MODULES,
   DOCUMENT_STATUSES,
+  MAX_CHANGE_NOTE_LENGTH,
   MAX_DOCUMENT_OWNERS,
+  MIN_CHANGE_NOTE_LENGTH,
   MAX_NODE_NAME_LENGTH,
   MAX_REPO_NAME_LENGTH,
   MAX_REPO_OWNERS,
@@ -25,7 +28,8 @@ const fileMetaSchema = z.object({
   Key: z.string().trim().min(1),
   key: z.string().trim().min(1).optional(),
   Bucket: z.string().trim().min(1),
-  Size: z.number().int().nonnegative().optional(),
+  // R11: a client may send a fractional size; round instead of a 400.
+  Size: z.number().nonnegative().transform((n) => Math.round(n)).optional(),
 });
 
 export const createRepositoryBodySchema = z
@@ -137,6 +141,8 @@ export const createFileNodesBodySchema = z.object({
           .optional(),
         complianceTools: z.array(z.enum(DOCUMENT_COMPLIANCE_TOOLS)).optional(),
         reviewDate: z.string().trim().nullable().optional(),
+        evidenceType: z.enum(DOCUMENT_EVIDENCE_CHOICES).nullable().optional(),
+        changeNote: z.string().trim().max(MAX_CHANGE_NOTE_LENGTH).optional(),
       })
     )
     .min(1)
@@ -187,11 +193,22 @@ export const updateDocumentBodySchema = z
     applicableModules: z.array(z.enum(DOCUMENT_APPLICABLE_MODULES)).optional(),
     complianceTools: z.array(z.enum(DOCUMENT_COMPLIANCE_TOOLS)).optional(),
     reviewDate: z.string().trim().nullable().optional(),
+    evidenceType: z.enum(DOCUMENT_EVIDENCE_CHOICES).nullable().optional(),
   })
   .refine(
     (value) => Object.keys(value).length > 0,
     "At least one field must be provided"
   );
+
+/** R8: record a review that needed no change and set the next review date. */
+export const reviewDocumentBodySchema = z.object({
+  outcome: z.literal("no-change"),
+  nextReviewDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date (YYYY-MM-DD)"),
+  note: z.string().trim().max(1000).optional(),
+});
 
 export const addVersionBodySchema = z.object({
   parentNodeId: nullableObjectId,
@@ -200,6 +217,11 @@ export const addVersionBodySchema = z.object({
     storageInfo: fileMetaSchema,
     owners: z.array(z.string().trim().min(1)).max(MAX_DOCUMENT_OWNERS).optional(),
     authorisation: z.array(z.string().trim().min(1)).max(50).optional(),
+    changeNote: z
+      .string({ error: "A change note is required for a new version" })
+      .trim()
+      .min(MIN_CHANGE_NOTE_LENGTH, "Describe what changed in this version")
+      .max(MAX_CHANGE_NOTE_LENGTH),
   }),
 });
 
@@ -237,6 +259,30 @@ export const addAuthoriserBodySchema = z.object({
 export const decideAuthorisationBodySchema = z.object({
   status: z.enum(["Approved", "Rejected"]),
   message: z.string().trim().max(2000).optional(),
+  evidenceType: z.enum(DOCUMENT_EVIDENCE_CHOICES).optional(),
+});
+
+export const listEvidenceSuggestionsQuerySchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().positive().max(200).default(50),
+  kind: z.enum(["evidence", "none"]).optional(),
+});
+
+export const suggestEvidenceBodySchema = z.object({
+  /** Documents per run; the UI calls again until `remaining` is 0. */
+  limit: z.coerce.number().int().positive().max(200).default(100),
+});
+
+export const confirmEvidenceBodySchema = z.object({
+  items: z
+    .array(
+      z.object({
+        nodeId: objectIdSchema,
+        evidenceType: z.enum(DOCUMENT_EVIDENCE_CHOICES),
+      })
+    )
+    .min(1)
+    .max(200),
 });
 
 export const shareDocumentBodySchema = z.object({
@@ -266,7 +312,6 @@ export const inviteSignaturesBodySchema = z.object({
         email: z.string().trim().email().optional(),
       })
     )
-    .max(50)
     .optional(),
   externalEmails: z.array(z.string().trim().email()).max(50).optional(),
   message: z.string().trim().max(2000).optional(),
@@ -336,3 +381,13 @@ export function normalizeFileMeta(input: {
       : {}),
   };
 }
+
+/** ?disposition=inline (preview, default) | attachment (download). */
+/** PUT …/rendition: `retry` restarts a failed PDF copy. */
+export const ensureRenditionBodySchema = z
+  .object({ retry: z.boolean().optional() })
+  .default({});
+
+export const fileUrlQuerySchema = z.object({
+  disposition: z.enum(["inline", "attachment"]).default("inline"),
+});

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iMS OS Fix Kit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a developer handover that also reads well for the CEO
+   IDEA an engineering release pack: fixes with their tests passing, components running live, the user guides ready to publish
+   PICTURE the live test board (11 fixes, green when their tests pass) and working components on the page
+   COLOUR and TYPE iMS OS navy and indigo on white, green for passing tests; Poppins titles, Figtree text, mono for code
+   LAYOUT sticky section links, then fixes, features, user guides, content files, API changes; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fc,#080b1f);--panel:light-dark(#fff,#11153a);--ink:light-dark(#0e1540,#eef0ff);--mute:light-dark(#5b6290,#a3a6d6);--line:light-dark(#dde2f2,#232858);--ind:light-dark(#4f39f6,#8c7dff);--indS:light-dark(#efedff,#1e1f55);--chip:light-dark(#f3f5fd,#181d4a);--g:#16a34a;--a:#d97706;--r:#dc2626;--navy:#0a2368}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(32px,4vw,48px)/1.05 Poppins,system-ui,sans-serif;letter-spacing:-.025em;margin:0;text-wrap:balance}
+h2{font:600 28px/1.15 Poppins,system-ui,sans-serif;letter-spacing:-.015em;margin:0}
+h3{font:600 18px/1.3 Poppins,system-ui,sans-serif;margin:0}
+p{margin:0}.lead{color:var(--mute);max-width:68ch;margin-top:10px;font-size:17px}
+.hero{background:linear-gradient(135deg,#0a2368,#0f3cb0 60%,#4f39f6);color:#fff}
+.hero .lead{color:#c9d2ff}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:end}
+.board{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:18px}
+.board b{font:600 44px/1 Poppins,system-ui,sans-serif}.board small{display:block;color:#c9d2ff;margin-top:4px}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:5px;margin-top:14px}
+.cells span{height:34px;border-radius:7px;background:rgba(255,255,255,.14);display:grid;place-items:center;font:700 11.5px Figtree,system-ui,sans-serif;transition:background .3s}
+.cells span.ok{background:#16a34a}.cells span.bad{background:#dc2626}
+.nav{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;gap:4px;overflow-x:auto;padding:8px max(5vw,16px)}.nav a{flex:none;color:var(--mute);text-decoration:none;font-weight:600;font-size:14px;padding:8px 12px;border-radius:9px}.nav a:hover{background:var(--chip);color:var(--ink)}
+html{scroll-padding-top:64px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}.step b{display:block;margin-bottom:4px}
+.step p{font-size:14px;color:var(--mute)}
+.fix{background:var(--panel);border:1px solid var(--line);border-radius:16px;margin-top:12px;overflow:hidden}
+.fix summary{list-style:none;display:grid;grid-template-columns:52px minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:14px 18px;cursor:pointer}
+.fix summary::-webkit-details-marker{display:none}
+.fid{font:700 14px Poppins,system-ui,sans-serif;background:var(--chip);border-radius:9px;text-align:center;padding:6px 0}
+.pr{font-size:12.5px;font-weight:700;white-space:nowrap}.pr.r{color:var(--r)}.pr.a{color:var(--a)}.pr.g{color:var(--mute)}
+.ts{font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;background:var(--chip);color:var(--mute)}.ts.ok{background:color-mix(in srgb,var(--g) 14%,transparent);color:var(--g)}.ts.bad{background:color-mix(in srgb,var(--r) 14%,transparent);color:var(--r)}
+.fbody{padding:0 18px 18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px}
+.fbody h4{margin:10px 0 4px;font-size:13px;color:var(--mute)}
+.fbody ul{margin:0;padding-left:18px;font-size:14.5px}.fbody li{margin:3px 0}
+.code{position:relative}
+pre{background:#0a0f2e;color:#e4e6ff;border-radius:12px;padding:14px;font:12.5px/1.55 ui-monospace,Menlo,monospace;overflow:auto;margin:0;max-height:420px}
+.copy{position:absolute;top:8px;right:8px;border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:8px;padding:5px 10px;font:600 12.5px Figtree,system-ui,sans-serif;cursor:pointer}
+button{font:inherit}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid color-mix(in srgb,var(--ind) 50%,transparent);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:8px 13px;font-weight:600;font-size:14px;min-height:40px;cursor:pointer}
+.btn.p{background:var(--ind);border-color:var(--ind);color:#fff}
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;margin-top:14px}
+.dgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.mock{border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}
+.mock h4{margin:0;font:600 20px Poppins,system-ui,sans-serif}.mock p{font-size:13.5px;color:var(--mute)}
+.picker{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.picker button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px;cursor:pointer;min-height:36px}.picker button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.kb{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;margin-top:14px}
+.kbnav{display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;align-self:start;position:sticky;top:64px}
+.kbnav button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mute);cursor:pointer}.kbnav button[aria-current=true]{background:var(--indS);color:var(--ind)}
+.art{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;max-width:780px}
+.art h3{font-size:26px;letter-spacing:-.015em}.art h5{font:600 16px Figtree,system-ui,sans-serif;margin:18px 0 6px}
+.art ol,.art ul{padding-left:20px;margin:0}.art li{margin:5px 0}
+.tag{display:inline-block;background:var(--indS);color:var(--ind);border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:600;margin:2px}
+.vid{display:flex;gap:12px;align-items:center;background:var(--chip);border-radius:12px;padding:10px;margin-top:18px;font-size:14px}.vid i{width:64px;height:40px;border-radius:8px;background:linear-gradient(135deg,#0a2368,#4f39f6);color:#fff;display:grid;place-items:center;font-style:normal;flex:none}
+.files{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px;margin-top:14px}
+.flist{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;max-height:520px;overflow:auto}
+.flist button{display:block;width:100%;border:0;background:none;text-align:left;padding:6px 9px;border-radius:8px;font:13px ui-monospace,Menlo,monospace;color:var(--ink);cursor:pointer}.flist button[aria-current=true]{background:var(--indS);color:var(--ind)}
+.api{width:100%;border-collapse:collapse;font-size:14px;background:var(--panel);border-radius:14px;overflow:hidden}
+.api th,.api td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}.api th{color:var(--mute);font-size:13px}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--chip);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.note{font-size:13.5px;color:var(--mute);margin-top:10px}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.hgrid,.fbody,.kb,.files{grid-template-columns:minmax(0,1fr)}.steps,.dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kbnav{position:static;flex-direction:row;flex-wrap:wrap}}
+@media(max-width:600px){.steps,.dgrid{grid-template-columns:minmax(0,1fr)}.fix summary{grid-template-columns:44px minmax(0,1fr)}.fix summary .pr,.fix summary .ts{grid-column:2}.cells span{height:26px;font-size:10px}table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+
+<header class="band hero"><div class="wrap hgrid">
+  <div><h1>iMS OS handover kit</h1>
+  <p class="lead">Everything the developers need, in one place: fixes for the data and Document Management problems found in the live system (signatures, approval, version control, audit trail), the complete learning experience as working screens and components, 16 user guides, the content files, and the clickable prototype.</p>
+  <p class="lead" style="font-size:15px">Built from the live system and its own data on 2 December 2026. The kit doesn't change the system by itself: your developers add it, using the steps below.</p></div>
+  <div class="board" aria-live="polite"><b id="passn">…</b><small>fixes with their tests passing, run live in this page against real records from the system</small><div class="cells" id="cells"></div></div>
+</div></header>
+<nav class="nav" aria-label="Sections"><div class="wrap"><a href="#apply">How to apply</a><a href="#fixes">Data fixes</a><a href="#documents">Document Management</a><a href="#screens">Screens</a><a href="#features">Learning features</a><a href="#guides">User guides</a><a href="#files">Content files</a><a href="#api">API changes</a><a href="#pack">What's in the zip</a></div></nav>
+
+<section class="band" id="apply"><div class="wrap">
+  <h2>How the developers apply it</h2>
+  <div class="steps">
+    <div class="step"><b>1 · Data fixes first</b><p>D1 to D5 change numbers users see today. Port each function, run its test, ship. No guide can explain a wrong number.</p></div>
+    <div class="step"><b>2 · Content files</b><p>Serve <code>/learn/modules/*.json</code>, <code>glossary.json</code> and <code>index.json</code>. Product edits these, not developers.</p></div>
+    <div class="step"><b>3 · Components</b><p>Add <code>ims-learn.js</code>. Put <code>&lt;ims-module-guide&gt;</code> in each module header and <code>&lt;ims-help-centre&gt;</code> once in the shell; swap KPI tiles for <code>&lt;ims-metric&gt;</code>.</p></div>
+    <div class="step"><b>4 · Guides and videos</b><p>Publish the 16 guides in the help centre; record each video in the Blue Manufacturing demo once the fixes are live.</p></div>
+  </div>
+  <p class="note">Files: <code>fixes/</code> (score, training, scope, records, evidence), <code>tests/</code>, <code>components/ims-learn.js</code>, <code>learn/modules/</code>, <code>learn/guides/</code>, <code>glossary.json</code>, <code>index.json</code>. All are in this page under Content files, and in the zip sent with it.</p>
+</div></section>
+
+<section class="band" id="fixes" style="padding-top:0"><div class="wrap">
+  <h2>Data fixes</h2><p class="lead">Each fix shows what users see, the cause in the data, the code, and its test running against the live score response.</p>
+  <div id="fixlist"></div>
+</div></section>
+
+<section class="band" id="documents" style="padding-top:0"><div class="wrap">
+  <h2>Document Management: tested end to end</h2><p class="lead">Signatures, approval, version control, audit trail, review dates and the bin, checked in the live system on 2 December 2026 (view only), with the records behind each screen.</p>
+  <div class="steps" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+    <div class="step"><b style="color:var(--r)">Signatures can't be proven</b><p>All 28 signature requests have no document and no signer recorded; "100% signed" shows next to "Nothing signed yet".</p></div>
+    <div class="step"><b style="color:var(--r)">Published without approval</b><p>Policies and processes are Published with an empty approval list, so ISO 7.5.2 approval can't be evidenced.</p></div>
+    <div class="step"><b style="color:var(--r)">Audit trail is blank</b><p>Every event is a "Comment" with no text; one actor is "Unknown". Upload, publish and signing aren't recorded.</p></div>
+    <div class="step"><b style="color:var(--a)">Versions and reviews</b><p>Only the current version is returned; document review dates are "Not set" despite a yearly repository interval.</p></div>
+  </div>
+  <div id="dmlist"></div>
+</div></section>
+
+<section class="band" id="screens" style="padding-top:0"><div class="wrap">
+  <h2>Screens, working</h2><p class="lead">The full learning screens as components, fed by the system's real score data. Developers place them in the app; nothing else to design.</p>
+  <div class="demo"><h3>Why is my score?</h3><p class="note">Live data from iMS Technologies. Tick items in Raise it.</p><div style="margin-top:12px"><ims-score-page id="scorepage"></ims-score-page></div></div>
+  <div class="demo"><h3>Start here</h3><p class="note">Shown once after sign-up. Its quick wins come from the same data.</p><div style="margin-top:12px"><ims-start-here id="starthere"></ims-start-here></div></div>
+  <div class="dgrid" style="margin-top:14px;grid-template-columns:repeat(2,minmax(0,1fr))"><div class="demo" style="margin-top:0"><h3>Empty pages that start the work</h3><div style="margin-top:12px"><ims-empty-state id="empty" heading="No suppliers yet" points="123"></ims-empty-state></div></div><div class="demo" style="margin-top:0"><ims-whats-new id="news"></ims-whats-new></div></div>
+  <p class="note">Open the clickable prototype of the whole experience: <a href="prototype.html">prototype.html</a> (in the zip, and alongside this page).</p>
+</div></section>
+
+<section class="band" id="features" style="padding-top:0"><div class="wrap">
+  <h2>Learning features, running here</h2><p class="lead">These are the real components, loaded from the kit with the real content files. Try them.</p>
+  <div class="demo">
+    <div class="dgrid">
+      <div><h3>Every figure explains itself</h3><p class="note">Hover or focus the labels.</p><div style="display:flex;gap:26px;margin-top:12px;flex-wrap:wrap"><ims-metric label="Escalated" value="3" term="Escalated"></ims-metric><ims-metric label="Verified evidence" value="15%" term="Verified evidence"></ims-metric><ims-metric label="Training" value="Not set up" term="Not set up"></ims-metric></div></div>
+      <div><h3>A guide on every module</h3><p class="note">Pick a module, then press ?.</p><div class="picker" id="picker"></div></div>
+      <div><h3>Help from anywhere</h3><p class="note">Press the ? key or the button. Search "limit" or "overdue".</p><button class="btn p" id="openhelp" style="margin-top:12px">Open help</button></div>
+    </div>
+    <div class="mock" style="margin-top:18px;min-height:360px"><div style="max-width:52ch"><h4 id="mtitle">Risks</h4><p id="msub"></p></div><span id="guideslot"></span></div>
+    <div class="mock" style="margin-top:12px"><div><h4>Show me</h4><p>ALICE points at the exact button using its <code>data-learn</code> id.</p></div><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-learn="documents.addCertificate">Add certificate</button><button class="btn" data-learn="training.roles">Roles</button><button class="btn p" id="showme">Show me how to add a certificate</button></span></div>
+  </div>
+  <ims-help-centre id="help" context="risks"></ims-help-centre>
+</div></section>
+
+<section class="band" id="guides" style="padding-top:0"><div class="wrap">
+  <h2>User guides</h2><p class="lead">Sixteen guides written from the live screens: step by step, what each tab and status means, how it affects the score. They power the module cards and the help centre, and each one is the script for its video.</p>
+  <div class="kb"><nav class="kbnav" id="kbnav" aria-label="Guides"></nav><article class="art" id="art"></article></div>
+</div></section>
+
+<section class="band" id="files" style="padding-top:0"><div class="wrap">
+  <h2>Content files</h2><p class="lead">Every file in the kit. Copy any of them; the zip has the same files.</p>
+  <div class="files"><div class="flist" id="flist"></div><div class="code"><button class="copy" id="fcopy">Copy</button><pre id="fview"></pre></div></div>
+</div></section>
+
+<section class="band" id="api" style="padding-top:0"><div class="wrap">
+  <h2>API changes</h2><p class="lead">Small, additive changes to existing endpoints. Nothing is removed.</p>
+  <div class="scroll"><table class="api"><thead><tr><th>Endpoint</th><th>Change</th><th>Fix</th></tr></thead><tbody>
+    <tr><td><code>GET /relyable/dashboard</code></td><td><code>caps[].items[]</code> as <code>{type,label,module,state}</code>; keep every cap; <code>modules[].pointsShown</code> (integers that sum to <code>rating</code>); <code>raiseIt[].text</code> stating the assumption</td><td>D2 D3 D7</td></tr>
+    <tr><td><code>GET /relyable/dashboard</code></td><td><code>scope</code> derived from people and premises; <code>scope.confirmed</code> set from Start here; <code>lastSyncedAt</code> always set</td><td>D4 D6</td></tr>
+    <tr><td><code>GET /training/overview</code></td><td><code>state: "not_set_up" | "gaps" | "compliant"</code>; <code>compliantPeople: null</code> when not set up</td><td>D1</td></tr>
+    <tr><td><code>GET /audits/stats</code>, <code>/management-reviews/stats</code></td><td>Counts by one rule: Planned, Due in 30 days, Overdue, Needs a date, Completed; sidebar uses the same</td><td>D8</td></tr>
+    <tr><td>Document publish, certificate upload</td><td>Required <code>evidenceType</code> (suggested); emits <code>evidence.added</code></td><td>D4 D5</td></tr>
+    <tr><td>Every module save listed in its <code>emits</code></td><td>Emit <code>evidence.added</code>; nightly aggregate; one-off backfill</td><td>D4</td></tr>
+    <tr><td><code>POST /live-compliance/alice/tasks/explain_clause/run</code></td><td>De-duplicated clause list; cached per organisation and clause state</td><td>D10</td></tr>
+    <tr><td>Signature requests and node signatures</td><td>Record <code>documentNodeId</code>, <code>versionId</code>, <code>documentHash</code>, <code>signer{userId,email,name}</code>, IP, user agent, stamped copy; backfill the 28 orphaned requests; reminders day 3/7, expiry day 30; list shows signer and document</td><td>DM1 DM2 DM12</td></tr>
+    <tr><td>Publish</td><td>Policies, procedures, processes and legal documents need an approval of the current version; flag existing ones without</td><td>DM3</td></tr>
+    <tr><td><code>/document-repositories/{r}/nodes/{n}/audit</code> (new)</td><td>Append-only, hash-chained events for every action, each with a named actor and plain description; Activities and Audit trail read it; "Modified by" derives from it</td><td>DM4 DM7</td></tr>
+    <tr><td><code>/nodes/{n}/versions</code>, <code>/new-version</code></td><td>Keep every version: storage key, SHA-256, change note, author, approver, superseded date</td><td>DM5</td></tr>
+    <tr><td>Document <code>reviewDate</code></td><td>Inherit from folder or repository interval when not set</td><td>DM6</td></tr>
+    <tr><td><code>POST /document-management/module-documents/sync</code></td><td>Run on module events and nightly, not on every Overview visit</td><td>DM9</td></tr>
+    <tr><td>Recycle bin</td><td>List binned documents too, restorable for 30 days</td><td>DM10</td></tr>
+    <tr><td>Every document payload</td><td>Signed download URL only; no bucket name or storage key</td><td>DM11</td></tr>
+    <tr><td><code>GET/POST /learn/progress</code> (new)</td><td>Which guides each user has seen</td><td>Guides</td></tr>
+    <tr><td><code>/learn/*.json</code> (new, static)</td><td>Module guides, glossary, search index</td><td>Guides</td></tr>
+  </tbody></table></div>
+  <p class="note">Questions: hello@imssystems.tech</p>
+</div></section>
+
+<section class="band" id="pack" style="padding-top:0"><div class="wrap">
+  <h2>What's in the zip</h2>
+  <div class="scroll"><table class="api"><thead><tr><th>Path</th><th>What it is</th></tr></thead><tbody>
+  <tr><td><code>index.html</code></td><td>This page: everything, with live tests and working components</td></tr>
+  <tr><td><code>prototype.html</code></td><td>The clickable prototype of every screen, with developer notes under each</td></tr>
+  <tr><td><code>README.md</code>, <code>docs/IMPLEMENTATION.md</code>, <code>docs/SPEC.md</code></td><td>How to apply it, in order, with acceptance checks; the full specification</td></tr>
+  <tr><td><code>fixes/</code></td><td>score, training, scope, records, evidence and documents fixes (plain JavaScript, no dependencies)</td></tr>
+  <tr><td><code>tests/</code></td><td>Tests on real records: <code>node --test tests/*.test.js</code> (26 tests)</td></tr>
+  <tr><td><code>components/</code></td><td><code>ims-learn.js</code> (tooltips, module guide, help centre, Show me) and <code>ims-learn-screens.js</code> (score page, Start here, empty state, What's new)</td></tr>
+  <tr><td><code>learn/</code></td><td>16 module guides (JSON), 16 user guides (Markdown), glossary and search index</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<script id="kitdata" type="application/json">__KITDATA__</script>
+<script type="module">
+const K=JSON.parse(document.getElementById('kitdata').textContent);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mod=src=>URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+// load the kit's own modules from their source text
+const urls={};for(const f of ['fixes/score.js','fixes/training.js','fixes/scope.js','fixes/records.js','fixes/evidence.js','components/ims-learn.js'])urls[f]=mod(K.files[f]);
+const [S,T,SC,RC,EV,L]=await Promise.all(['fixes/score.js','fixes/training.js','fixes/scope.js','fixes/records.js','fixes/evidence.js','components/ims-learn.js'].map(f=>import(urls[f])));
+const R=JSON.parse(K.files['tests/fixture-relyable.json']);
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const FIX=[
+ ['D1','r','Training says "fully compliant" when nothing is required','18 of 18 shown compliant, readiness 9/10 and clause 7.2 Sustained, while 0 roles and 0 competencies exist.','fixes/training.js',['With no roles or competencies show "Not set up"','Readiness check fails until roles exist','Clause 7.2 cannot be Sustained'],()=>{const s=T.trainingStatus({peopleActive:18,roles:0,competencies:0,compliantPeople:18});return s.state==='not_set_up'&&s.compliantPeople===null&&s.clause72==='Not started'&&!T.requirementsDefinedCheck({roles:0,competencies:0}).pass}],
+ ['D2','r','Limits show codes, and the 749 limit is hidden','"Capped at 699: … training.competence, fire.risk.assessment, policy.hs, fin.insurance.el, fin.insurance.pl".','fixes/score.js',['Return named items for each limit','Show every limit, lowest first'],()=>{const c=S.capsWithItems(R.caps,R.modules);return c.length===2&&c[0].items.length===5&&c[0].items[3].label==="Employers' liability insurance"}],
+ ['D3','r','Module points don\'t add up to the score','44 + 30 = 74 on screen, score 73 (real values 43.6 and 29.8).','fixes/score.js',['Integer points by largest remainder that sum to the rating'],()=>S.roundModulePoints(R.modules,R.rating).reduce((a,m)=>a+m.pointsShown,0)===73],
+ ['D4','r','The score never updates from the modules','"Not synced yet"; lastSyncedAt null; no weekly change.','fixes/evidence.js',['Emit evidence.added on every save each module lists','Nightly aggregate and one-off backfill','Show "Last updated …"'],()=>{let threw=false;try{EV.evidenceEvent({module:'training'})}catch{threw=true}const e=EV.evidenceEvent({organisationId:'o',module:'documents',type:'policy.hs',recordId:'r',state:'valid'});return threw&&e.event==='evidence.added'&&/not connected/.test(S.lastUpdatedText(null,R.computedAt))}],
+ ['D5','r','401 published documents count as no evidence','Documents 0 of 461; H&S policy, fire risk assessment and insurance all 0.','fixes/evidence.js',['Ask for the evidence type on publish and upload','ALICE suggests types for existing documents; an admin confirms'],()=>EV.suggestEvidenceType('Employers Liability Insurance 2026.pdf').type==='fin.insurance.el'&&EV.suggestEvidenceType('Health & Safety Policy v3.pdf').type==='policy.hs'&&EV.suggestEvidenceType('Minutes.docx').type===null],
+ ['D6','a','Size and sector wrong','Scope "Other · Unknown", employs 1, sites 0 (18 active people, 9 units).','fixes/scope.js',['Derive from people and premises','Confirm in Start here, then recalculate required evidence'],()=>{const s=SC.deriveScope({activePeople:18,premises:1,businessUnits:9});return s.attrs.employs===18&&s.sizeBand==='small'&&SC.confirmScope(s,{sector:'technology'}).confirmed}],
+ ['D7','a','"What would raise it" cut short and unexplained','3 of 5 items shown; +189 for ISO 45001 without saying it assumes verification.','fixes/score.js',['Show every item with its assumption','Label optional certificates'],()=>{const r=S.explainRaiseIt(R.raiseIt,R.modules);return r.length===5&&r[0].text==='+189 if verified by the issuer or certification body (up to +222)'&&/optional/.test(r[3].text)}],
+ ['D8','a','Audits and reviews without dates','Scheduled 7, Upcoming 0; sidebar "4 overdue" vs page "Upcoming 0".','fixes/records.js',['One status rule for sidebar and page','"Needs a date" for records without one'],()=>{const n=new Date('2026-12-02');return RC.scheduleStatus({},n)==='Needs a date'&&RC.scheduleStatus({startDate:'2026-11-01'},n)==='Overdue'&&RC.scheduleStatus({startDate:'2026-12-20'},n)==='Due in 30 days'}],
+ ['D9','a','Journey steps disagree with their clauses','Step 1 shows ISO 9001 Implemented but isn\'t done; done steps lose their number.','fixes/records.js',['Step done = its clauses in place for the chosen standards','Keep numbering'],()=>{const st={clauses:[{standard:'9001',id:'4.3'},{standard:'45001',id:'4.3'}]};return !RC.stepDone(st,{'9001:4.3':'Implemented'},['9001','45001'])&&RC.stepDone(st,{'9001:4.3':'Implemented'},['9001'])}],
+ ['D10','g','Explain repeats clauses','6.1.2 explained twice on Risks.','fixes/records.js',['De-duplicate by clause, label the standards','Cache the result'],()=>{const u=RC.uniqueClauses([{id:'6.1.2',standard:'14001'},{id:'6.1.2',standard:'45001'}]);return u.length===1&&u[0].label==='ISO 6.1.2 (14001, 45001)'}],
+ ['D11','g','Test records in a live organisation','"repository chek test", "nnn", "Task ONe".','fixes/records.js',['Report and move them to a test organisation'],()=>['repository chek test','nnn','Task ONe'].every(RC.looksLikeTest)&&!RC.looksLikeTest('Internal Quality Assurance Audit')]];
+let pass=0;const res=FIX.map(f=>{let ok=false;try{ok=!!f[6]()}catch(e){console.error(f[0],e)}if(ok)pass++;return ok});
+const PR={r:'Fix first',a:'Fix next',g:'Tidy up'};
+$('#fixlist').innerHTML=FIX.map((f,i)=>`<details class="fix" ${i<2?'open':''}><summary><span class="fid">${f[0]}</span><b>${esc(f[2])}</b><span class="pr ${f[1]}">${PR[f[1]]}</span><span class="ts ${res[i]?'ok':'bad'}">${res[i]?'Test passing':'Test failing'}</span></summary>
+ <div class="fbody"><div><h4>What users see</h4><p style="font-size:14.5px">${esc(f[3])}</p><h4>The fix</h4><ul>${f[5].map(x=>`<li>${esc(x)}</li>`).join('')}</ul><h4>Code</h4><p style="font-size:14px"><code>${esc(f[4])}</code></p></div>
+ <div class="code"><button class="copy" data-copy="${esc(f[4])}">Copy</button><pre>${esc(K.files[f[4]])}</pre></div></div></details>`).join('');
+
+const DF=JSON.parse(K.files['tests/fixture-documents.json']);const act={id:'u1',name:'Nuraz Zamal'};
+const DMF=[
+ ['DM1','r','Signatures aren\'t linked to a document or a signer','All 28 requests have documentNodeId null and no signer; the list shows a blank Invitee and "Open document".','fixes/documents.js',['Store document, version, document hash and signer identity with every signature','Backfill: link each signed request to the document updated at the same moment (2 linked in the test)','Refuse a signature record without them'],()=>{const l=DM.linkOrphanSignatures(DF.requests,DF.nodes);let threw=false;try{DM.signatureRecord({documentNodeId:'d',versionId:1,documentHash:'h'})}catch{threw=true}return l[0].documentReference==='DOC-10045'&&l[1].documentReference==='DOC-10044'&&threw}],
+ ['DM2','r','"100% of invited signers have signed" with nobody invited','The document overview says 100% while Signed document says "Nothing signed yet"; the document has 0 signatures.','fixes/documents.js',['Conformance = signed ÷ invited; "No signatures requested" when none'],()=>DM.signatureConformance([]).value===null&&DM.signatureConformance([{status:'Signed'},{status:'Pending'}]).value===50],
+ ['DM3','r','Policies published without approval','DOC-10044 (Policy) and DOC-10045 (Process) are Published with authorisation: [].','fixes/documents.js',['Policies, procedures, processes and legal documents need an approval of this version to publish','Report existing ones published without approval'],()=>JSON.stringify(DM.publishedWithoutApproval(DF.nodes))==='["DOC-10045","DOC-10044"]'&&!DM.canPublish(DF.nodes[1]).allowed],
+ ['DM4','r','The audit trail records nothing useful','Every row is type "Comment" with a blank Event; one actor is "Unknown". Upload, publish, signature and signing are missing.','fixes/documents.js',['Append-only, hash-chained events for every action with a named actor','Plain sentence per event','Tamper check: editing or removing an event breaks the chain'],()=>{const a=DM.auditEvent(null,{nodeId:'d',event:'uploaded',actor:act,versionId:1});const b=DM.auditEvent(a,{nodeId:'d',event:'signed',actor:{id:'u2',name:'Zain Mirza'},versionId:1});return DM.verifyAuditChain([a,b]).valid&&!DM.verifyAuditChain([b]).valid&&DM.describeEvent(b)==='Zain Mirza signed it (v1)'}],
+ ['DM5','a','Version control keeps only the current version','The versions call returns the current record only, with no file history, change note, checksum or approver.','fixes/documents.js',['Keep every version with its file, SHA-256, change note, author and approver','Refuse a new version with no change note or an identical file'],()=>{let v=DM.nextVersion([],{storageKey:'a',fileText:'1',changeNote:'First',user:'u'});v=DM.nextVersion(v,{storageKey:'b',fileText:'2',changeNote:'Section 4',user:'u'});return v.length===2&&!v[0].current&&v[1].dvID===2}],
+ ['DM6','a','Document review dates "Not set"','Repository reviews yearly, but every document shows Document Review Date "Not set" (reviewDate null).','fixes/documents.js',['Inherit from the folder or repository interval when not set'],()=>DM.computeReviewDate(DF.nodes[1],null,DF.repo).date==='2026-08-14'],
+ ['DM7','a','"Modified by —"','updatedBy is null although the status changed two minutes after upload.','fixes/documents.js',['Derive "Modified by" from the audit trail'],()=>{const a=DM.auditEvent(null,{nodeId:'d',event:'published',actor:act,versionId:1});return DM.lastModified([a]).by==='Nuraz Zamal'}],
+ ['DM8','a','Purpose doesn\'t mean anything','333 of 401 documents (83%) have purpose "Document"; lecture PDFs are marked "Policy".','fixes/documents.js',['Purpose required on upload with suggestions; never default to "Document"'],()=>DM.suggestPurpose('Health & Safety Policy v3.pdf')==='Policy'&&DM.suggestPurpose('Lecture 4.pdf')===null],
+ ['DM9','a','Opening Documents writes data every time','The Overview sends a sync request on every visit (4 in one session); all modules scanned 0.','fixes/documents.js',['Sync on module events and nightly; page views at most hourly'],()=>!DM.shouldRunModuleSync('2026-12-02T21:58:00Z',new Date('2026-12-02T22:00:00Z'))],
+ ['DM10','a','Binned documents can\'t be found','The Recycle Bin lists repositories only; documents have "Move to bin" but no place to restore them.','fixes/documents.js',['List binned documents, restorable for 30 days, with who binned them'],()=>DM.binEntry(DF.nodes[0],act,new Date('2026-12-02T00:00:00Z')).purgeAt.slice(0,10)==='2027-01-01'],
+ ['DM11','g','Storage details sent to the browser','Every document payload carries the storage bucket name and file key.','fixes/documents.js',['Send a signed download URL only'],()=>!JSON.stringify(DM.publicDocument(DF.nodes[0],'u')).includes('Bucket')],
+ ['DM12','g','Signature requests never chase or expire','9 requests pending since 2024, no reminders or expiry; the list has no signer or document name.','fixes/documents.js',['Reminders on day 3 and 7, expiry after 30 days, resend or cancel','Show signer and document name and version'],()=>DM.signatureRequestStatus(DF.requests[2],new Date('2026-12-02')).status==='Expired']];
+const dmres=DMF.map(f=>{try{return !!f[6]()}catch(e){console.error(f[0],e);return false}});
+const allres=[...res,...dmres],allfix=[...FIX,...DMF];
+$('#passn').textContent=`${allres.filter(Boolean).length} of ${allres.length}`;
+$('#cells').innerHTML=allfix.map((f,i)=>`<span class="${allres[i]?'ok':'bad'}" title="${f[0]}">${f[0]}</span>`).join('');
+$('#dmlist').innerHTML=DMF.map((f,i)=>`<details class="fix" ${i<1?'open':''}><summary><span class="fid">${f[0]}</span><b>${esc(f[2])}</b><span class="pr ${f[1]}">${PR[f[1]]}</span><span class="ts ${dmres[i]?'ok':'bad'}">${dmres[i]?'Test passing':'Test failing'}</span></summary>
+ <div class="fbody"><div><h4>What users see</h4><p style="font-size:14.5px">${esc(f[3])}</p><h4>The fix</h4><ul>${f[5].map(x=>`<li>${esc(x)}</li>`).join('')}</ul><h4>Code</h4><p style="font-size:14px"><code>${esc(f[4])}</code></p></div>
+ <div class="code"><button class="copy" data-copy="${esc(f[4])}">Copy</button><pre>${esc(K.files[f[4]])}</pre></div></div></details>`).join('');
+// screens
+$('#scorepage').data=R;$('#starthere').data=R;
+$('#empty').module=JSON.parse(K.files['learn/modules/suppliers.json']);
+$('#news').releases=[{title:'Time Machine',body:'Rewind to any date or see the forecast if nothing changes.',tour:true},{title:'Why is my score?',body:'Every point explained, and the quickest way up.',tour:true},{title:'Signatures you can prove',body:'Every signature now records the document, version and signer.'}];
+['ims-scope-confirmed','ims-start','ims-open-evidence','ims-tour','ims-ask-alice','ims-confirm-scope','ims-start-finished','ims-start-skipped'].forEach(n=>document.addEventListener(n,e=>alertBox(`${n}: ${JSON.stringify(e.detail).slice(0,80)}`)));
+// components
+L.IMSLearn.configure({data:Object.fromEntries([['glossary.json',JSON.parse(K.files['learn/glossary.json'])],['index.json',JSON.parse(K.files['learn/index.json'])],...K.modules.map(m=>[`modules/${m.id}.json`,JSON.parse(K.files[`learn/modules/${m.id}.json`])])]),askAlice:q=>alertBox(`ALICE would answer: "${q}"`),isSeen:()=>false,markSeen:()=>{}});
+function alertBox(t){const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0a2368;color:#fff;padding:10px 16px;border-radius:12px;z-index:9999;font-size:14px';document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+let cur='risks';
+function pick(id){cur=id;const m=JSON.parse(K.files[`learn/modules/${id}.json`]);$('#mtitle').textContent=m.title;$('#msub').textContent=m.what;$('#guideslot').innerHTML=`<ims-module-guide module="${esc(id)}" open></ims-module-guide>`;$('#picker').innerHTML=K.modules.filter(x=>x.module).map(x=>`<button aria-pressed="${x.id===id}" data-pick="${esc(x.id)}">${esc(x.title.replace(/ and .*/,''))}</button>`).join('');$('#help').setAttribute('context',id)}
+document.addEventListener('click',e=>{const p=e.target.closest('[data-pick]');if(p)pick(p.dataset.pick);const c=e.target.closest('[data-copy]');if(c){navigator.clipboard?.writeText(K.files[c.dataset.copy]).then(()=>{c.textContent='Copied';setTimeout(()=>c.textContent='Copy',1400)}).catch(()=>{c.textContent='Select and copy';})}});
+document.addEventListener('ims-start',e=>alertBox(`Opens: ${e.detail.label}`));
+document.addEventListener('ims-open-guide',e=>{$('#help').toggle(false);showGuide(e.detail);location.hash='guides'});
+$('#openhelp').onclick=()=>L.IMSLearn.openHelp();
+$('#showme').onclick=()=>L.IMSLearn.showMe([{target:'documents.addCertificate',text:'Click Add certificate. Have the PDF, the certificate number and the expiry date ready.'},{target:'training.roles',text:'Then set up roles: people inherit the competencies each role needs.'}]);
+pick('risks');
+// user guides
+function showGuide(id){const m=K.modules.find(x=>x.id===id);
+ $('#kbnav').innerHTML=K.modules.map(x=>`<button aria-current="${x.id===id}" data-g="${esc(x.id)}">${esc(x.title)}</button>`).join('');
+ $('#art').innerHTML=`<h3>${esc(m.title)}</h3><p class="lead" style="font-size:16px">${esc(m.what)}</p>${m.clauses.length?`<p style="margin-top:10px">${m.clauses.map(c=>`<span class="tag">ISO ${esc(c)}</span>`).join('')}</p>`:''}
+ <h5>Step by step</h5><ol>${m.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+ ${Object.keys(m.tabs).length?`<h5>The tabs</h5><ul>${Object.entries(m.tabs).map(([k,v])=>`<li><b>${esc(k)}:</b> ${esc(v)}</li>`).join('')}</ul>`:''}
+ ${Object.keys(m.statuses).length?`<h5>What the statuses mean</h5><ul>${Object.entries(m.statuses).map(([k,v])=>`<li><b>${esc(k)}:</b> ${esc(v)}</li>`).join('')}</ul>`:''}
+ <h5>How it affects your score</h5><p>${esc(m.score)}</p><h5>Tips</h5><ul>${m.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+ <div class="vid"><i>▶</i><span><b>Video: ${esc(m.video)}</b><br>About 1 minute, with subtitles. Record once the data fixes are live.</span></div>
+ <p style="margin-top:14px"><button class="btn" data-copy="learn/guides/${esc(m.id)}.md">Copy this guide (Markdown)</button></p>`}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(g)showGuide(g.dataset.g)});
+showGuide('start-here');
+// files
+const FL=Object.keys(K.files).sort();
+function showFile(f){$('#flist').innerHTML=FL.map(x=>`<button aria-current="${x===f}" data-f="${esc(x)}">${esc(x)}</button>`).join('');$('#fview').textContent=K.files[f];$('#fcopy').dataset.copy=f}
+document.addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f)showFile(f.dataset.f)});
+showFile('README.md');
+</script>
+</body></html>

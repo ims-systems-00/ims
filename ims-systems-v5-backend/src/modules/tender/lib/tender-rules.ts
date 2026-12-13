@@ -2,6 +2,7 @@
  * Pure Tender Autopilot rules (ported from prototype rules.js).
  * No I/O — operate on a TenderRulesModel snapshot.
  */
+import { hasPlaceholder } from "./live-facts";
 import { randomUUID } from "node:crypto";
 import {
   ValidationAppError,
@@ -379,6 +380,97 @@ export function fillFacts(
 ): string {
   return String(text).replace(/\{\{(\w+)\}\}/g, (m, k: string) =>
     facts && facts[k] != null ? facts[k] : m
+  );
+}
+
+/* ---------------- L27: unfinished text and the wrong company ---------------- */
+
+/** An answer as it goes out: known {{facts}} filled in. */
+export const finalAnswer = (
+  answer: string | null | undefined,
+  facts: TenderFacts | null | undefined
+): string => fillFacts(answer || "", facts);
+
+export type TenderAnswerIssue = { ref: string; issue: string };
+
+/**
+ * Answers that would go out with text a person must complete (L27: an
+ * accepted answer still said "{{hsLead}}"). Facts are filled in first.
+ */
+export function unresolvedAnswers(
+  M: Pick<TenderRulesModel, "facts">,
+  Q: TenderQuestionnaire
+): TenderAnswerIssue[] {
+  const out: TenderAnswerIssue[] = [];
+  for (const q of Q.questions) {
+    const text = finalAnswer(q.answer, M.facts);
+    if (!text.trim() || !hasPlaceholder(text)) continue;
+    const token =
+      text.match(/\{\{\w+\}\}/)?.[0] ??
+      text.match(/\[[^\]]*\]/)?.[0] ??
+      "text in brackets";
+    out.push({
+      ref: q.ref,
+      issue: `Answer ${q.ref} still contains ${token}${["accepted", "approved"].includes(q.status) ? ` but is marked ${q.status}` : ""}`,
+    });
+  }
+  return out;
+}
+
+const companyStem = (name: string): string =>
+  name
+    .toLowerCase()
+    .replace(/[.,]/g, " ")
+    .replace(/\b(ltd|limited|plc|llp|the)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * Answers that name a different company or company number than the
+ * organisation (L27: classic data said "Northfield Engineering Ltd" in an
+ * organisation called "Blue Manufacturing"). Port of the kit's
+ * companyMismatch. A warning, not a block: case studies name clients.
+ */
+export function companyMismatch(
+  M: Pick<TenderRulesModel, "org" | "facts">,
+  Q?: TenderQuestionnaire | null
+): TenderAnswerIssue[] {
+  const out: TenderAnswerIssue[] = [];
+  const org = (M.org || "").trim();
+  const stem = companyStem(org);
+  const first = stem.split(" ")[0] || "";
+  const facts = M.facts || {};
+  const number = (facts.companyNumber || "").replace(/\s/g, "");
+  if (facts.company && first && !companyStem(facts.company).includes(first)) {
+    out.push({
+      ref: "facts",
+      issue: `Company facts name "${facts.company}" but the organisation is ${org}`,
+    });
+  }
+  for (const q of Q?.questions ?? []) {
+    const text = finalAnswer(q.answer, facts);
+    const named = text.match(/([A-Z][A-Za-z&]+(?: [A-Z][A-Za-z&]+)* (?:Ltd|Limited|PLC))\b/);
+    if (named && first && !companyStem(named[1]!).includes(first)) {
+      out.push({ ref: q.ref, issue: `Answer ${q.ref} names "${named[1]}" but the organisation is ${org}` });
+    }
+    const num = text.match(/company number\s*:?\s*(\d{8})/i);
+    if (num && number && num[1] !== number) {
+      out.push({ ref: q.ref, issue: `Answer ${q.ref} gives company number ${num[1]}, not ${number}` });
+    }
+  }
+  return out;
+}
+
+/** Refuses an export or submission that would send unfinished answers (L27). */
+export function assertExportable(
+  M: Pick<TenderRulesModel, "facts">,
+  Q: TenderQuestionnaire
+): void {
+  const open = unresolvedAnswers(M, Q);
+  if (!open.length) return;
+  const refs = open.slice(0, 5).map((o) => o.ref).join(", ");
+  throw new ValidationAppError(
+    `Complete ${open.length} answer${open.length === 1 ? "" : "s"} before exporting: ${refs}${open.length > 5 ? " and more" : ""} still contain text to fill in`
   );
 }
 
@@ -1025,6 +1117,9 @@ export type NewQuestionnaireMeta = {
   owner?: string;
   kind?: "questionnaire" | "tender";
   allowEmpty?: boolean;
+  contractValue?: number | null;
+  /** Server-side only; the HTTP schema does not accept it. */
+  sourceNoticeId?: string;
 };
 
 export function newQuestionnaire(
@@ -1052,6 +1147,9 @@ export function newQuestionnaire(
     fileId: meta.fileId || null,
     received: iso(now || today()),
     due: meta.due || null,
+    contractValue: meta.contractValue ?? null,
+    outcome: null,
+    ...(meta.sourceNoticeId ? { sourceNoticeId: meta.sourceNoticeId } : {}),
     owner: meta.owner || by || "",
     status: "new",
     kind: meta.kind || "questionnaire",
@@ -1475,6 +1573,17 @@ export function gate(
       sev: "warn",
       text: `${un.length} mandatory requirement(s) not yet assessed`,
     });
+  // L27: unfinished text blocks submission; another company's name warns.
+  const unresolved = unresolvedAnswers(M, Q);
+  if (unresolved.length)
+    issues.push({
+      sev: "bad",
+      text: `${unresolved.length} answer(s) still contain text to fill in (${unresolved
+        .slice(0, 5)
+        .map((u) => u.ref)
+        .join(", ")})`,
+    });
+  companyMismatch(M, Q).forEach((m) => issues.push({ sev: "warn", text: m.issue }));
   const ni = Q.questions.filter((q) => q.status === "needs-input").length;
   if (ni)
     issues.push({ sev: "warn", text: `${ni} question(s) still need input` });
@@ -1674,7 +1783,7 @@ export function bidBlocks(
   const f = M.facts || {};
   b.push({ h: "Executive summary" });
   b.push({
-    p: `${f.company || M.org} is pleased to submit this response${Q.due ? " ahead of the deadline of " + Q.due : ""}. ${f.employees ? "We employ " + f.employees + " people" : "We are an established provider"}${f.sites ? " across " + f.sites : ""}${f.turnover ? " with a turnover of " + f.turnover : ""}, holding ${(M.library.certificates || [])
+    p: `${M.org || f.company} is pleased to submit this response${Q.due ? " ahead of the deadline of " + Q.due : ""}. ${f.employees ? "We employ " + f.employees + " people" : "We are an established provider"}${f.sites ? " across " + f.sites : ""}${f.turnover ? " with a turnover of " + f.turnover : ""}, holding ${(M.library.certificates || [])
       .filter((c) => c.standard)
       .slice(0, 4)
       .map((c) => c.standard)
@@ -1709,7 +1818,7 @@ export function bidBlocks(
         b.push({ h: sec });
       }
       b.push({ h: `${q.ref}  ${q.text}` });
-      b.push({ p: q.answer || "[No response]" });
+      b.push({ p: finalAnswer(q.answer, f) || "[No response]" });
     });
   }
   if (Q.pricing && Q.pricing.lines && Q.pricing.lines.length) {
@@ -1923,6 +2032,8 @@ export function updateBid(
       "buyerContact",
       "portalUrl",
       "notes",
+      "contractValue",
+      "outcome",
     ] as const
   ).forEach((k) => {
     if (patch[k] !== undefined)
@@ -1933,6 +2044,13 @@ export function updateBid(
     !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(Q.submissionEmail)
   )
     throw new ValidationAppError("Submission email is not valid");
+  if (patch.outcome !== undefined)
+    log(
+      M,
+      `${Q.buyer} · ${Q.title}: ${Q.outcome ? "outcome " + Q.outcome.result : "outcome cleared"}`,
+      by,
+      now
+    );
   history(Q, "Details updated", by, now);
   return Q;
 }
@@ -1954,7 +2072,11 @@ export function setAnswer(
   if (!q) throw new NotFoundError("Question not found");
   if (patch.answer != null && patch.answer !== q.answer) {
     q.answer = String(patch.answer);
-    q.status = "edited";
+    q.status = q.answer.trim() ? "edited" : "needs-input";
+    q.live = null;
+    q.gap = q.answer.trim() ? null : (q.gap ?? null);
+    q.approvedBy = undefined;
+    q.approvedAt = undefined;
     history(q, "Edited", by, now);
   }
   if (patch.assignee !== undefined) {
@@ -1986,6 +2108,11 @@ export function accept(
   const q = byId(Q.questions, questionId);
   if (!q) throw new NotFoundError("Question not found");
   if (!q.answer) throw new ValidationAppError("Nothing to accept");
+  q.answer = finalAnswer(q.answer, M.facts);
+  if (hasPlaceholder(q.answer))
+    throw new ValidationAppError(
+      "Complete the text in brackets before accepting this answer"
+    );
   if (q.status === "approved") return q;
   q.status = "accepted";
   history(q, "Accepted", by, now);
@@ -2000,25 +2127,38 @@ export function approve(
   by?: string,
   now?: Date | null,
   role?: string | null
-): { approved: number; status: string } {
+): { approved: number; skipped: number; status: string } {
   if (role && !["approver", "admin"].includes(role))
     throw new ForbiddenError("Only an approver can approve answers");
   const Q = byId(M.questionnaires, qid);
   if (!Q) throw new NotFoundError("Not found");
   let n = 0;
+  let skipped = 0;
   Q.questions.forEach((q) => {
     if (questionIds && !questionIds.includes(q.id)) return;
     if (!q.answer || q.status === "approved") return;
+    q.answer = finalAnswer(q.answer, M.facts);
+    // Bulk approval covers what a person accepted or wrote. Drafts must be
+    // named one by one, and unfinished answers cannot be approved at all.
+    const ready = questionIds
+      ? ["draft", "accepted", "edited"]
+      : ["accepted", "edited"];
+    if (!ready.includes(q.status) || hasPlaceholder(q.answer)) {
+      skipped++;
+      return;
+    }
     q.status = "approved";
     q.approvedBy = by;
     q.approvedAt = (now || new Date()).toISOString();
     history(q, "Approved", by, now);
     n++;
-    if (M.settings.learn !== false) learn(M, Q, q, by, now);
+    // A figure from live records goes out of date: never keep it as wording.
+    const isLive = q.live && q.live.answer === q.answer;
+    if (M.settings.learn !== false && !isLive) learn(M, Q, q, by, now);
   });
   Q.status = qStatus(Q);
   log(M, `Approved ${n} answers · ${Q.buyer}`, by, now);
-  return { approved: n, status: Q.status };
+  return { approved: n, skipped, status: Q.status };
 }
 
 export function learn(
@@ -2173,6 +2313,7 @@ export function stats(
     open: open.length,
     dueSoon: open.filter((q) => q.due && daysBetween(d, q.due) <= 7)
       .length,
+    dueNow: open.filter((q) => q.due && daysBetween(d, q.due) <= 0).length,
     questions: allQ.length,
     approved: n("approved"),
     accepted: n("accepted"),
@@ -2205,7 +2346,7 @@ export function coverage(Q: TenderQuestionnaire): TenderCoverage {
 
 export function exportRows(
   Q: TenderQuestionnaire,
-  _opts: Record<string, unknown> = {}
+  opts: { facts?: TenderFacts | null } = {}
 ): string[][] {
   const rows: string[][] = [
     [
@@ -2220,8 +2361,9 @@ export function exportRows(
     ],
   ];
   Q.questions.forEach((q) => {
+    const answer = finalAnswer(q.answer, opts.facts);
     const u = limitUsage(
-      q.answer,
+      answer,
       q.limit ||
         (q.wordLimit
           ? { kind: "words", n: q.wordLimit, spaces: null }
@@ -2236,7 +2378,7 @@ export function exportRows(
         : q.wordLimit
           ? "max " + q.wordLimit + " words"
           : "",
-      q.answer || "",
+      answer,
       u.max ? `${u.n}/${u.max} ${u.unit}` : `${u.n} words`,
       q.status,
       (q.sources || [])
@@ -2265,7 +2407,7 @@ export function exportBlocks(
       b.push({ h: sec });
     }
     b.push({ h: `${q.ref}  ${q.text}` });
-    b.push({ p: q.answer || "[No response]" });
+    b.push({ p: finalAnswer(q.answer, M.facts) || "[No response]" });
   });
   return b;
 }
@@ -2291,18 +2433,61 @@ export function recordExport(
   return Q.exports[Q.exports.length - 1]!;
 }
 
+const hasFile = (c: TenderCertificate): boolean =>
+  Boolean(c.fileId || c.fileMeta);
+
+/** Certificates cited by an answer or a requirement of this bid. */
+export function citedCertificateIds(Q: TenderQuestionnaire): Set<string> {
+  return new Set(
+    [
+      ...Q.questions.flatMap((q) => q.sources || []),
+      ...(Q.requirements || []).flatMap((r) => r.evidence || []),
+    ]
+      .filter((e) => e.kind === "certificate")
+      .map((e) => e.id)
+  );
+}
+
+/**
+ * Certificates to send. An explicit choice wins; otherwise a questionnaire
+ * sends only what it cites and a tender sends every stored certificate.
+ */
+export function submissionCertificates(
+  M: TenderRulesModel,
+  Q: TenderQuestionnaire,
+  certificateIds?: string[]
+): TenderCertificate[] {
+  const withFile = (M.library.certificates || []).filter(hasFile);
+  if (certificateIds) {
+    const unknown = certificateIds.filter(
+      (id) => !withFile.some((c) => c.id === id)
+    );
+    if (unknown.length)
+      throw new ValidationAppError("A selected certificate has no stored file");
+    return withFile.filter((c) => certificateIds.includes(c.id));
+  }
+  if (Q.kind !== "questionnaire") return withFile;
+  const cited = citedCertificateIds(Q);
+  return withFile.filter((c) => cited.has(c.id));
+}
+
 export function submissionPackage(
   M: TenderRulesModel,
-  Q: TenderQuestionnaire
+  Q: TenderQuestionnaire,
+  certificateIds?: string[]
 ): TenderSubmissionPackage {
-  const certs = (M.library.certificates || []).filter((c) => c.fileId);
+  const certs = submissionCertificates(M, Q, certificateIds);
+  const bid = Q.kind !== "questionnaire";
+  // Only claim this when every certificate on record proves it.
+  const all = M.library.certificates || [];
+  const now = iso(today());
+  const current = all.length > 0 && all.every((c) => c.expires && c.expires >= now);
   return {
     to: Q.submissionEmail || "",
     subject: `Tender submission: ${Q.title} — ${M.org}${Q.reference ? " (ref " + Q.reference + ")" : ""}`,
-    body: `Dear ${Q.buyerContact || "Sir or Madam"},\n\nPlease find attached our submission for ${Q.title}${Q.reference ? " (your reference " + Q.reference + ")" : ""}.\n\nAttached:\n• Tender response (Word)\n• Completed pricing schedule (Excel)\n• Completed questionnaire (Excel)${certs.length ? "\n• Certificates: " + certs.map((c) => c.name).join(", ") : ""}\n\nWe confirm that the information provided is accurate at the date of submission and that our certifications are current. Please acknowledge receipt.\n\nKind regards,\n${Q.owner || ""}\n${M.org}`,
+    body: `Dear ${Q.buyerContact || "Sir or Madam"},\n\nPlease find attached our submission for ${Q.title}${Q.reference ? " (your reference " + Q.reference + ")" : ""}.\n\nAttached:\n${bid ? "• Tender response (Word)\n• Completed pricing schedule (Excel)\n" : ""}• Completed questionnaire (Excel)${certs.length ? "\n• Certificates: " + certs.map((c) => c.name).join(", ") : ""}\n\nWe confirm that the information provided is accurate at the date of submission${current ? " and that our certifications are current" : ""}. Please acknowledge receipt.\n\nKind regards,\n${Q.owner || ""}\n${M.org}`,
     attachments: [
-      "response.docx",
-      "pricing.xlsx",
+      ...(bid ? ["response.docx", "pricing.xlsx"] : []),
       "questionnaire.xlsx",
       ...certs.map((c) => c.fileName || c.name),
     ],

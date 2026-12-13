@@ -89,17 +89,18 @@ export const trainingKeys = {
 
 const HUB_REFETCH_MS = 20_000;
 
+/**
+ * Refresh the training hub without holding up the save (L20): the mutation
+ * resolves as soon as the server confirms, so the panel closes at once and
+ * the lists refetch in the background.
+ */
 async function invalidateHub(
   queryClient: ReturnType<typeof useQueryClient>,
   extras?: string[]
 ) {
-  await queryClient.invalidateQueries({ queryKey: trainingKeys.all });
-  if (extras) {
-    for (const id of extras) {
-      await queryClient.invalidateQueries({
-        queryKey: trainingKeys.person(id),
-      });
-    }
+  void queryClient.invalidateQueries({ queryKey: trainingKeys.all });
+  for (const id of extras ?? []) {
+    void queryClient.invalidateQueries({ queryKey: trainingKeys.person(id) });
   }
 }
 

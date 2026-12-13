@@ -30,7 +30,7 @@ describe("SendGrid attachment payload", () => {
 
     await transport.send({
       to: "user@example.com",
-      subject: "Welcome to iMS Systems",
+      subject: "Welcome to iMS OS",
       html: '<img src="cid:logo@imssystems.tech" />',
       category: "transactional",
       attachments: [

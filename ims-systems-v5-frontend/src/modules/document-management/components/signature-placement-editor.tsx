@@ -1,235 +1,151 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  PenLine,
-  Plus,
-  X,
-} from "lucide-react";
-import { PageLoader } from "@/shared/components/ims-loader";
-// pdf.js is loaded lazily inside an effect (type-only import here):
-// both pdfjs-dist builds ship top-level await, so a static import makes
-// the whole chunk fail to load if the bundler/optimiser rejects it —
-// which previously white-screened the app when this editor opened.
-// Dynamic import + try/catch means a pdf.js failure only degrades this
-// editor to its "could not load" notice, never the page.
-import type * as PdfJs from "pdfjs-dist/legacy/build/pdf.mjs";
-import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import { useRef, useState } from "react";
+import { AlertTriangle, Loader2, PenLine, Plus, RotateCw, X } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
 import { cn } from "@/shared/lib/utils";
-import { useFileViewUrlQuery } from "@/modules/files";
-import type { DocumentFileMeta, SignatureLocation } from "../types";
+import {
+  PdfViewer,
+  previewNameOf,
+  useFileViewUrlQuery,
+  type PdfPageOverlayContext,
+  type PdfSource,
+  type PdfViewerHandle,
+  type SignedFileSource,
+} from "@/modules/files";
+import type { SignatureLocation } from "../types";
 
 type SignaturePlacementEditorProps = {
   value: SignatureLocation[];
   onChange: (locations: SignatureLocation[]) => void;
   /** Stored file to render for visual placement (PDF only). */
-  file?: DocumentFileMeta | null;
-};
-
-/** Signature box size as a fraction of the rendered page (V4: ~140×70px). */
-const MARKER_WIDTH_FRACTION = 0.26;
-const MARKER_HEIGHT_PX = 64;
-
-type DragState = {
-  index: number;
-  offsetX: number;
-  offsetY: number;
+  file?: SignedFileSource | null;
 };
 
 /**
- * Visual signature placement (inspired by the V4 SignaturePlacePicker):
- * the PDF page is rendered on a canvas and signature boxes are dragged
- * directly on it. Positions are stored as relative top-left coordinates
- * (0..1) per page — the backend stamps the signature block at exactly
- * those locations when a signer signs.
+ * Size of the stamped block in PDF points — keep in step with
+ * BLOCK_WIDTH / BLOCK_HEIGHT in the backend's document-signature-stamp.ts,
+ * so the box drawn here is exactly what gets stamped.
+ */
+const STAMP_WIDTH_PT = 200;
+const STAMP_HEIGHT_PT = 68;
+const NUDGE = 0.005;
+const NUDGE_LARGE = 0.05;
+
+type DragState = {
+  index: number;
+  /** The page overlay the box is dragged within. */
+  surface: HTMLElement;
+  offsetX: number;
+  offsetY: number;
+  moved: boolean;
+};
+
+function boxFractions(size: { width: number; height: number }) {
+  return {
+    width: Math.min(1, STAMP_WIDTH_PT / size.width),
+    height: Math.min(1, STAMP_HEIGHT_PT / size.height),
+  };
+}
+
+function clamp(
+  x: number,
+  y: number,
+  box: { width: number; height: number }
+): { x: number; y: number } {
+  const round = (value: number) => Math.round(value * 10_000) / 10_000;
+  return {
+    x: round(Math.min(Math.max(0, x), 1 - box.width)),
+    y: round(Math.min(Math.max(0, y), 1 - box.height)),
+  };
+}
+
+/**
+ * Visual signature placement on the app's PDF viewer: the whole document
+ * scrolls continuously and boxes are drawn on the page they belong to, at
+ * the stamp's true size. Positions are stored as top-left fractions (0..1)
+ * per page — the backend stamps the signature block exactly there.
  */
 export function SignaturePlacementEditor({
   value,
   onChange,
   file,
 }: SignaturePlacementEditorProps) {
-  const viewQuery = useFileViewUrlQuery(file ?? undefined, Boolean(file));
-  const containerRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const renderTaskRef = useRef<{ cancel: () => void } | null>(null);
-
-  const [pdf, setPdf] = useState<PdfJs.PDFDocumentProxy | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [numPages, setNumPages] = useState(1);
-  const [page, setPage] = useState(1);
-  const [containerWidth, setContainerWidth] = useState(0);
+  const viewerRef = useRef<PdfViewerHandle | null>(null);
+  const pageSizesRef = useRef(new Map<number, { width: number; height: number }>());
+  const suppressClickRef = useRef(false);
+  const [currentPage, setCurrentPage] = useState(1);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
-  const viewUrl = viewQuery.data?.url;
-  const isPdf = /\.pdf$/i.test(file?.Name ?? "");
+  const isPdf = /\.pdf$/i.test(file ? previewNameOf(file) : "");
+  // Same-origin bytes when the source offers them; a signed storage URL is
+  // only a fallback (it needs CORS on the bucket, which v4 buckets lack).
+  const sameOrigin = Boolean(file?.contentPath || file?.getBytes);
+  const viewQuery = useFileViewUrlQuery(
+    file ?? undefined,
+    Boolean(file) && isPdf && !sameOrigin
+  );
 
-  // Load the PDF bytes through the signed (inline) view URL.
-  useEffect(() => {
-    if (!isPdf || !viewUrl || viewUrl.startsWith("memory://")) return;
-    let cancelled = false;
-    setLoadError(null);
-    setPdf(null);
-
-    (async () => {
-      try {
-        const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-        pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-        const response = await fetch(viewUrl);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        // Copy into a fresh Uint8Array — pdf.js may transfer the buffer.
-        const data = new Uint8Array(await response.arrayBuffer());
-        const doc = await pdfjs.getDocument({ data }).promise;
-        if (cancelled) {
-          void doc.destroy();
-          return;
-        }
-        setPdf(doc);
-        setNumPages(doc.numPages);
-        setPage(1);
-      } catch {
-        if (!cancelled) {
-          setLoadError("Could not load this PDF for placement.");
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isPdf, viewUrl]);
-
-  // Track the rendered page width so the canvas stays crisp.
-  useEffect(() => {
-    const element = containerRef.current;
-    if (!element) return;
-    const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width ?? 0;
-      setContainerWidth(Math.floor(width));
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  // Render the current page.
-  useEffect(() => {
-    if (!pdf || !canvasRef.current || containerWidth === 0) return;
-    let cancelled = false;
-
-    (async () => {
-      try {
-        const pdfPage = await pdf.getPage(page);
-        if (cancelled || !canvasRef.current) return;
-        const baseViewport = pdfPage.getViewport({ scale: 1 });
-        const scale = containerWidth / baseViewport.width;
-        const viewport = pdfPage.getViewport({ scale });
-        const canvas = canvasRef.current;
-        const context = canvas.getContext("2d");
-        if (!context) return;
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-
-        renderTaskRef.current?.cancel();
-        // pdf.js v4 expects both canvas + canvasContext (types omit `canvas`).
-        const task = pdfPage.render({
-          canvasContext: context,
-          canvas,
-          viewport,
-        } as Parameters<typeof pdfPage.render>[0]);
-        renderTaskRef.current = task;
-        await task.promise;
-      } catch {
-        // Render cancelled (page change) or failed — canvas keeps last frame.
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      renderTaskRef.current?.cancel();
-    };
-  }, [pdf, page, containerWidth]);
-
-  function pageMarkers() {
-    return value
-      .map((location, index) => ({ location, index }))
-      .filter((entry) => entry.location.page === page);
-  }
-
-  function clampLocation(
-    x: number,
-    y: number,
-    rect: DOMRect
-  ): { x: number; y: number } {
-    const markerHeightFraction = MARKER_HEIGHT_PX / rect.height;
-    return {
-      x: Math.min(Math.max(0, x), 1 - MARKER_WIDTH_FRACTION),
-      y: Math.min(Math.max(0, y), Math.max(0, 1 - markerHeightFraction)),
-    };
-  }
-
-  function handleMarkerPointerDown(
-    event: React.PointerEvent,
-    index: number
-  ) {
-    const container = containerRef.current;
-    if (!container) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const rect = container.getBoundingClientRect();
-    const location = value[index];
-    if (!location) return;
-    setSelectedIndex(index);
-    setDrag({
-      index,
-      offsetX: (event.clientX - rect.left) / rect.width - location.x,
-      offsetY: (event.clientY - rect.top) / rect.height - location.y,
-    });
-    (event.target as HTMLElement).setPointerCapture(event.pointerId);
-  }
-
-  function handlePointerMove(event: React.PointerEvent) {
-    if (!drag || !containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const next = clampLocation(
-      (event.clientX - rect.left) / rect.width - drag.offsetX,
-      (event.clientY - rect.top) / rect.height - drag.offsetY,
-      rect
+  if (!file) {
+    return (
+      <PlacementNotice message="No file is available for this document, so signature positions cannot be placed." />
     );
+  }
+
+  // Office files: boxes are placed on (and stamped onto) the PDF copy.
+  const pdfCopy = isPdf ? undefined : file.pdfCopy;
+  if (!isPdf && pdfCopy?.status === "pending") {
+    return (
+      <div className="flex items-center gap-2 rounded-md border border-border-subtle bg-muted/40 px-3 py-3 text-[0.8125rem] text-muted-foreground">
+        <Loader2 className="size-4 shrink-0 animate-spin" />
+        Preparing a PDF version for signing… This usually takes a few seconds.
+      </div>
+    );
+  }
+  if (!isPdf && pdfCopy?.status === "failed") {
+    return (
+      <div className="space-y-2">
+        <PlacementNotice
+          message={`A PDF version of this file could not be made${pdfCopy.error ? ` (${pdfCopy.error})` : ""}, so it cannot be signed yet.`}
+        />
+        {pdfCopy.retry ? (
+          <Button type="button" size="sm" variant="outline" onClick={pdfCopy.retry}>
+            <RotateCw className="size-3.5" />
+            Try again
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
+  if (!isPdf && pdfCopy?.status !== "ready") {
+    return (
+      <PlacementNotice message="Visual signature placement is available for PDF documents. This file cannot be stamped yet — please upload a PDF version to request signatures." />
+    );
+  }
+
+  let source: PdfSource | null = null;
+  if (pdfCopy?.status === "ready") source = { kind: "api", path: pdfCopy.path };
+  else if (file.contentPath) source = { kind: "api", path: file.contentPath };
+  else if (file.getBytes) source = { kind: "bytes", load: file.getBytes };
+  else if (viewQuery.data?.url && !viewQuery.data.url.startsWith("memory://")) {
+    source = { kind: "url", url: viewQuery.data.url };
+  }
+
+  function sizeOf(page: number) {
+    return pageSizesRef.current.get(page) ?? { width: 595, height: 842 };
+  }
+
+  function update(index: number, patch: Partial<SignatureLocation>) {
     onChange(
-      value.map((location, index) =>
-        index === drag.index ? { ...location, ...next } : location
-      )
+      value.map((location, i) => (i === index ? { ...location, ...patch } : location))
     );
-  }
-
-  function handlePageClick(event: React.MouseEvent) {
-    // Click-to-place: move the selected box (or drop a new one) here.
-    const container = containerRef.current;
-    if (!container || drag) return;
-    const rect = container.getBoundingClientRect();
-    const next = clampLocation(
-      (event.clientX - rect.left) / rect.width - MARKER_WIDTH_FRACTION / 2,
-      (event.clientY - rect.top) / rect.height - 0.03,
-      rect
-    );
-    if (selectedIndex !== null && value[selectedIndex]?.page === page) {
-      onChange(
-        value.map((location, index) =>
-          index === selectedIndex ? { ...location, ...next } : location
-        )
-      );
-      return;
-    }
-    const created = { page, ...next };
-    onChange([...value, created]);
-    setSelectedIndex(value.length);
   }
 
   function addLocation() {
-    const created: SignatureLocation = { page, x: 0.08, y: 0.72 };
+    const box = boxFractions(sizeOf(currentPage));
+    const created: SignatureLocation = {
+      page: currentPage,
+      ...clamp((1 - box.width) / 2, 0.45, box),
+    };
     onChange([...value, created]);
     setSelectedIndex(value.length);
   }
@@ -239,137 +155,199 @@ export function SignaturePlacementEditor({
     setSelectedIndex(null);
   }
 
-  if (!file) {
-    return (
-      <PlacementNotice message="No file is available for this document, so signature positions cannot be placed." />
-    );
+  function nudge(index: number, dx: number, dy: number) {
+    const location = value[index];
+    if (!location) return;
+    update(index, clamp(location.x + dx, location.y + dy, boxFractions(sizeOf(location.page))));
   }
 
-  if (!isPdf) {
-    return (
-      <PlacementNotice message="Visual signature placement is available for PDF documents. This file cannot be stamped yet — please upload a PDF version to request signatures." />
+  function handlePagePointerMove(event: React.PointerEvent) {
+    if (!drag) return;
+    const location = value[drag.index];
+    if (!location) return;
+    const rect = drag.surface.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const next = clamp(
+      (event.clientX - rect.left) / rect.width - drag.offsetX,
+      (event.clientY - rect.top) / rect.height - drag.offsetY,
+      boxFractions(sizeOf(location.page))
     );
+    if (!drag.moved) setDrag({ ...drag, moved: true });
+    update(drag.index, next);
   }
 
-  const loading = viewQuery.isLoading || (viewUrl && !pdf && !loadError);
-  const markers = pageMarkers();
+  function endDrag() {
+    if (drag?.moved) suppressClickRef.current = true;
+    setDrag(null);
+  }
+
+  function renderOverlay({ pageNumber, size }: PdfPageOverlayContext) {
+    pageSizesRef.current.set(pageNumber, size);
+    const box = boxFractions(size);
+    const markers = value
+      .map((location, index) => ({ location, index }))
+      .filter((entry) => entry.location.page === pageNumber);
+
+    return (
+      <div
+        data-testid={`signature-page-${pageNumber}`}
+        className="absolute inset-0 cursor-crosshair"
+        onPointerMove={handlePagePointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClick={(event) => {
+          // Click-to-place: move the selected box here, or drop a new one.
+          if (suppressClickRef.current) {
+            suppressClickRef.current = false;
+            return;
+          }
+          const rect = event.currentTarget.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) return;
+          const next = {
+            page: pageNumber,
+            ...clamp(
+              (event.clientX - rect.left) / rect.width - box.width / 2,
+              (event.clientY - rect.top) / rect.height - box.height / 2,
+              box
+            ),
+          };
+          if (selectedIndex !== null && value[selectedIndex]) {
+            update(selectedIndex, next);
+            return;
+          }
+          onChange([...value, next]);
+          setSelectedIndex(value.length);
+        }}
+      >
+        {markers.map(({ location, index }) => {
+          const selected = selectedIndex === index;
+          return (
+            <div
+              key={index}
+              role="button"
+              tabIndex={0}
+              aria-label={`Signature box ${index + 1} on page ${location.page}`}
+              aria-pressed={selected}
+              className={cn(
+                "absolute flex touch-none cursor-grab select-none items-center justify-center gap-1.5 rounded-md border-2 text-[0.7rem] font-semibold uppercase tracking-wide shadow-sm outline-none backdrop-blur-[1px] transition-[box-shadow,background-color] active:cursor-grabbing",
+                selected
+                  ? "border-primary bg-primary/15 text-primary ring-4 ring-primary/20"
+                  : "border-sky-600/80 bg-sky-500/10 text-sky-700 hover:bg-sky-500/15 focus-visible:ring-4 focus-visible:ring-sky-500/25"
+              )}
+              style={{
+                left: `${location.x * 100}%`,
+                top: `${location.y * 100}%`,
+                width: `${box.width * 100}%`,
+                height: `${box.height * 100}%`,
+              }}
+              onClick={(event) => {
+                // The click ending a drag lands here; it is not a placement.
+                event.stopPropagation();
+                suppressClickRef.current = false;
+              }}
+              onFocus={() => setSelectedIndex(index)}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                const surface = event.currentTarget.parentElement;
+                if (!surface) return;
+                const rect = surface.getBoundingClientRect();
+                setSelectedIndex(index);
+                (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+                setDrag({
+                  index,
+                  surface,
+                  offsetX: (event.clientX - rect.left) / rect.width - location.x,
+                  offsetY: (event.clientY - rect.top) / rect.height - location.y,
+                  moved: false,
+                });
+                event.currentTarget.setPointerCapture?.(event.pointerId);
+              }}
+              onPointerMove={handlePagePointerMove}
+              onPointerUp={endDrag}
+              onKeyDown={(event) => {
+                const step = event.shiftKey ? NUDGE_LARGE : NUDGE;
+                const moves: Record<string, [number, number]> = {
+                  ArrowLeft: [-step, 0],
+                  ArrowRight: [step, 0],
+                  ArrowUp: [0, -step],
+                  ArrowDown: [0, step],
+                };
+                const move = moves[event.key];
+                if (move) {
+                  event.preventDefault();
+                  nudge(index, move[0], move[1]);
+                } else if (event.key === "Delete" || event.key === "Backspace") {
+                  event.preventDefault();
+                  removeLocation(index);
+                } else if (event.key === "Escape") {
+                  setSelectedIndex(null);
+                  event.currentTarget.blur();
+                }
+              }}
+            >
+              <PenLine className="size-3.5 shrink-0" />
+              <span className="truncate">Signature {index + 1}</span>
+              <button
+                type="button"
+                aria-label={`Remove signature box ${index + 1}`}
+                className="absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  removeLocation(index);
+                }}
+              >
+                <X className="size-3" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-label="Previous page"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >
-            <ChevronLeft className="size-3.5" />
-          </Button>
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            <span>Page</span>
-            <Input
-              type="number"
-              min={1}
-              max={numPages}
-              className="h-7 w-14 px-1.5 text-center"
-              value={page}
-              onChange={(event) => {
-                const next = Number(event.target.value);
-                if (Number.isFinite(next)) {
-                  setPage(Math.min(numPages, Math.max(1, next)));
-                }
-              }}
-            />
-            <span>of {numPages}</span>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-label="Next page"
-            disabled={page >= numPages}
-            onClick={() =>
-              setPage((current) => Math.min(numPages, current + 1))
+      <div className="overflow-hidden rounded-lg border border-border-subtle">
+        {source ? (
+          <PdfViewer
+            ref={viewerRef}
+            source={source}
+            sourceKey={pdfCopy ? `${file.sourceId}:pdf` : file.sourceId}
+            fileName={file.Name}
+            className="h-[60vh] min-h-[24rem]"
+            onPageChange={setCurrentPage}
+            renderPageOverlay={renderOverlay}
+            toolbarExtra={
+              <Button type="button" size="sm" variant="outline" className="h-7" onClick={addLocation}>
+                <Plus className="size-3.5" />
+                Add signature box
+              </Button>
             }
-          >
-            <ChevronRight className="size-3.5" />
-          </Button>
-        </div>
-
-        <Button type="button" size="sm" variant="outline" onClick={addLocation}>
-          <Plus className="size-3.5" />
-          Add signature box
-        </Button>
-      </div>
-
-      <div
-        ref={containerRef}
-        data-testid="signature-page"
-        className="relative w-full touch-none select-none overflow-hidden rounded-md border border-border-subtle bg-white shadow-sm"
-        onPointerMove={handlePointerMove}
-        onPointerUp={() => setDrag(null)}
-        onClick={handlePageClick}
-      >
-        <canvas ref={canvasRef} className="block h-auto w-full" />
-
-        {loading ? (
-          <PageLoader
-            label="Loading document…"
-            className="absolute inset-0 min-h-64 bg-white/80 py-0"
           />
-        ) : null}
-
-        {loadError ? (
-          <div className="absolute inset-0 flex min-h-64 items-center justify-center p-6 text-center text-sm text-muted-foreground">
-            {loadError} You can still send the request — positions already
-            added below will be used.
+        ) : viewQuery.isLoading ? (
+          <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
+            Loading document…
           </div>
-        ) : null}
-
-        {markers.map(({ location, index }) => (
-          <div
-            key={index}
-            role="button"
-            aria-label={`Signature box ${index + 1} on page ${location.page}`}
-            className={cn(
-              "absolute flex cursor-grab items-center justify-center gap-1.5 rounded border-2 text-[0.7rem] font-semibold uppercase tracking-wide active:cursor-grabbing",
-              selectedIndex === index
-                ? "border-primary bg-primary/20 text-primary"
-                : "border-sky-600 bg-sky-500/15 text-sky-700"
-            )}
-            style={{
-              left: `${location.x * 100}%`,
-              top: `${location.y * 100}%`,
-              width: `${MARKER_WIDTH_FRACTION * 100}%`,
-              height: `${MARKER_HEIGHT_PX}px`,
-            }}
-            onPointerDown={(event) => handleMarkerPointerDown(event, index)}
-          >
-            <PenLine className="size-3.5" />
-            Signature {index + 1}
-            <button
-              type="button"
-              aria-label={`Remove signature box ${index + 1}`}
-              className="absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                removeLocation(index);
-              }}
-            >
-              <X className="size-3" />
-            </button>
+        ) : (
+          <div className="space-y-3 p-4">
+            <p className="text-sm text-muted-foreground">
+              This document could not be loaded for placement. You can still
+              send the request — boxes added here will be used.
+            </p>
+            <Button type="button" size="sm" variant="outline" onClick={addLocation}>
+              <Plus className="size-3.5" />
+              Add signature box
+            </Button>
           </div>
-        ))}
+        )}
       </div>
 
       <p className="text-[0.7rem] text-muted-foreground">
-        Drag a signature box to exactly where the signer should sign — or
-        click anywhere on the page to place the selected box there. The
-        signed PDF is stamped at these positions.
+        Drag a box to where the signer should sign, or click on a page to put
+        the selected box there. Arrow keys nudge the selected box (Shift for
+        bigger steps). The signed PDF is stamped exactly where the boxes are.
       </p>
 
       {value.length > 0 ? (
@@ -379,7 +357,7 @@ export function SignaturePlacementEditor({
               key={index}
               className={cn(
                 "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs",
-                location.page === page
+                selectedIndex === index
                   ? "bg-primary/10 text-primary"
                   : "bg-muted text-muted-foreground"
               )}
@@ -387,8 +365,8 @@ export function SignaturePlacementEditor({
               <button
                 type="button"
                 onClick={() => {
-                  setPage(location.page);
                   setSelectedIndex(index);
+                  viewerRef.current?.scrollToPage(location.page);
                 }}
               >
                 #{index + 1} · Page {location.page} ·{" "}
@@ -406,7 +384,7 @@ export function SignaturePlacementEditor({
         </ul>
       ) : (
         <p className="rounded-md border border-dashed border-border-subtle px-3 py-2.5 text-[0.75rem] text-muted-foreground">
-          No signature boxes yet — add one and drag it into position.
+          No signature boxes yet — add one, or click where it should go.
         </p>
       )}
     </div>

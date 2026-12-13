@@ -1,0 +1,59 @@
+{
+  "id": "tender",
+  "title": "Tender Autopilot",
+  "route": "/tender",
+  "module": "Tender",
+  "clauses": [],
+  "what": "Import a questionnaire; ALICE drafts every answer from your library and evidence with a confidence score; you review, approve and submit.",
+  "score": "Uses your score and evidence; doesn't change them.",
+  "tabs": {
+    "Inbox": "Active tenders and questionnaires.",
+    "Library": "Reusable answers.",
+    "Evidence": "Files ALICE can cite.",
+    "Facts": "Company facts used in answers.",
+    "Audit log": "Who changed what.",
+    "Settings": "Rules.",
+    "Auditor pack": "Evidence export."
+  },
+  "statuses": {
+    "Draft": "Written by ALICE, not reviewed.",
+    "Accepted": "Reviewed by you.",
+    "Approved": "Signed off for submission."
+  },
+  "tips": [
+    "\"Show me an example\" drafts a sample so you can see how it works."
+  ],
+  "video": "iMS-OS-guide-tender.mp4",
+  "start": {
+    "label": "Import a questionnaire",
+    "target": "tender.import"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "Import a questionnaire; ALICE drafts every answer from your library and evidence with a confidence score; you review, approve and submit."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": []
+    },
+    {
+      "h": "How it scores",
+      "body": "Uses your score and evidence; doesn't change them."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Import a questionnaire",
+        "target": "tender.import"
+      }
+    }
+  ],
+  "howTo": [
+    "Open Tender and press Import questionnaire, or New tender.",
+    "Press Draft all: ALICE writes each answer with a confidence score.",
+    "Edit any answer, then Accept it.",
+    "Approve accepted answers, add pricing, and pass the bid/no-bid gate.",
+    "Submit with the auditor pack attached."
+  ]
+}

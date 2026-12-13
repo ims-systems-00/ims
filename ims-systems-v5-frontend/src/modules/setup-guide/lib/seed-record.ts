@@ -16,6 +16,7 @@ import {
 import { createRisk, listRisks } from "@/modules/risks/api/risks";
 import { createAudit, listAudits } from "@/modules/audits/api/audits";
 import { listFunctionalUnits } from "@/modules/functional-units/api/functional-units";
+import { isComplianceAccessType } from "@/modules/functional-units/types";
 import { isApiClientError } from "@/shared/lib/http/errors";
 
 export type SeededDocument = {
@@ -383,11 +384,16 @@ export async function ensureSetupAudit(input: {
   }
 
   const units = await listFunctionalUnits({ page: 1, pageSize: 20 });
-  const businessUnit = units.items[0];
-  const complianceBody = units.items[1] ?? units.items[0];
+  // A compliance body must be a compliance-type unit, never a business unit (L15).
+  const businessUnit = units.items.find(
+    (unit) => !isComplianceAccessType(unit.accessType)
+  );
+  const complianceBody = units.items.find((unit) =>
+    isComplianceAccessType(unit.accessType)
+  );
   if (!businessUnit || !complianceBody) {
     throw new Error(
-      "Create a functional unit in Setup Guide first — audits need a business unit."
+      "Add a business unit and a compliance body in Setup Guide first — audits need one of each."
     );
   }
 

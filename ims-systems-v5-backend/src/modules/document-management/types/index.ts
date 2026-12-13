@@ -34,6 +34,52 @@ export const DOCUMENT_PURPOSES = [
 ] as const;
 export type DocumentPurpose = (typeof DOCUMENT_PURPOSES)[number];
 
+/**
+ * Controlled purposes: a version is only published once someone has
+ * approved that version. Other purposes may publish on upload.
+ */
+export const APPROVAL_REQUIRED_PURPOSES = [
+  "Policy",
+  "Standard operating procedure",
+  "Process",
+  "Legal",
+] as const satisfies readonly DocumentPurpose[];
+
+export function purposeRequiresApproval(
+  purpose: DocumentPurpose | null | undefined
+): boolean {
+  return (
+    !!purpose &&
+    (APPROVAL_REQUIRED_PURPOSES as readonly string[]).includes(purpose)
+  );
+}
+
+const APPROVAL_PLURALS: Record<DocumentPurpose, string> = {
+  Process: "Processes",
+  "Standard operating procedure": "Procedures",
+  Policy: "Policies",
+  Document: "Documents",
+  Legal: "Legal documents",
+  Miscellaneous: "Documents",
+};
+
+export function DOCUMENT_PURPOSE_APPROVAL_MESSAGE(
+  purpose: DocumentPurpose
+): string {
+  return `${APPROVAL_PLURALS[purpose]} need an approver before they can be published. Choose who should authorise this version.`;
+}
+
+/** This version carries at least one approval and nothing outstanding. */
+export function isVersionApproved(
+  authorisation: ReadonlyArray<{ status: string }> | null | undefined
+): boolean {
+  return (
+    !!authorisation &&
+    authorisation.length > 0 &&
+    authorisation.every((entry) => entry.status === "Approved")
+  );
+}
+
 export const DOCUMENT_NODE_TYPES = ["folder", "document"] as const;
 export type DocumentNodeType = (typeof DOCUMENT_NODE_TYPES)[number];
 
@@ -147,6 +193,87 @@ export function documentToolForToolkit(
   return COMPLIANCE_TOOLKIT_TO_DOCUMENT_TOOL[toolkitId.trim()];
 }
 
+/**
+ * Relyable evidence a controlled document can prove. Only "standing document"
+ * types: periodic evidence (training, inspections, fire tests) comes from the
+ * modules that hold the records. Mirrored in the frontend.
+ */
+export const DOCUMENT_EVIDENCE_TYPES = [
+  "policy.hs",
+  "fire.risk.assessment",
+  "fin.insurance.el",
+  "fin.insurance.pl",
+  "cert.iso9001",
+  "cert.iso14001",
+  "cert.iso45001",
+  "cert.ssip",
+  "cert.cyberessentials",
+  "cert.regulator",
+  "food.hygiene",
+  "fleet.olicence",
+  "asset.loler",
+  "asset.calibration",
+  "supplier.modern-slavery",
+  "infosec.dpo",
+] as const;
+export type DocumentEvidenceKind = (typeof DOCUMENT_EVIDENCE_TYPES)[number];
+
+/** Confirmed as "not evidence", so ALICE stops suggesting a type for it. */
+export const DOCUMENT_EVIDENCE_NONE = "none" as const;
+export const DOCUMENT_EVIDENCE_CHOICES = [
+  ...DOCUMENT_EVIDENCE_TYPES,
+  DOCUMENT_EVIDENCE_NONE,
+] as const;
+export type DocumentEvidenceType = (typeof DOCUMENT_EVIDENCE_CHOICES)[number];
+
+export const DOCUMENT_EVIDENCE_LABELS: Record<DocumentEvidenceType, string> = {
+  "policy.hs": "Health and safety policy",
+  "fire.risk.assessment": "Fire risk assessment",
+  "fin.insurance.el": "Employers' liability insurance",
+  "fin.insurance.pl": "Public liability insurance",
+  "cert.iso9001": "ISO 9001 certificate",
+  "cert.iso14001": "ISO 14001 certificate",
+  "cert.iso45001": "ISO 45001 certificate",
+  "cert.ssip": "SSIP accreditation",
+  "cert.cyberessentials": "Cyber Essentials certificate",
+  "cert.regulator": "Regulator registration",
+  "food.hygiene": "Food hygiene rating / certificate",
+  "fleet.olicence": "Operator licence",
+  "asset.loler": "LOLER examination",
+  "asset.calibration": "Calibration certificate",
+  "supplier.modern-slavery": "Modern slavery statement",
+  "infosec.dpo": "Data protection officer appointment",
+  none: "Not evidence",
+};
+
+export function isDocumentEvidenceKind(
+  value: unknown
+): value is DocumentEvidenceKind {
+  return (
+    typeof value === "string" &&
+    (DOCUMENT_EVIDENCE_TYPES as readonly string[]).includes(value)
+  );
+}
+
+export function isDocumentEvidenceType(
+  value: unknown
+): value is DocumentEvidenceType {
+  return (
+    typeof value === "string" &&
+    (DOCUMENT_EVIDENCE_CHOICES as readonly string[]).includes(value)
+  );
+}
+
+/** ALICE's proposed type, waiting for an admin to confirm or dismiss. */
+export type DocumentEvidenceSuggestion = {
+  type: DocumentEvidenceType;
+  /** 0..1 */
+  confidence: number;
+  reason: string;
+  source: "alice" | "rules";
+  suggestedAt: Date;
+};
+
 /** File metadata produced by File Handler (Name / Key / Bucket). */
 export type DocumentFileMeta = {
   Name: string;
@@ -183,6 +310,8 @@ export type DocumentRepository = {
   updatedBy: string | null;
   updatedOn: Date | null;
   deletedAt: Date | null;
+  /** Who moved it to the bin (null when live). */
+  deletedBy: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -203,6 +332,8 @@ export type DocumentTreeNode = {
   updatedBy: string | null;
   updatedOn: Date | null;
   deletedAt: Date | null;
+  /** Who moved it to the bin (null when live). */
+  deletedBy: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -227,12 +358,62 @@ export type DocumentNodeData = {
   conformance: number;
   threadId: string;
   reviewDate: Date | null;
+  /** R8: when and by whom it was last reviewed with no change. */
+  lastReviewedAt?: Date | null;
+  lastReviewedBy?: string | null;
   /** Set when the file was registered from an operational module upload. */
   sourceModule: DocumentSourceModule | null;
   /** Stable idempotency key, e.g. `supplier:doc:{supplierId}:{docId}`. */
   sourceKey: string | null;
   /** Optional human context (supplier name, asset tag, etc.). */
   sourceLabel: string | null;
+  /** Relyable evidence this document proves; null = not yet classified. */
+  evidenceType: DocumentEvidenceType | null;
+  evidenceSetBy: string | null;
+  evidenceSetAt: Date | null;
+  /** Pending ALICE suggestion (only while evidenceType is null). */
+  evidenceSuggestion: DocumentEvidenceSuggestion | null;
+  /** SHA-256 (hex) of this version's file; null until computed. */
+  checksum: string | null;
+  /** Why this version exists ("Initial version" for the first). */
+  changeNote: string;
+  /** PDF copy of an Office file, for viewing and signing (null = none yet). */
+  rendition: DocumentRendition | null;
+};
+
+export const DOCUMENT_RENDITION_STATUSES = [
+  "pending",
+  "ready",
+  "failed",
+  "not-needed",
+] as const;
+export type DocumentRenditionStatus =
+  (typeof DOCUMENT_RENDITION_STATUSES)[number];
+
+/**
+ * Server-made PDF copy of an Office document (OnlyOffice ConvertService).
+ * Valid only while sourceFileKey matches the document's current file.
+ */
+export type DocumentRendition = {
+  status: DocumentRenditionStatus;
+  /** The PDF copy; null until ready. */
+  storageInfo: DocumentFileMeta | null;
+  /** Storage key of the original this copy was made from. */
+  sourceFileKey: string;
+  /** SHA-256 (hex) of the PDF copy. */
+  checksum: string | null;
+  pageCount: number | null;
+  error: string | null;
+  attempts: number;
+  updatedAt: Date;
+};
+
+/** What clients learn about a document's PDF copy. */
+export type DocumentRenditionState = {
+  /** "unavailable": conversion is not configured on this server. */
+  status: DocumentRenditionStatus | "unavailable";
+  pageCount: number | null;
+  error: string | null;
 };
 
 export type FolderNodeData = {
@@ -307,6 +488,8 @@ export type CreateFileNodeItemInput = {
   applicableModules?: DocumentApplicableModule[];
   complianceTools?: DocumentComplianceTool[];
   reviewDate?: string | null;
+  evidenceType?: DocumentEvidenceType | null;
+  changeNote?: string;
 };
 
 export type CreateFileNodesInput = {
@@ -317,6 +500,37 @@ export type CreateFileNodesInput = {
 export type CreateFileNodesResult = {
   created: DocumentTreeNode[];
   skipped: string[];
+};
+
+/** Binned items can be restored for this many days. */
+export const BIN_RETENTION_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function binCutoff(now: Date = new Date()): Date {
+  return new Date(now.getTime() - BIN_RETENTION_DAYS * DAY_MS);
+}
+
+export function restorableUntil(deletedAt: Date): Date {
+  return new Date(deletedAt.getTime() + BIN_RETENTION_DAYS * DAY_MS);
+}
+
+/** One row of the documents recycle bin (one binning of a document or folder). */
+export type BinnedNodeRow = {
+  /** Node to pass to restore / permanent delete. */
+  id: string;
+  repositoryId: string;
+  repositoryName: string;
+  reference: string;
+  name: string;
+  type: DocumentNodeType;
+  status: DocumentStatus;
+  path: string;
+  /** Versions binned together (a document's whole history). */
+  versions: number;
+  deletedAt: Date;
+  deletedBy: string | null;
+  deletedByName: string;
+  restorableUntil: Date;
 };
 
 export type ListRepoNodesQuery = {
@@ -351,11 +565,15 @@ export type UpdateDocumentNodeInput = {
   applicableModules?: DocumentApplicableModule[];
   complianceTools?: DocumentComplianceTool[];
   reviewDate?: string | null;
+  /** null clears the classification. */
+  evidenceType?: DocumentEvidenceType | null;
 };
 
 export type AddVersionInput = {
   parentNodeId?: string | null;
   storageInfo: DocumentFileMeta;
+  /** Required: what changed in this version. */
+  changeNote: string;
   owners?: string[];
   authorisation?: string[];
 };
@@ -394,6 +612,135 @@ export type DocumentUtilisation = {
 export type DecideAuthorisationInput = {
   status: "Approved" | "Rejected";
   message?: string;
+  /** Asked at publish when the document has no evidence type yet. */
+  evidenceType?: DocumentEvidenceType;
+};
+
+/** "Documents X of N count as evidence" for the overview card. */
+/** A published controlled document whose current version was never approved. */
+export type UnapprovedDocumentRow = {
+  id: string;
+  repositoryId: string;
+  repositoryName: string;
+  reference: string;
+  name: string;
+  path: string;
+  purpose: DocumentPurpose;
+  createdBy: string;
+  createdOn: Date;
+  /** none = no approver ever; pending = asked, not answered; rejected = approver said no. */
+  approval: "none" | "pending" | "rejected";
+  /** Who has been asked and not yet answered (approval = "pending"). */
+  pendingApproverIds: string[];
+  sourceModule: DocumentSourceModule | null;
+};
+
+/** Where an uploaded certificate is filed. */
+export const CERTIFICATE_CATEGORIES = ["company", "training", "equipment"] as const;
+export type CertificateCategory = (typeof CERTIFICATE_CATEGORIES)[number];
+
+/** Module record sourceKey prefix per certificate category. */
+export const CERTIFICATE_SOURCE_PREFIXES: Record<CertificateCategory, string> = {
+  company: "tender:certificate:",
+  training: "training:record:",
+  equipment: "inventory:check:",
+};
+
+/** One certificate across modules (company, training, equipment). */
+export type CertificateDocumentRow = {
+  id: string;
+  repositoryId: string;
+  repositoryName: string;
+  reference: string;
+  name: string;
+  fileName: string;
+  category: CertificateCategory;
+  sourceModule: DocumentSourceModule | null;
+  /** Person, asset or certificate the record is about. */
+  sourceLabel: string | null;
+  /** Folder path inside the module library, e.g. "Certificates". */
+  path: string;
+  evidenceType: DocumentEvidenceKind | null;
+  /** Expiry / renewal date where the module records one. */
+  expires: Date | null;
+  createdBy: string;
+  createdOn: Date;
+};
+
+export type DocumentEvidenceCoverage = {
+  /** Published documents users manage (module-registered files excluded). */
+  total: number;
+  /** Confirmed as a Relyable evidence type. */
+  evidence: number;
+  /** Confirmed as not evidence. */
+  notEvidence: number;
+  /** No type yet and no suggestion. */
+  unclassified: number;
+  /** ALICE suggestion waiting for an admin. */
+  suggested: number;
+  /** Of those, suggestions of a real evidence type (not "none"). */
+  suggestedEvidence: number;
+  byType: Partial<Record<DocumentEvidenceKind, number>>;
+  /** Caller may confirm suggestions (Super Admin / Head of Service). */
+  canConfirm: boolean;
+};
+
+export type ListEvidenceSuggestionsQuery = {
+  page: number;
+  pageSize: number;
+  /** "evidence" = a real type suggested; "none" = suggested not evidence. */
+  kind?: "evidence" | "none";
+};
+
+export type EvidenceSuggestionRow = {
+  id: string;
+  repositoryId: string;
+  repositoryName: string;
+  reference: string;
+  name: string;
+  path: string;
+  purpose: DocumentPurpose;
+  reviewDate: Date | null;
+  suggestion: DocumentEvidenceSuggestion;
+};
+
+export type PaginatedEvidenceSuggestions = {
+  items: EvidenceSuggestionRow[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+};
+
+export type SuggestEvidenceResult = {
+  /** Documents looked at in this run. */
+  scanned: number;
+  /** Got a suggestion (including "none"). */
+  suggested: number;
+  /** Unclassified documents still left after this run. */
+  remaining: number;
+  /** "alice" when the model answered, "rules" when it fell back. */
+  source: "alice" | "rules";
+};
+
+export type ConfirmEvidenceInput = {
+  items: Array<{ nodeId: string; evidenceType: DocumentEvidenceType }>;
+};
+
+/** What ALICE sees about one document. Names only; no file contents. */
+export type EvidenceCandidate = {
+  id: string;
+  name: string;
+  path: string;
+  repositoryName: string;
+  purpose: DocumentPurpose;
+};
+
+export type EvidenceClassification = {
+  id: string;
+  type: DocumentEvidenceType;
+  confidence: number;
+  reason: string;
 };
 
 export type DocumentOverviewCounts = {
@@ -415,6 +762,8 @@ export type RegisterModuleDocumentInput = {
   /** Optional subfolder under the module library (created if missing). */
   folderName?: string | null;
   sourceLabel?: string | null;
+  /** What the file proves, when the module knows (e.g. "cert.iso9001"). */
+  evidenceType?: string | null;
 };
 
 export type RegisterModuleDocumentResult = {
@@ -481,11 +830,45 @@ export type DocumentSignature = {
   jobTitle?: string;
   organisation?: string;
   signedCopy?: SignatureSignedCopy;
+  /** Version (dvID) and stored file key the invitee was asked to sign. */
+  documentVersion: number | null;
+  documentFileKey: string | null;
+  /** Version and file actually signed. */
+  signedDocumentVersion?: number | null;
+  signedDocumentFileKey?: string | null;
+  /** SHA-256 hex of the original bytes signed, and of the stamped copy. */
+  documentHash?: string | null;
+  /**
+   * SHA-256 of the uploaded file. Equals documentHash for PDFs; for Office
+   * files the PDF copy was signed, and this ties it back to the original.
+   */
+  sourceFileHash?: string | null;
+  /** True when an Office file was signed as its server-made PDF copy. */
+  signedFromPdfCopy?: boolean | null;
+  signedCopyHash?: string | null;
+  signer?: SignerEvidence | null;
+  /** "v4" for records imported without version/hash/evidence. */
+  legacySource?: "v4" | null;
   lastOpenedAt: Date | null;
   signedAt: Date | null;
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;
+};
+
+export type SignerEvidence = {
+  method: "account" | "email-link";
+  userId: string | null;
+  email: string | null;
+  name: string;
+  ip: string | null;
+  userAgent: string | null;
+};
+
+/** Request metadata captured with a signature. */
+export type SignatureRequestContext = {
+  ip?: string | null;
+  userAgent?: string | null;
 };
 
 export type InviteSignaturesInput = {
@@ -507,6 +890,8 @@ export type SignDocumentInput = {
 
 export const MAX_REPO_OWNERS = 3;
 export const MAX_DOCUMENT_OWNERS = 5;
+export const MIN_CHANGE_NOTE_LENGTH = 3;
+export const MAX_CHANGE_NOTE_LENGTH = 2000;
 export const MAX_FOLDER_DEPTH = 20;
 export const MAX_SIBLING_NAMES = 100;
 export const MAX_REPO_NAME_LENGTH = 200;
@@ -537,4 +922,76 @@ export type DocumentEditorSession = {
     };
     token: string;
   };
+};
+
+// ---------------------------------------------------------------------------
+// Audit trail (append-only, hash-chained; see lib/audit-chain.ts)
+// ---------------------------------------------------------------------------
+
+export const DOCUMENT_AUDIT_EVENT_LABELS = {
+  uploaded: "Uploaded",
+  published: "Published",
+  version_added: "New version",
+  revision_added: "Revision",
+  authorisation_requested: "Approval requested",
+  authoriser_added: "Approver added",
+  authoriser_removed: "Approver removed",
+  approved: "Approved",
+  rejected: "Rejected",
+  details_updated: "Details updated",
+  reviewed: "Reviewed",
+  compliance_linked: "Compliance linked",
+  compliance_cleared: "Compliance cleared",
+  evidence_type_set: "Evidence type",
+  moved: "Moved",
+  repository_changed: "Repository changed",
+  deleted: "Moved to bin",
+  restored: "Restored",
+  permanently_deleted: "Permanently deleted",
+  shared: "Shared",
+  share_link_opened: "Share link opened",
+  signature_requested: "Signature requested",
+  signature_resent: "Signature request resent",
+  signature_cancelled: "Signature request cancelled",
+  signature_link_opened: "Signing link opened",
+  signed: "Signed",
+  fully_signed: "Fully signed",
+  pdf_copy_created: "PDF copy created",
+  pdf_copy_failed: "PDF copy failed",
+  registered: "Registered",
+  folder_created: "Folder created",
+  folder_updated: "Folder updated",
+  imported: "Imported history",
+} as const;
+
+export type DocumentAuditEventType = keyof typeof DOCUMENT_AUDIT_EVENT_LABELS;
+
+export type DocumentAuditEventView = {
+  id: string;
+  seq: number;
+  type: string;
+  label: string;
+  actor: {
+    kind: "user" | "external" | "system";
+    id: string | null;
+    name: string;
+    email: string | null;
+  };
+  summary: string;
+  documentNodeId: string;
+  occurredAt: Date;
+  hash: string;
+  prevHash: string;
+};
+
+export type DocumentAuditIntegrity =
+  | { status: "empty"; checked: 0 }
+  | { status: "intact"; checked: number }
+  | { status: "broken"; checked: number; brokenAtSeq: number; reason: string };
+
+export type DocumentAuditTrail = {
+  chainKey: string;
+  /** Newest first. */
+  events: DocumentAuditEventView[];
+  integrity: DocumentAuditIntegrity;
 };

@@ -1,4 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
+import {
+  getTenderFlags,
+  listTenderGaps,
+  makeTenderGapTask,
+  runTenderAliceBid,
+  signOffTender,
+  withdrawTenderSignOff,
+} from "../api/tender";
+import type { TenderAliceBidTask } from "../types";
 import {
   acceptTenderAnswer,
   addTenderDocument,
@@ -37,6 +47,7 @@ import {
   parseTenderUpload,
   setTenderAnswer,
   setTenderPricing,
+  releaseTenderSend,
   submitTenderQuestionnaire,
   updateTenderAnswer,
   updateTenderCase,
@@ -48,6 +59,8 @@ import {
   updateTenderService,
   updateTenderSettings,
 } from "../api/tender";
+import { refreshRelyable } from "@/modules/relyable/api/relyable";
+import { relyableKeys } from "@/modules/relyable/hooks/use-relyable";
 import type {
   AddDocumentInput,
   ApproveInput,
@@ -86,6 +99,8 @@ export const tenderKeys = {
   questionnaire: (id: string) =>
     [...tenderKeys.all, "questionnaire", id] as const,
   gate: (id: string) => [...tenderKeys.all, "gate", id] as const,
+  flags: (classic: boolean) => [...tenderKeys.all, "flags", classic] as const,
+  gaps: (id: string) => [...tenderKeys.all, "gaps", id] as const,
 };
 
 const HUB_REFETCH_MS = 20_000;
@@ -308,6 +323,13 @@ export function useDeleteTenderCertificateMutation() {
         queryKey: tenderKeys.certificates(),
       });
       await queryClient.invalidateQueries({ queryKey: tenderKeys.health() });
+      // The certificate no longer counts towards the rating.
+      try {
+        await refreshRelyable();
+        await queryClient.invalidateQueries({ queryKey: relyableKeys.all });
+      } catch {
+        // The certificate is already deleted; the next sync corrects the rating.
+      }
     },
   });
 }
@@ -442,10 +464,8 @@ export function useAddTenderDocumentMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: AddDocumentInput) => addTenderDocument(id, body),
-    onSuccess: async (q) => {
-      await invalidateTender(queryClient, id);
-      queryClient.setQueryData(tenderKeys.questionnaire(id), q);
-    },
+    // Does not return the questionnaire: refetch it.
+    onSuccess: async () => invalidateTender(queryClient, id),
   });
 }
 
@@ -462,10 +482,8 @@ export function useAutoAssessTenderMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => autoAssessTenderRequirements(id),
-    onSuccess: async (q) => {
-      await invalidateTender(queryClient, id);
-      queryClient.setQueryData(tenderKeys.questionnaire(id), q);
-    },
+    // Does not return the questionnaire: refetch it.
+    onSuccess: async () => invalidateTender(queryClient, id),
   });
 }
 
@@ -482,10 +500,8 @@ export function useDraftTenderQuestionnaireMutation(id: string) {
   return useMutation({
     mutationFn: (body: DraftQuestionnaireInput = {}) =>
       draftTenderQuestionnaire(id, body),
-    onSuccess: async (q) => {
-      await invalidateTender(queryClient, id);
-      queryClient.setQueryData(tenderKeys.questionnaire(id), q);
-    },
+    // Does not return the questionnaire: refetch it.
+    onSuccess: async () => invalidateTender(queryClient, id),
   });
 }
 
@@ -510,10 +526,16 @@ export function useApproveTenderAnswersMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: ApproveInput = {}) => approveTenderAnswers(id, body),
-    onSuccess: async (q) => {
-      await invalidateTender(queryClient, id);
-      queryClient.setQueryData(tenderKeys.questionnaire(id), q);
-    },
+    // Does not return the questionnaire: refetch it.
+    onSuccess: async () => invalidateTender(queryClient, id),
+  });
+}
+
+export function useReleaseTenderSendMutation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => releaseTenderSend(id),
+    onSettled: async () => invalidateTender(queryClient, id),
   });
 }
 
@@ -536,4 +558,61 @@ export function useMarkTenderSubmittedMutation(id: string) {
       queryClient.setQueryData(tenderKeys.questionnaire(id), q);
     },
   });
+}
+
+/* ---------------- Tender v2 (N4) ---------------- */
+
+/**
+ * Whether this organisation sees Tender v2. `?classic=1` or the server's
+ * kill switch hide it; a failed flags call means classic, never a broken page.
+ */
+export function useTenderFlags(): { v2: boolean; loading: boolean } {
+  const [searchParams] = useSearchParams();
+  const classic = searchParams.get("classic") === "1";
+  const query = useQuery({
+    queryKey: tenderKeys.flags(classic),
+    queryFn: () => getTenderFlags({ classic }),
+    staleTime: 60_000,
+    retry: false,
+  });
+  return { v2: !classic && query.data?.tender_v2 === true, loading: query.isLoading };
+}
+
+export function useTenderGapsQuery(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: tenderKeys.gaps(id),
+    queryFn: () => listTenderGaps(id),
+    enabled: enabled && Boolean(id),
+  });
+}
+
+export function useSignOffTenderMutation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { note?: string } = {}) => signOffTender(id, body),
+    onSuccess: async () => invalidateTender(queryClient, id),
+  });
+}
+
+export function useWithdrawTenderSignOffMutation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => withdrawTenderSignOff(id),
+    onSuccess: async () => invalidateTender(queryClient, id),
+  });
+}
+
+export function useMakeTenderGapTaskMutation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { key: string; assigneeId?: string | null }) => makeTenderGapTask(id, body),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: tenderKeys.gaps(id) });
+      await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    },
+  });
+}
+
+export function useTenderAliceBidMutation<K extends TenderAliceBidTask>(id: string, task: K) {
+  return useMutation({ mutationFn: () => runTenderAliceBid(id, task) });
 }

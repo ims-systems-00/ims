@@ -297,6 +297,20 @@ export function createManagementReviewService(
       return review;
     },
 
+    /** Counts for the sidebar, inside the caller's list scope. */
+    async navFacts(
+      identity: SecurityIdentity | null | undefined,
+      today: Date
+    ) {
+      const actor = requireOrgIdentity(identity);
+      await assertAllowed(actor.identity, "read");
+      const scope = await listScope.resolveScope({
+        organizationId: actor.organizationId,
+        subjectId: actor.identity.subjectId,
+      });
+      return repository.navFacts(actor.organizationId, scope, today);
+    },
+
     async stats(
       identity: SecurityIdentity | null | undefined
     ): Promise<ManagementReviewStats> {

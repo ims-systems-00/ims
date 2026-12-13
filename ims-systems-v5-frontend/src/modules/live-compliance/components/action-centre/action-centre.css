@@ -1,0 +1,267 @@
+/*
+ * Action Centre v2. Same visual language as the "what this did" popup
+ * (shared/components/action-outcome): a soft tinted header, a calm body and a
+ * muted footer bar. Colours come from theme tokens, so every preset and
+ * light/dark mode works. Reduced motion keeps everything, minus the movement.
+ */
+
+/* ------------------------------------------------------------------ shell */
+.acx-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: min(90vh, 48rem);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  box-shadow:
+    0 28px 70px -24px color-mix(in srgb, var(--foreground) 38%, transparent),
+    0 8px 24px -12px rgb(0 0 0 / 0.2);
+}
+.acx-shell:focus {
+  outline: none;
+}
+.acx-head {
+  --acx-c: var(--primary);
+  flex: none;
+  padding: 1.25rem 3.25rem 1rem 1.5rem;
+  background: radial-gradient(
+    140% 120% at 0% 0%,
+    color-mix(in srgb, var(--acx-c) 9%, transparent) 0%,
+    transparent 62%
+  );
+}
+.acx-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Fix view body: no bottom padding when the fixer's footer closes it. */
+.acx-fix-body:not(:has(.acx-fix-foot)) {
+  padding-bottom: 1.25rem;
+}
+.acx-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem 0.75rem 1.5rem;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 55%, var(--surface-elevated));
+}
+/* The guided fixers' footer becomes the dialog footer and stays in view. */
+.acx-fix-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 1.25rem -1.5rem 0;
+  padding: 0.75rem 1.25rem 0.75rem 1.5rem;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 55%, var(--surface-elevated));
+}
+
+.acx-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.acx-title {
+  font-size: 1.1875rem;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  color: var(--foreground);
+}
+
+/* ------------------------------------------------------------ issue rows */
+.acx-issue {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  column-gap: 0.875rem;
+  padding: 0.875rem 1.5rem 1rem;
+  transition: background-color 0.15s ease-out;
+  animation: acx-rise 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation-delay: calc(var(--acx-i, 0) * 70ms + 80ms);
+}
+.acx-issue + .acx-issue {
+  border-top: 1px solid var(--border-subtle);
+}
+.acx-issue:hover {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+.acx-tile {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border-radius: 0.625rem;
+}
+.acx-ignored {
+  display: flex;
+  gap: 0.4rem;
+  align-items: flex-start;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--foreground) 82%, transparent);
+  background: color-mix(in srgb, var(--warning) 9%, transparent);
+}
+
+/* ------------------------------------------------------------ impact view */
+.acx-hero {
+  --acx-c: var(--success);
+  --acx-c-fg: var(--success-foreground);
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 1.75rem 1.75rem 1.125rem;
+  text-align: center;
+  background: radial-gradient(
+    120% 90% at 50% 0%,
+    color-mix(in srgb, var(--acx-c) 15%, transparent) 0%,
+    transparent 70%
+  );
+}
+.acx-hero[data-tone="progress"] {
+  --acx-c: var(--primary);
+  --acx-c-fg: var(--primary-foreground);
+}
+.acx-hero[data-tone="neutral"] {
+  --acx-c: var(--muted-foreground);
+  --acx-c-fg: var(--background);
+}
+.acx-seal {
+  position: relative;
+  display: grid;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 0.625rem;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--acx-c-fg);
+  background: var(--acx-c);
+  box-shadow:
+    0 10px 24px -8px color-mix(in srgb, var(--acx-c) 70%, transparent),
+    inset 0 -3px 0 rgb(0 0 0 / 0.12);
+  animation: acx-pop 0.55s 0.05s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.acx-seal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--acx-c);
+  opacity: 0;
+  animation: acx-ripple 1.2s 0.3s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.acx-seal path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: acx-draw 0.4s 0.35s ease-out forwards;
+}
+.acx-section {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+/* Readiness gain: the part that was already there, then the gain growing in. */
+.acx-gain-track {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted-foreground) 15%, transparent);
+}
+.acx-gain-base,
+.acx-gain-delta {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.acx-gain-base {
+  left: 0;
+  border-radius: 999px 0 0 999px;
+  background: color-mix(in srgb, var(--foreground) 38%, transparent);
+}
+.acx-gain-delta {
+  min-width: 6px;
+  border-radius: 0 999px 999px 0;
+  background: var(--success);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--success) 70%, transparent);
+  transform-origin: left;
+  animation: acx-grow 0.7s 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* -------------------------------------------------------------- entrances */
+.acx-view {
+  animation: acx-fade 0.22s ease-out both;
+}
+.acx-rise {
+  animation: acx-rise 0.4s ease-out both;
+}
+.acx-pill {
+  animation: acx-pill-in 0.35s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.acx-watch-dot {
+  animation: acx-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes acx-rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes acx-fade {
+  from { opacity: 0; transform: translateX(6px); }
+}
+@keyframes acx-grow {
+  from { transform: scaleX(0); }
+}
+@keyframes acx-pop {
+  0% { transform: scale(0) rotate(-25deg); }
+  70% { transform: scale(1.08) rotate(4deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes acx-ripple {
+  0% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+@keyframes acx-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes acx-pill-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+}
+@keyframes acx-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acx-issue,
+  .acx-view,
+  .acx-rise,
+  .acx-seal,
+  .acx-seal::before,
+  .acx-seal path,
+  .acx-gain-delta,
+  .acx-pill,
+  .acx-watch-dot {
+    animation: none;
+  }
+  .acx-seal path {
+    stroke-dashoffset: 0;
+  }
+}

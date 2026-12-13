@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { Archive, Loader2, Pencil } from "lucide-react";
 import { AppSheet } from "@/shared/components/app-sheet";
 import { FormField, FormSection } from "@/shared/components/form-field";
@@ -50,6 +51,7 @@ export function TrainingCourseSheet({
 
   const all = compsQuery.data ?? [];
   const course = all.find((c) => c.id === courseId) ?? null;
+  const action = useSheetAction();
 
   useEffect(() => {
     if (!open) return;
@@ -100,12 +102,24 @@ export function TrainingCourseSheet({
       provider: parsed.data.provider || undefined,
       covers: coversList,
     };
+    if (mode === "create") {
+      await action.run("training.course.create", {
+        save: () => createMutation.mutateAsync(body),
+        record: {
+          name: body.name,
+          validity:
+            body.months === 0
+              ? "It does not expire once someone is competent"
+              : `It needs renewing: ${formatInterval(body.months).toLowerCase()}`,
+          evidence: body.evidence.toLowerCase(),
+        },
+        close: () => onOpenChange(false),
+        errorMessage: "Unable to save course",
+      });
+      return;
+    }
     try {
-      if (mode === "create") {
-        await createMutation.mutateAsync(body);
-        notify.success("Course created");
-        onOpenChange(false);
-      } else if (courseId) {
+      if (courseId) {
         await updateMutation.mutateAsync({ id: courseId, body });
         notify.success("Course updated");
         onModeChange("view");
@@ -117,19 +131,14 @@ export function TrainingCourseSheet({
 
   async function handleArchive() {
     if (!course) return;
-    if (
-      !window.confirm(
-        `Archive "${course.name}"? It leaves the matrix and roles; records are kept.`
-      )
-    )
-      return;
-    try {
-      await archiveMutation.mutateAsync(course.id);
-      notify.success("Archived");
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to archive");
-    }
+    // The registry asks first ("Archive X? It leaves the matrix and roles…").
+    await action.run("training.course.archive", {
+      save: () => archiveMutation.mutateAsync(course.id),
+      record: { name: `"${course.name}"` },
+      subtitle: course.name,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to archive",
+    });
   }
 
   const pending =

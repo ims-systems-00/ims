@@ -37,15 +37,16 @@ function renderPage() {
 
 describe("ReportBugPage", () => {
   it("is linked from the sidebar navigation", () => {
-    const workspace = navigationSections.find((s) => s.id === "workspace");
-    const item = workspace?.items.find((entry) => entry.id === "report-bug");
+    const item = navigationSections
+      .flatMap((s) => s.items)
+      .find((entry) => entry.id === "report-bug");
     expect(item).toMatchObject({
-      label: "Report Bug",
+      label: "Contact Us",
       href: "/report-bug",
     });
     expect(breadcrumbsForPath("/report-bug", navigationSections)).toEqual([
       { label: "Dashboard", href: "/" },
-      { label: "Report Bug", href: "/report-bug" },
+      { label: "Contact Us", href: "/report-bug" },
     ]);
   });
 
@@ -73,7 +74,7 @@ describe("ReportBugPage", () => {
       "Opening Live Dashboard shows an empty chart panel."
     );
     await user.click(
-      screen.getByRole("button", { name: /submit report/i })
+      screen.getByRole("button", { name: /send message/i })
     );
 
     await waitFor(() => {

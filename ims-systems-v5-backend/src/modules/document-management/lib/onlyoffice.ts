@@ -99,6 +99,8 @@ export type OnlyOfficeRuntimeConfig = {
   publicUrl: string;
   jwtSecret: string;
   callbackBaseUrl: string;
+  /** Base the API calls itself (conversion); falls back to publicUrl. */
+  internalUrl?: string;
 };
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "0.0.0.0"]);

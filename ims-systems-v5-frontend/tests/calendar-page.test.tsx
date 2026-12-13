@@ -72,7 +72,7 @@ function renderCalendar(initial = "/calendar") {
 
 describe("Calendar page", () => {
   it("includes Calendar in navigation", () => {
-    const calendar = navigationSections[0]!.items.find(
+    const calendar = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "calendar"
     );
     expect(calendar?.href).toBe("/calendar");

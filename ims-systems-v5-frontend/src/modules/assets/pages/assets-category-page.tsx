@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { QueryErrorState } from "@/shared/components/query-error-state";
 import { useSearchParams } from "react-router-dom";
 import { Eye, Loader2, Package, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
@@ -211,7 +212,7 @@ export function AssetsCategoryPage({ category }: AssetsCategoryPageProps) {
       ) : null}
 
       {listQuery.isError ? (
-        <ErrorState error={listQuery.error} label={meta.label} />
+        <ErrorState error={listQuery.error} label={meta.label} onRetry={() => listQuery.refetch()} retrying={listQuery.isFetching} />
       ) : null}
 
       {listQuery.isSuccess && listQuery.data.total === 0 ? (
@@ -425,9 +426,13 @@ function rowCells(category: AssetCategory, asset: AnyAsset): ReactNode[] {
 function ErrorState({
   error,
   label,
+  onRetry,
+  retrying,
 }: {
   error: unknown;
   label: string;
+  onRetry: () => unknown;
+  retrying: boolean;
 }) {
   if (isApiClientError(error)) {
     if (error.code === "FORBIDDEN" || error.status === 403) {
@@ -437,15 +442,13 @@ function ErrorState({
         </p>
       );
     }
-    return (
-      <p className="ims-alert ims-alert-error" role="alert">
-        {error.message}
-      </p>
-    );
   }
   return (
-    <p className="ims-alert ims-alert-error" role="alert">
-      Unable to load {label.toLowerCase()} assets.
-    </p>
+    <QueryErrorState
+      what={`${label.toLowerCase()} assets`}
+      error={error}
+      onRetry={onRetry}
+      retrying={retrying}
+    />
   );
 }

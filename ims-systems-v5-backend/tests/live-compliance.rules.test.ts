@@ -24,6 +24,7 @@ function northfield(overrides: Partial<ComplianceSnapshot> = {}): ComplianceSnap
     training: {
       tracked: true,
       peopleCount: 4,
+      setUp: true,
       gaps: [
         {
           personId: "p1",
@@ -149,20 +150,37 @@ describe("live compliance clause rules", () => {
     expect(r.due).toBe("2026-11-29");
   });
 
-  it("7.2 lapses once the expiry passes, and recovers when a refresher is booked", () => {
+  it("7.2 lapses once the expiry passes, and stays lapsed when a refresher is booked (L4)", () => {
     const later = northfield({ today: "2026-12-02" });
     later.training.gaps[0]!.state = "over";
     expect(status(later, "ISO 9001|7.2")!.status).toBe("lapsed");
     later.training.gaps[0]!.booked = true;
+    later.training.gaps[0]!.bookedFor = "2026-12-09";
     const booked = status(later, "ISO 9001|7.2")!;
-    expect(booked.status).toBe("risk");
-    expect(booked.detail).toContain("refresher booked");
+    expect(booked.status).toBe("lapsed");
+    expect(booked.detail).toContain("refresher booked for 9 Dec 2026");
+  });
+
+  it("7.2 treats a booking that is still coming as covering an expiry that is only due soon", () => {
+    const s = northfield();
+    s.training.gaps = [{ ...s.training.gaps[0]!, state: "soon", next: addDaysIso(s.today, 10), booked: true, bookedFor: addDaysIso(s.today, 3) }];
+    expect(status(s, "ISO 9001|7.2")!.status).not.toBe("risk");
+    // The booked date passes with no result: at risk again.
+    s.training.gaps[0]!.bookedFor = addDaysIso(s.today, -1);
+    expect(status(s, "ISO 9001|7.2")!.status).toBe("risk");
   });
 
   it("7.2 is sustained when there are no gaps", () => {
     const s = northfield();
     s.training.gaps = [];
     expect(status(s, "ISO 9001|7.2")!.status).toBe("sus");
+  });
+
+  it("7.2 cannot be sustained before roles and competencies are set up", () => {
+    const s = northfield();
+    s.training.gaps = [];
+    s.training.setUp = false;
+    expect(status(s, "ISO 9001|7.2")!.status).toBe("not");
   });
 
   it("7.3 Awareness is at risk below 95% acknowledgement", () => {
@@ -291,7 +309,9 @@ describe("live compliance advice", () => {
   it("raises high severity for overdue calibration and asks to record the check", () => {
     const item = buildAdvice(northfield()).find((a) => a.module === "inventory" && a.clause === "7.1.5")!;
     expect(item.severity).toBe("high");
-    expect(item.action).toMatchObject({ type: "navigate", href: "/inventory?asset=tw2&tab=checks" });
+    // Opens the form on the overdue check itself (L3).
+    expect(item.action).toMatchObject({ type: "navigate" });
+    expect((item.action as { href: string }).href).toMatch(/^\/inventory\?asset=tw2&tab=checks&check=Calibration$/);
   });
 
   it("offers one-click commands where no extra input is needed", () => {
@@ -312,10 +332,24 @@ describe("live compliance advice", () => {
     expect(advice.some((a) => a.clause === "9.1.2" || a.clause === "6.1.3")).toBe(false);
   });
 
-  it("does not suggest a refresher already booked", () => {
+  it("keeps a booked refresher in the brief as Record result until a Pass is recorded (L4)", () => {
     const s = northfield();
     s.training.gaps[0]!.booked = true;
-    expect(buildAdvice(s).some((a) => a.id === "tr-p1-cscs")).toBe(false);
+    s.training.gaps[0]!.bookedFor = addDaysIso(s.today, 5);
+    const item = buildAdvice(s).find((a) => a.id === "tr-p1-cscs");
+    expect(item).toBeDefined();
+    expect(item!.title).toMatch(/booked for/);
+    expect(item!.action).toMatchObject({ label: "Record result" });
+    expect((item!.action as { href: string }).href).toContain("record=cscs");
+  });
+
+  it("says no result was recorded once the booked date passes", () => {
+    const s = northfield();
+    s.training.gaps[0]!.booked = true;
+    s.training.gaps[0]!.bookedFor = addDaysIso(s.today, -2);
+    const item = buildAdvice(s).find((a) => a.id === "tr-p1-cscs")!;
+    expect(item.title).toMatch(/no result recorded/);
+    expect(item.severity).toBe("high");
   });
 
   it("stops warning about expiries further than 30 days out", () => {

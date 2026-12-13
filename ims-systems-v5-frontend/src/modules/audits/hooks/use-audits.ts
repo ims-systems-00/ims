@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { registerMetricSource } from "@/shared/lib/metrics";
+import type { AuditStats } from "../types";
 import {
   addEmbeddedRisk,
   addIdentification,
@@ -31,7 +33,6 @@ import type {
   UpdateAuditInput,
   UpdateEmbeddedRiskInput,
   UpdateIdentificationInput,
-  SetFindingStatusInput,
   UpdateOfiInput,
 } from "../types";
 
@@ -44,18 +45,32 @@ export const auditKeys = {
   stats: (type?: string) => [...auditKeys.all, "stats", type ?? "all"] as const,
 };
 
+// Starts the refetches without waiting (L20): the save resolves as soon as
+// the server confirms, so panels close at once.
 async function invalidateAuditQueries(
   queryClient: ReturnType<typeof useQueryClient>,
   id?: string
 ) {
-  await queryClient.invalidateQueries({ queryKey: auditKeys.lists() });
-  await queryClient.invalidateQueries({ queryKey: [...auditKeys.all, "stats"] });
+  void queryClient.invalidateQueries({ queryKey: auditKeys.lists() });
+  void queryClient.invalidateQueries({ queryKey: [...auditKeys.all, "stats"] });
   // Audits and findings drive live ISO clause health (9.2 / 10.2).
-  await queryClient.invalidateQueries({ queryKey: ["live-compliance"] });
+  void queryClient.invalidateQueries({ queryKey: ["live-compliance"] });
   if (id) {
-    await queryClient.invalidateQueries({ queryKey: auditKeys.detail(id) });
+    void queryClient.invalidateQueries({ queryKey: auditKeys.detail(id) });
   }
 }
+
+
+// N2: the numbers on this module's tiles, for "Open 30 → 31" after an action.
+registerMetricSource("audits", {
+  queryKey: auditKeys.stats("Internal"),
+  fetch: () => getAuditStats("Internal"),
+  read: (data) => {
+    const s = data as AuditStats;
+    return { total: s.total, scheduled: s.scheduled, upcoming: s.upcoming, overdue: s.overdue, needsDate: s.needsDate, completed: s.completed };
+  },
+  labels: { total: "Total", scheduled: "Scheduled", upcoming: "Upcoming", overdue: "Overdue", needsDate: "Needs a date", completed: "Completed" },
+});
 
 export function useAuditsQuery(params: ListAuditsParams) {
   return useQuery({
@@ -153,14 +168,10 @@ export function useIdentificationMutations(auditId: string) {
         removeIdentification(auditId, identificationId),
       onSuccess: invalidate,
     }),
-    setStatus: useMutation({
-      mutationFn: ({
-        identificationId,
-        body,
-      }: {
-        identificationId: string;
-        body: SetFindingStatusInput;
-      }) => setFindingStatus(auditId, identificationId, body),
+    /** Close a finding with the corrective action / evidence note. */
+    close: useMutation({
+      mutationFn: ({ identificationId, closureNote }: { identificationId: string; closureNote: string }) =>
+        setFindingStatus(auditId, identificationId, { status: "closed", closureNote }),
       onSuccess: invalidate,
     }),
   };

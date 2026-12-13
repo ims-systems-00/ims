@@ -43,7 +43,8 @@ export function useUnsentCountQuery() {
 
 export function useNotificationsInfiniteQuery(
   params: Omit<ListNotificationsParams, "page"> = {},
-  enabled = true
+  enabled = true,
+  options: { refetchInterval?: number } = {}
 ) {
   const pageSize = params.pageSize ?? DEFAULT_PAGE_SIZE;
   return useInfiniteQuery({
@@ -54,7 +55,23 @@ export function useNotificationsInfiniteQuery(
     getNextPageParam: (last) =>
       last.page < last.totalPages ? last.page + 1 : undefined,
     enabled,
+    ...(options.refetchInterval ? { refetchInterval: options.refetchInterval } : {}),
   });
+}
+
+/** The drawer's list. The bell reads the same cached query (L26). */
+export const DRAWER_LIST_PARAMS = { pageSize: 10, sortDir: "desc" } as const;
+
+/**
+ * L26 (release 4 Dec 2026: badge "2 new", list empty): the badge count comes
+ * from the very request that fills the drawer, so they cannot disagree.
+ */
+export function useNotificationBadge(): { count: number; unread: number; loaded: boolean } {
+  const query = useNotificationsInfiniteQuery(DRAWER_LIST_PARAMS, true, {
+    refetchInterval: 30_000,
+  });
+  const first = query.data?.pages[0];
+  return { count: first?.unsent ?? 0, unread: first?.unread ?? 0, loaded: first !== undefined };
 }
 
 export function useMarkAllSentMutation() {

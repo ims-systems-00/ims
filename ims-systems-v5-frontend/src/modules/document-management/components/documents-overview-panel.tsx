@@ -14,8 +14,10 @@ import {
   Shuffle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { EmptyState } from "@/shared/components/empty-state";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { Button } from "@/shared/components/ui/button";
 import { getActiveOrganisationId } from "@/shared/lib/active-organisation";
 import { notify } from "@/shared/lib/toast";
@@ -32,6 +34,11 @@ import {
   type DocumentSourceModule,
 } from "../types";
 import { useDocumentsUiStore } from "../store/use-documents-ui-store";
+import { CertificateUploadCard } from "./certificate-upload-card";
+import { CertificateUploadDialog } from "./certificate-upload-dialog";
+import { CertificatesSummaryCard } from "./certificates-summary-card";
+import { EvidenceCoverageCard } from "./evidence-coverage-card";
+import { UnapprovedDocumentsCard } from "./unapproved-documents-card";
 import { FileTypeIcon } from "./file-type-icon";
 import { PageLoader } from "@/shared/components/ims-loader";
 
@@ -99,7 +106,18 @@ const SOURCE_MODULE_META: Record<
 
 const EMPTY_PINNED: never[] = [];
 
+/** The dialog sits outside the body so a refetch cannot unmount it mid-upload. */
 export function DocumentsOverviewPanel() {
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <OverviewBody onAddCertificate={() => setAdding(true)} />
+      <CertificateUploadDialog open={adding} onOpenChange={setAdding} />
+    </>
+  );
+}
+
+function OverviewBody({ onAddCertificate }: { onAddCertificate: () => void }) {
   const overviewQuery = useDocumentOverviewQuery();
   const setTab = useDocumentsUiStore((state) => state.setTab);
   const navigate = useNavigate();
@@ -125,6 +143,19 @@ export function DocumentsOverviewPanel() {
   }
 
   const data = overviewQuery.data!;
+
+  if (data.total === 0 && pinnedFolders.length === 0) {
+    return (
+      <div className="space-y-6">
+        <CertificateUploadCard onAdd={onAddCertificate} />
+        <CertificatesSummaryCard />
+        <ModuleEmptyState
+          module="documents"
+          onPrimary={() => setTab("repositories")}
+        />
+      </div>
+    );
+  }
   const bySourceModule = data.bySourceModule ?? {
     training: 0,
     inventory: 0,
@@ -146,39 +177,46 @@ export function DocumentsOverviewPanel() {
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-xl border border-border-subtle bg-gradient-to-br from-primary/[0.07] via-surface to-surface px-5 py-5 sm:px-6 sm:py-6">
-        <div className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-primary/10 blur-2xl" />
-        <div className="pointer-events-none absolute -bottom-16 left-1/3 size-44 rounded-full bg-info/10 blur-3xl" />
+      <div className="grid items-stretch gap-4 lg:grid-cols-2">
+        <section className="relative overflow-hidden rounded-xl border border-border-subtle bg-gradient-to-br from-primary/[0.07] via-surface to-surface px-5 py-5 sm:px-6 sm:py-6">
+          <div className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-primary/10 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-16 left-1/3 size-44 rounded-full bg-info/10 blur-3xl" />
 
-        <div className="relative flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0 space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border-subtle/80 bg-surface/80 px-2.5 py-1 text-[0.6875rem] font-medium text-muted-foreground backdrop-blur">
-              <FileStack className="size-3.5 text-primary" />
-              Controlled library
-            </div>
-            <div>
-              <p className="text-[0.75rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                Published documents
+          <div className="relative flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0 space-y-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-border-subtle/80 bg-surface/80 px-2.5 py-1 text-[0.6875rem] font-medium text-muted-foreground backdrop-blur">
+                <FileStack className="size-3.5 text-primary" />
+                Controlled library
+              </div>
+              <div>
+                <p className="text-[0.75rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                  Published documents
+                </p>
+                <p className="mt-1 text-4xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {data.total}
+                </p>
+              </div>
+              <p className="max-w-xl text-[0.8125rem] leading-relaxed text-muted-foreground">
+                Organisation-wide published files by purpose, plus evidence and
+                certificates uploaded from Training, Inventory, Supplier and
+                Tender — each opens as a controlled document.
               </p>
-              <p className="mt-1 text-4xl font-semibold tracking-tight text-foreground tabular-nums">
-                {data.total}
-              </p>
             </div>
-            <p className="max-w-xl text-[0.8125rem] leading-relaxed text-muted-foreground">
-              Organisation-wide published files by purpose, plus evidence and
-              certificates uploaded from Training, Inventory, Supplier and
-              Tender — each opens as a controlled document.
-            </p>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setTab("repositories")}
+            >
+              Browse repositories
+            </Button>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setTab("repositories")}
-          >
-            Browse repositories
-          </Button>
-        </div>
-      </section>
+        </section>
+        <CertificateUploadCard onAdd={onAddCertificate} />
+      </div>
+
+      <CertificatesSummaryCard />
+
+      <EvidenceCoverageCard />
 
       <section className="space-y-3">
         <div className="flex items-end justify-between gap-3">
@@ -389,6 +427,9 @@ export function DocumentsOverviewPanel() {
           </div>
         ) : null}
       </section>
+
+      {/* R10: controlled documents live without an approval of their version. */}
+      <UnapprovedDocumentsCard />
     </div>
   );
 }

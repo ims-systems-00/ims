@@ -38,7 +38,7 @@ export function getCurrentUser(): Promise<UserWithMembership> {
 }
 
 /**
- * Self-service / authorised profile update (first/last name).
+ * Self-service / authorised profile update (first/last name, phone).
  * PATCH /users/:id
  */
 export function updateUserProfile(
@@ -76,6 +76,20 @@ export function updateUserEmployment(
   return apiRequest<UserWithMembership>(`/users/${id}/employment`, {
     method: "PUT",
     body,
+  });
+}
+
+/**
+ * Grant / extend / end temporary organisation access (External roles).
+ * PUT /users/:id/access-period — `null` makes access permanent.
+ */
+export function setUserAccessPeriod(
+  id: string,
+  accessExpiresAt: string | null
+): Promise<UserWithMembership> {
+  return apiRequest<UserWithMembership>(`/users/${id}/access-period`, {
+    method: "PUT",
+    body: { accessExpiresAt },
   });
 }
 

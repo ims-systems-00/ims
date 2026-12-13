@@ -22,7 +22,13 @@ import {
   type ThemeColors,
 } from "@/shared/theme";
 
-export function ThemeSelector() {
+type ThemeSelectorProps = {
+  /** Controlled: no trigger is rendered (opened from a menu). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+};
+
+export function ThemeSelector({ open: controlled, onOpenChange }: ThemeSelectorProps = {}) {
   const {
     themeId,
     brandColors,
@@ -30,7 +36,9 @@ export function ThemeSelector() {
     setCustomColors,
     themes,
   } = useTheme();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlled ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [draft, setDraft] = useState<ThemeColors>(brandColors);
   const [hexDrafts, setHexDrafts] = useState<ThemeColors>(brandColors);
   const [hexError, setHexError] = useState<string | undefined>();
@@ -97,18 +105,23 @@ export function ThemeSelector() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Choose color theme"
-        >
-          <Palette className="size-4" />
-        </Button>
-      </DialogTrigger>
+      {controlled === undefined ? (
+        <DialogTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Choose color theme"
+          >
+            <Palette className="size-4" />
+          </Button>
+        </DialogTrigger>
+      ) : null}
 
-      <DialogContent className="max-w-lg gap-5" showClose>
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] max-w-lg gap-5 overflow-y-auto p-4 sm:p-5"
+        showClose
+      >
         <DialogHeader>
           <DialogTitle>Colour theme</DialogTitle>
           <DialogDescription>
@@ -210,46 +223,49 @@ export function ThemeSelector() {
           </div>
 
           <div className="space-y-3 rounded-md border border-border bg-surface px-3 py-3">
-            {THEME_COLOR_FIELDS.map(({ key, label }) => (
-              <div key={key} className="flex items-end gap-3">
-                <FormField label={label} className="w-auto">
-                  <input
-                    type="color"
-                    value={draft[key].toLowerCase()}
-                    aria-label={`${label} colour picker`}
-                    className="h-9 w-12 cursor-pointer rounded-sm border border-border bg-transparent p-0.5"
-                    onChange={(event) => updateField(key, event.target.value)}
-                  />
-                </FormField>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {THEME_COLOR_FIELDS.map(({ key, label }) => (
                 <FormField
-                  label="Hex"
-                  className="min-w-0 flex-1"
+                  key={key}
+                  label={label}
+                  htmlFor={`theme-hex-${key}`}
+                  className="min-w-0"
                   error={key === "primary" ? hexError : undefined}
                 >
-                  <input
-                    type="text"
-                    inputMode="text"
-                    spellCheck={false}
-                    autoComplete="off"
-                    maxLength={7}
-                    placeholder="#0040A3"
-                    aria-label={`${label} hex code`}
-                    className="ims-field font-mono uppercase"
-                    value={hexDrafts[key]}
-                    onChange={(event) =>
-                      handleHexInput(key, event.target.value)
-                    }
-                    onBlur={() => handleHexBlur(key)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        handleHexBlur(key);
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={draft[key].toLowerCase()}
+                      aria-label={`${label} colour picker`}
+                      className="h-9 w-12 shrink-0 cursor-pointer rounded-sm border border-border bg-transparent p-0.5"
+                      onChange={(event) => updateField(key, event.target.value)}
+                    />
+                    <input
+                      id={`theme-hex-${key}`}
+                      type="text"
+                      inputMode="text"
+                      spellCheck={false}
+                      autoComplete="off"
+                      maxLength={7}
+                      placeholder="#0040A3"
+                      aria-label={`${label} hex code`}
+                      className="ims-field min-w-0 flex-1 font-mono uppercase"
+                      value={hexDrafts[key]}
+                      onChange={(event) =>
+                        handleHexInput(key, event.target.value)
                       }
-                    }}
-                  />
+                      onBlur={() => handleHexBlur(key)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          handleHexBlur(key);
+                        }
+                      }}
+                    />
+                  </div>
                 </FormField>
-              </div>
-            ))}
+              ))}
+            </div>
             <p className="text-[0.75rem] leading-relaxed text-muted-foreground">
               Primary drives buttons and active menu items. Primary dark is the
               sidebar. Light / extra-light soft surfaces match V4.

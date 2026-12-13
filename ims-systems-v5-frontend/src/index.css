@@ -99,8 +99,8 @@
   --radius-lg-token: 0.5rem;
   --radius-xl-token: 0.75rem;
   --radius: 0.375rem;
-  --sidebar-width: 15rem;
-  --sidebar-width-collapsed: 3.75rem;
+  --sidebar-width: 19rem;
+  --sidebar-width-collapsed: 5.75rem;
   --navbar-height: 3.25rem;
   --control-height: 2.25rem;
   --control-height-sm: 2rem;
@@ -580,4 +580,9 @@
   float: left;
   height: 0;
   pointer-events: none;
+}
+
+/* Whole date/time field opens the picker (see main.tsx). */
+input:is([type="date"], [type="datetime-local"], [type="month"], [type="week"], [type="time"]):not(:disabled):not([readonly]) {
+  cursor: pointer;
 }

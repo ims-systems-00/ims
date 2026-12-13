@@ -69,8 +69,16 @@ dc() { docker compose "$@"; }
 # Image reference Compose uses for a service, e.g. "ims-v5-backend:latest".
 compose_image_ref() {
   local svc="$1" ref
-  ref="$(dc config --images "$svc" 2>/dev/null | head -n1)"
-  [[ -n "$ref" ]] || die "compose has no image for service '$svc'"
+  # NOTE: `config --images <svc>` also lists the images of the service's
+  # depends_on chain in random order, so never take "the first line".
+  # Built services are named "<project>-<svc>"; select exactly that entry.
+  local project images
+  project="$(dc config --format yaml 2>/dev/null | sed -n 's/^name:[[:space:]]*//p' | tail -n1)"
+  [[ -n "$project" ]] || die "could not resolve compose project name"
+  images="$(dc config --images 2>/dev/null)" || die "docker compose config failed"
+  ref="$(grep -xE "${project}-${svc}(:[^[:space:]]+)?" <<<"$images" | sort -u)" || true
+  [[ -n "$ref" ]] || die "compose has no '${project}-${svc}' image for service '$svc'"
+  [[ "$(wc -l <<<"$ref")" -eq 1 ]] || die "ambiguous image for service '$svc'"
   [[ "$ref" == *:* ]] || ref="$ref:latest"
   printf '%s' "$ref"
 }
@@ -258,7 +266,10 @@ check_frontend() {
 check_service() { case "$1" in backend) check_backend "$2" ;; frontend) check_frontend "$2" ;; esac; }
 
 # Recreate exactly one service from the image currently tagged as its compose ref.
-recreate() { dc up -d --no-deps --no-build --pull never "$1"; }
+# --force-recreate: Compose does not always notice that the tag now points at
+# a different image (it printed "Running" and kept the old container), which
+# made deploys fail the image-id check and roll back without ever starting.
+recreate() { dc up -d --no-deps --no-build --pull never --force-recreate "$1"; }
 
 # ---------------------------------------------------------------- deploy
 deploy_one() { # svc new_ref new_id tag git_ref

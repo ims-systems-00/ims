@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { AppSheet } from "@/shared/components/app-sheet";
 import { FormField, FormSection } from "@/shared/components/form-field";
@@ -7,6 +8,7 @@ import { notify } from "@/shared/lib/toast";
 import {
   useCompetenciesQuery,
   useCreateRoleMutation,
+  usePeopleQuery,
   useRemoveRoleMutation,
   useRolesQuery,
   useUpdateRoleMutation,
@@ -40,6 +42,8 @@ export function TrainingRoleSheet({
   const [desirable, setDesirable] = useState<string[]>([]);
 
   const rolesQuery = useRolesQuery();
+  const peopleQuery = usePeopleQuery();
+  const action = useSheetAction();
   const compsQuery = useCompetenciesQuery();
   const createMutation = useCreateRoleMutation();
   const updateMutation = useUpdateRoleMutation();
@@ -82,17 +86,29 @@ export function TrainingRoleSheet({
       notify.error(parsed.error.issues[0]?.message ?? "Invalid form");
       return;
     }
-    try {
-      if (mode === "create") {
-        await createMutation.mutateAsync({
+    if (mode === "create") {
+      const req = parsed.data.mandatory?.length ?? 0;
+      const des = parsed.data.desirable?.length ?? 0;
+      await action.run("training.role.create", {
+        save: () =>
+          createMutation.mutateAsync({
+            name: parsed.data.name,
+            description: parsed.data.description || undefined,
+            mandatory: parsed.data.mandatory,
+            desirable: parsed.data.desirable,
+          }),
+        record: {
           name: parsed.data.name,
-          description: parsed.data.description || undefined,
-          mandatory: parsed.data.mandatory,
-          desirable: parsed.data.desirable,
-        });
-        notify.success("Role created");
-        onOpenChange(false);
-      } else if (roleId) {
+          mandatory: `${req} course${req === 1 ? "" : "s"}`,
+          desirable: `${des}`,
+        },
+        close: () => onOpenChange(false),
+        errorMessage: "Unable to save role",
+      });
+      return;
+    }
+    try {
+      if (roleId) {
         await updateMutation.mutateAsync({
           id: roleId,
           body: {
@@ -115,14 +131,18 @@ export function TrainingRoleSheet({
       notify.error('The "all" role cannot be deleted');
       return;
     }
-    if (!window.confirm(`Remove role "${role.name}"?`)) return;
-    try {
-      await removeMutation.mutateAsync(role.id);
-      notify.success("Role removed");
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to remove role");
-    }
+    const holders = (peopleQuery.data ?? []).filter((p) => p.roles.includes(role.id)).length;
+    // The registry asks first ("Remove role X? It is taken off everyone…").
+    await action.run("training.role.remove", {
+      save: () => removeMutation.mutateAsync(role.id),
+      record: {
+        name: `"${role.name}"`,
+        holders: holders ? `${holders} ${holders === 1 ? "person" : "people"}` : undefined,
+      },
+      subtitle: role.name,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to remove role",
+    });
   }
 
   const pending =

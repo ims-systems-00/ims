@@ -57,7 +57,7 @@ export async function buildInvoicePdf(
   line(`Total: ${gbp(invoice.calculations.total)}`, 12, true);
   y -= 16;
   line(`Thank you for your business with ${issuerName}`, 9);
-  line("Powered by iMS Systems", 8);
+  line("Powered by iMS OS", 8);
 
   return pdf.save();
 }

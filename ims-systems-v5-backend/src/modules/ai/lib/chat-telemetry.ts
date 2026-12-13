@@ -18,6 +18,13 @@ export type AliceChatTelemetryEvent = {
   model?: string;
   forcedTool?: string | null;
   emptyRetry?: boolean;
+  promptVersion?: string;
+  duplicateCalls?: number;
+  toolChars?: number;
+  passages?: number;
+  inventedRefs?: number;
+  unverifiedQuotes?: number;
+  unverifiedCites?: number;
 };
 
 /** Soft latency SLO for a full agent turn (ms). */

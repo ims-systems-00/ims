@@ -11,6 +11,13 @@ const trainingRecordSchema = new Schema(
     ref: { type: String, default: "" },
     fileId: { type: String, default: null },
     verifiedBy: { type: String, default: "" },
+    /** R2: who verified (user id) and when; never the person who entered it. */
+    verifiedById: { type: String, default: null },
+    verifiedAt: { type: Date, default: null },
+    /** R2: the user who entered the result. */
+    enteredById: { type: String, default: null },
+    /** A policy acknowledgement: self-attested, not verified. */
+    acknowledged: { type: Boolean, default: false },
     note: { type: String, default: "" },
     toVerify: { type: Boolean, default: false },
     t: { type: String, required: true },

@@ -236,7 +236,7 @@ export async function buildAuditorPackPdf(input: {
       font,
       color: muted,
     });
-    page.drawText("IMS Systems · ASL", {
+    page.drawText("iMS OS · ASL", {
       x: right - 90,
       y: 26,
       size: 8,

@@ -11,8 +11,11 @@ import {
   SheetPanelTabs,
 } from "@/modules/activities";
 import {
+  AliceDraftNotice,
   AnalyticalAssistantSheet,
   buildIncidentAssistantContext,
+  useAliceDraftStore,
+  useRegisterDraft,
 } from "@/modules/ai";
 import { useCurrentOrganisationQuery } from "@/modules/organisation";
 import {
@@ -28,15 +31,28 @@ import {
   useRemoveIncidentAttachmentMutation,
   useUpdateIncidentMutation,
 } from "../hooks/use-incidents";
-import type { CreateIncidentInput, IncidentSource, UpdateIncidentInput } from "../types";
+import {
+  formatResolutionTime,
+  INCIDENT_PRIORITY_LABELS,
+  type CreateIncidentInput,
+  type Incident,
+  type IncidentSource,
+  type UpdateIncidentInput,
+} from "../types";
 import {
   IncidentDetails,
   IncidentDetailsLoading,
 } from "./incident-details";
-import { IncidentForm, IncidentFormActions } from "./incident-form";
+import {
+  IncidentForm,
+  IncidentFormActions,
+  type IncidentDraftValues,
+} from "./incident-form";
 import { IncidentLifecyclePanel } from "./incident-lifecycle-panel";
 import { IncidentLinkedControls } from "./incident-linked-controls";
 import { IncidentRelatedTasks } from "./incident-related-tasks";
+import { useCelebrate } from "@/shared/celebrate";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 
 export type IncidentSheetMode = "create" | "view" | "edit";
 
@@ -48,7 +64,6 @@ type IncidentSheetProps = {
   onModeChange: (mode: IncidentSheetMode) => void;
   onCreated?: () => void;
   onDeleted?: () => void;
-  onActionMessage?: (message: string) => void;
   /** Optional source link when creating an incident from another module. */
   createSource?: IncidentSource;
   /** Optional default business unit when creating from another module. */
@@ -66,7 +81,6 @@ export function IncidentSheet({
   onModeChange,
   onCreated,
   onDeleted,
-  onActionMessage,
   createSource,
   createBusinessUnitId,
 }: IncidentSheetProps) {
@@ -90,16 +104,22 @@ export function IncidentSheet({
   );
   const orgQuery = useCurrentOrganisationQuery(open && mode === "view");
   const capabilitiesQuery = useSecurityCapabilitiesQuery(open);
+  const action = useSheetAction();
   const createMutation = useCreateIncidentMutation();
   const updateMutation = useUpdateIncidentMutation(incidentId ?? "");
   const deleteMutation = useDeleteIncidentMutation();
   const escalateMutation = useEscalateIncidentMutation();
   const nudgeMutation = useNudgeIncidentMutation();
+  const c = useCelebrate();
   const removeAttachmentMutation = useRemoveIncidentAttachmentMutation(
     incidentId ?? ""
   );
 
   const incident = incidentQuery.data;
+  // A draft ALICE prepared for this form (the user still checks and saves).
+  const aliceDraft = useRegisterDraft("incidents", mode, incidentId);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+  const draftValues = aliceDraft?.draft.fields as IncidentDraftValues | undefined;
   const aliceContext = useMemo(
     () =>
       incident
@@ -143,51 +163,105 @@ export function IncidentSheet({
         ? { businessUnitId: createBusinessUnitId }
         : {}),
     };
-    await createMutation.mutateAsync(payload);
-    onCreated?.();
-    onOpenChange(false);
+    const result = await action.run("incident.raise", {
+      save: () => createMutation.mutateAsync(payload),
+      fromSaved: (saved: Incident) => ({
+        ref: saved.reference,
+        priority: INCIDENT_PRIORITY_LABELS[saved.priority] ?? saved.priority,
+        owner: Boolean(saved.ownerId),
+      }),
+      subtitle: (saved) => saved.title,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to report incident",
+    });
+    if (result.status === "saved") {
+      if (aliceDraft) {
+        markDraftSaved(aliceDraft.key, {
+          reference: result.saved.reference,
+          href: `/incidents?incident=${result.saved.id}`,
+        });
+      }
+      onCreated?.();
+    }
   }
 
   async function handleUpdate(values: CreateIncidentInput | UpdateIncidentInput) {
-    await updateMutation.mutateAsync(values as UpdateIncidentInput);
-    notify.success("Incident updated successfully");
-    onModeChange("view");
+    const input = values as UpdateIncidentInput;
+    const closing = Boolean(incident && !incident.resolved.status && input.resolved);
+    const investigating = Boolean(
+      incident &&
+        incident.investigation.status === "not_started" &&
+        input.investigationStatus === "in_progress"
+    );
+    const major = closing || investigating;
+    const type = closing ? "incident.close" : investigating ? "incident.investigate" : "incident.update";
+    const result = await action.run(type, {
+      save: () => updateMutation.mutateAsync(input),
+      record: { ref: incident?.reference },
+      fromSaved: (updated) => ({
+        ref: updated.reference,
+        ...(updated.resolutionTimeMs != null
+          ? { duration: formatResolutionTime(updated.resolutionTimeMs) }
+          : {}),
+      }),
+      subtitle: (updated) => updated.title,
+      // Major moments close the panel and the popup says what happened;
+      // a plain edit goes back to the details.
+      close: () => (major ? onOpenChange(false) : onModeChange("view")),
+      // After the popup: the list row glows and the Relyable points fly.
+      afterOutcome: closing
+        ? (updated) => c.medium(c.target(updated.id), { points: true, silent: true })
+        : undefined,
+      errorMessage: "Unable to update incident",
+      stay: true,
+    });
+    if (result.status === "saved" && aliceDraft) {
+      markDraftSaved(aliceDraft.key, {
+        reference: result.saved.reference,
+        href: `/incidents?incident=${result.saved.id}`,
+      });
+    }
   }
 
   async function confirmDelete() {
     if (!incidentId) return;
-    try {
-      await deleteMutation.mutateAsync(incidentId);
-      setDeleteOpen(false);
-      onDeleted?.();
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to delete incident");
-    }
+    const result = await action.run("incident.delete", {
+      save: () => deleteMutation.mutateAsync(incidentId),
+      confirmed: true,
+      record: { ref: incident?.reference },
+      subtitle: incident?.title,
+      close: () => {
+        setDeleteOpen(false);
+        onDeleted?.();
+        onOpenChange(false);
+      },
+      errorMessage: "Unable to delete incident",
+      stay: true,
+    });
+    if (result.status === "error") setDeleteOpen(false);
   }
 
   async function handleEscalate() {
     if (!incidentId) return;
-    try {
-      await escalateMutation.mutateAsync(incidentId);
-      const message = "Incident escalated";
-      onActionMessage?.(message);
-      if (!onActionMessage) notify.success(message);
-    } catch (error) {
-      notify.fromError(error, "Unable to escalate incident");
-    }
+    await action.run("incident.escalate", {
+      save: () => escalateMutation.mutateAsync(incidentId),
+      record: { ref: incident?.reference },
+      subtitle: incident?.title,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to escalate incident",
+      stay: true,
+    });
   }
 
   async function handleNudge() {
     if (!incidentId) return;
-    try {
-      await nudgeMutation.mutateAsync(incidentId);
-      const message = "Owner nudged";
-      onActionMessage?.(message);
-      if (!onActionMessage) notify.success(message);
-    } catch (error) {
-      notify.fromError(error, "Unable to nudge owner");
-    }
+    await action.run("incident.nudge", {
+      save: () => nudgeMutation.mutateAsync(incidentId),
+      record: { ref: incident?.reference },
+      subtitle: incident?.title,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to nudge owner",
+    });
   }
 
   async function handleRemoveAttachment(attachmentId: string) {
@@ -312,14 +386,19 @@ export function IncidentSheet({
         }
       >
         {mode === "create" ? (
-          <IncidentForm
-            mode="create"
-            formId={formId}
-            pending={pending}
-            hideActions
-            submitLabel="Raise incident"
-            onSubmit={handleCreate}
-          />
+          <>
+            {aliceDraft ? <AliceDraftNotice draft={aliceDraft.draft} /> : null}
+            <IncidentForm
+              key={aliceDraft?.key ?? "plain"}
+              mode="create"
+              formId={formId}
+              pending={pending}
+              hideActions
+              draft={draftValues}
+              submitLabel="Raise incident"
+              onSubmit={handleCreate}
+            />
+          </>
         ) : null}
 
         {mode !== "create" && incidentQuery.isLoading ? (
@@ -350,6 +429,7 @@ export function IncidentSheet({
             {panelTab === "details" ? (
               <IncidentDetails
                 incident={incident}
+                onActionDone={() => onOpenChange(false)}
                 onRemoveAttachment={
                   !resolved
                     ? (id) => void handleRemoveAttachment(id)
@@ -391,16 +471,23 @@ export function IncidentSheet({
               This incident has been resolved and cannot be updated.
             </p>
           ) : (
-            <IncidentForm
-              mode="edit"
-              formId={formId}
-              pending={pending}
-              hideActions
-              initialIncident={incident}
-              lockedFromSource={lockedFromSource}
-              submitLabel="Save"
-              onSubmit={handleUpdate}
-            />
+            <>
+              {aliceDraft ? (
+                <AliceDraftNotice draft={aliceDraft.draft} currentUpdatedAt={incident.updatedAt} />
+              ) : null}
+              <IncidentForm
+                key={aliceDraft?.key ?? "plain"}
+                mode="edit"
+                formId={formId}
+                pending={pending}
+                hideActions
+                initialIncident={incident}
+                draft={draftValues}
+                lockedFromSource={lockedFromSource}
+                submitLabel="Save"
+                onSubmit={handleUpdate}
+              />
+            </>
           )
         ) : null}
       </AppSheet>

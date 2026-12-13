@@ -7,6 +7,7 @@ import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 import {
   DOCUMENT_APPLICABLE_MODULES,
   DOCUMENT_COMPLIANCE_TOOLS,
+  DOCUMENT_EVIDENCE_CHOICES,
   DOCUMENT_NODE_TYPES,
   DOCUMENT_PURPOSES,
   DOCUMENT_SOURCE_MODULES,
@@ -25,6 +26,17 @@ const fileMetaSchema = new Schema(
   { _id: false }
 );
 
+const evidenceSuggestionSchema = new Schema(
+  {
+    type: { type: String, enum: [...DOCUMENT_EVIDENCE_CHOICES], required: true },
+    confidence: { type: Number, default: 0 },
+    reason: { type: String, default: "" },
+    source: { type: String, enum: ["alice", "rules"], default: "alice" },
+    suggestedAt: { type: Date, required: true },
+  },
+  { _id: false }
+);
+
 const authorisationSchema = new Schema(
   {
     userId: { type: String, required: true },
@@ -37,6 +49,24 @@ const authorisationSchema = new Schema(
     message: { type: String, default: "" },
   },
   { timestamps: false }
+);
+
+const renditionSchema = new Schema(
+  {
+    status: {
+      type: String,
+      enum: ["pending", "ready", "failed", "not-needed"],
+      required: true,
+    },
+    storageInfo: { type: fileMetaSchema, default: null },
+    sourceFileKey: { type: String, required: true },
+    checksum: { type: String, default: null },
+    pageCount: { type: Number, default: null },
+    error: { type: String, default: null },
+    attempts: { type: Number, default: 0 },
+    updatedAt: { type: Date, required: true },
+  },
+  { _id: false }
 );
 
 const documentDataSchema = new Schema(
@@ -71,6 +101,9 @@ const documentDataSchema = new Schema(
     conformance: { type: Number, default: -1 },
     threadId: { type: String, default: "" },
     reviewDate: { type: Date, default: null },
+    /** R8: last "reviewed, no change" outcome. */
+    lastReviewedAt: { type: Date, default: null },
+    lastReviewedBy: { type: String, default: null },
     sourceModule: {
       type: String,
       enum: [...DOCUMENT_SOURCE_MODULES],
@@ -78,6 +111,17 @@ const documentDataSchema = new Schema(
     },
     sourceKey: { type: String, default: null },
     sourceLabel: { type: String, default: null },
+    evidenceType: {
+      type: String,
+      enum: [...DOCUMENT_EVIDENCE_CHOICES, null],
+      default: null,
+    },
+    evidenceSetBy: { type: String, default: null },
+    evidenceSetAt: { type: Date, default: null },
+    evidenceSuggestion: { type: evidenceSuggestionSchema, default: null },
+    checksum: { type: String, default: null },
+    changeNote: { type: String, default: "" },
+    rendition: { type: renditionSchema, default: null },
   },
   { _id: false }
 );
@@ -115,6 +159,9 @@ const documentTreeSchema = new Schema(
     updatedBy: { type: String, default: null },
     updatedOn: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
+    deletedBy: { type: String, default: null },
+    /** Binned because its repository was binned; restored with it. */
+    deletedWithRepository: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
@@ -147,6 +194,13 @@ documentTreeSchema.index({
   type: 1,
   status: 1,
   "documentData.sourceModule": 1,
+});
+documentTreeSchema.index({
+  organizationId: 1,
+  deletedAt: 1,
+  type: 1,
+  status: 1,
+  "documentData.evidenceType": 1,
 });
 documentTreeSchema.index(
   { organizationId: 1, "documentData.sourceKey": 1 },

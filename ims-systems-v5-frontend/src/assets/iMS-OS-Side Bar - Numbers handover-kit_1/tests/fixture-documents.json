@@ -1,0 +1,89 @@
+{
+ "requests": [
+  {
+   "id": "689d85672e712c7837c77df1",
+   "repositoryId": "689d840e2e712c7837c736c7",
+   "documentNodeId": null,
+   "status": "Signed",
+   "signatureLocations": [],
+   "lastOpenedAt": null,
+   "signedAt": "2025-08-14T06:43:30.813Z",
+   "createdAt": "2025-08-14T06:42:47.307Z"
+  },
+  {
+   "id": "689d84622e712c7837c73e0c",
+   "repositoryId": "689d840e2e712c7837c736c7",
+   "documentNodeId": null,
+   "status": "Signed",
+   "signatureLocations": [],
+   "lastOpenedAt": null,
+   "signedAt": "2025-08-14T06:40:05.031Z",
+   "createdAt": "2025-08-14T06:38:26.481Z"
+  },
+  {
+   "id": "66a8b309ff94a8e344a53016",
+   "repositoryId": "65d5f836358e616330149387",
+   "documentNodeId": null,
+   "status": "Pending",
+   "signatureLocations": [],
+   "lastOpenedAt": null,
+   "signedAt": null,
+   "createdAt": "2024-07-30T09:31:53.023Z"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "689d85122e712c7837c77921",
+   "repositoryId": "689d840e2e712c7837c736c7",
+   "reference": "DOC-10045",
+   "name": "Lecture 3_Disaster and National Development.pdf",
+   "type": "document",
+   "status": "Published",
+   "documentData": {
+    "storageInfo": {
+     "Name": "Lecture 3_Disaster and National Development.pdf",
+     "Key": "4f33b3e0.pdf",
+     "key": "4f33b3e0.pdf",
+     "Bucket": "65c4d858288517835449baf4-ims-static-resources-bucket"
+    },
+    "purpose": "Process",
+    "authorisation": [],
+    "dvID": 1,
+    "conformance": 100,
+    "reviewDate": null
+   },
+   "createdAt": "2025-08-14T06:41:22.450Z",
+   "updatedAt": "2025-08-14T06:43:30.834Z",
+   "updatedBy": null
+  },
+  {
+   "id": "689d84292e712c7837c73a0d",
+   "repositoryId": "689d840e2e712c7837c736c7",
+   "reference": "DOC-10044",
+   "name": "Lecture 4_Disasters of Bangladesh (Flood).pdf",
+   "type": "document",
+   "status": "Published",
+   "documentData": {
+    "storageInfo": {
+     "Name": "Lecture 4_Disasters of Bangladesh (Flood).pdf",
+     "Key": "444a7fc4.pdf",
+     "key": "444a7fc4.pdf",
+     "Bucket": "65c4d858288517835449baf4-ims-static-resources-bucket"
+    },
+    "purpose": "Policy",
+    "authorisation": [],
+    "dvID": 1,
+    "conformance": 100,
+    "reviewDate": null
+   },
+   "createdAt": "2025-08-14T06:37:29.611Z",
+   "updatedAt": "2025-08-14T06:40:05.045Z",
+   "updatedBy": null
+  }
+ ],
+ "repo": {
+  "id": "689d840e2e712c7837c736c7",
+  "reviewInterval": "Yearly"
+ },
+ "nodeSignatures": []
+}

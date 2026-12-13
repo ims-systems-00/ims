@@ -9,11 +9,11 @@ import {
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/shared/lib/utils";
 import { useDownloadFileMutation } from "../hooks/use-files";
-import type { FileMetaInfo } from "../types";
+import type { PreviewableFile } from "../types";
 import { FilePreview } from "./file-preview";
 
 type FilePreviewModalProps = {
-  file: FileMetaInfo | null;
+  file: PreviewableFile | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -75,7 +75,7 @@ export function FilePreviewModal({
             </div>
           </div>
           <div className="flex min-h-0 flex-1 flex-col bg-muted/20">
-            {file ? <FilePreview file={file} fill /> : null}
+            {file ? <FilePreview file={file} fill viewerDownload={false} /> : null}
           </div>
         </DialogPrimitive.Content>
       </DialogPortal>

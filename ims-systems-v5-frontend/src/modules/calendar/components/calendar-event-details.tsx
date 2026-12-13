@@ -52,9 +52,10 @@ function sourceHref(
 export function CalendarEventDetails({ event }: { event: CalendarEvent }) {
   const linked = isLinkedEvent(event);
   const href =
-    linked && event.eventReference && event.systemEventId
+    event.href ??
+    (linked && event.eventReference && event.systemEventId
       ? sourceHref(event.eventReference, event.systemEventId)
-      : null;
+      : null);
 
   return (
     <div className="space-y-6">

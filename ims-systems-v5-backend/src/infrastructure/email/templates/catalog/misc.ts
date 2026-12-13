@@ -43,7 +43,7 @@ export function renderInvoice(data: {
   totalLabel: string;
   dueDateLabel: string;
 }): RenderedEmail {
-  return renderEmailLayout(`Invoice ${data.reference} from iMS Systems`, {
+  return renderEmailLayout(`Invoice ${data.reference} from iMS OS`, {
     mode: "receipt",
     eyebrow: "Invoice",
     statusChip: { label: "Ready", tone: "info" },

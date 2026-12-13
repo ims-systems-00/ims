@@ -1,8 +1,11 @@
 import type { RequestHandler } from "express";
 import { parseWithSchema, sendSuccess } from "../../../shared";
 import {
+  asOfQuerySchema,
+  dayRangeQuerySchema,
   emitBatchBodySchema,
   emitEvidenceBodySchema,
+  forecastQuerySchema,
   listEvidenceQuerySchema,
   updateScopeBodySchema,
   updateSettingsBodySchema,
@@ -13,13 +16,18 @@ export type RelyableController = {
   getSettings: RequestHandler;
   updateSettings: RequestHandler;
   updateScope: RequestHandler;
+  getScope: RequestHandler;
   getDashboard: RequestHandler;
   getRating: RequestHandler;
   listEvidence: RequestHandler;
   emitEvidence: RequestHandler;
   emitBatch: RequestHandler;
   sync: RequestHandler;
+  refresh: RequestHandler;
   getStandard: RequestHandler;
+  getHistory: RequestHandler;
+  getSnapshot: RequestHandler;
+  getForecast: RequestHandler;
 };
 
 export function createRelyableController(
@@ -58,6 +66,19 @@ export function createRelyableController(
       sendSuccess(
         res,
         await service.updateScope(req.identity, body),
+        200,
+        req.correlationId
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const getScope: RequestHandler = async (req, res, next) => {
+    try {
+      sendSuccess(
+        res,
+        await service.getScope(req.identity),
         200,
         req.correlationId
       );
@@ -153,6 +174,19 @@ export function createRelyableController(
     }
   };
 
+  const refresh: RequestHandler = async (req, res, next) => {
+    try {
+      sendSuccess(
+        res,
+        await service.refresh(req.identity),
+        200,
+        req.correlationId
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
   const getStandard: RequestHandler = async (req, res, next) => {
     try {
       sendSuccess(
@@ -166,16 +200,63 @@ export function createRelyableController(
     }
   };
 
+  const getHistory: RequestHandler = async (req, res, next) => {
+    try {
+      const query = parseWithSchema(dayRangeQuerySchema, req.query);
+      sendSuccess(
+        res,
+        await service.getHistory(req.identity, query),
+        200,
+        req.correlationId
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const getForecast: RequestHandler = async (req, res, next) => {
+    try {
+      const { days } = parseWithSchema(forecastQuerySchema, req.query);
+      sendSuccess(
+        res,
+        await service.getForecast(req.identity, days),
+        200,
+        req.correlationId
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const getSnapshot: RequestHandler = async (req, res, next) => {
+    try {
+      const { asOf } = parseWithSchema(asOfQuerySchema, req.query);
+      sendSuccess(
+        res,
+        await service.getSnapshotAsOf(req.identity, asOf),
+        200,
+        req.correlationId
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
   return {
     getSettings,
     updateSettings,
     updateScope,
+    getScope,
     getDashboard,
     getRating,
     listEvidence,
     emitEvidence,
     emitBatch,
     sync,
+    refresh,
     getStandard,
+    getHistory,
+    getSnapshot,
+    getForecast,
   };
 }

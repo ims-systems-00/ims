@@ -341,4 +341,50 @@ describe("FunctionalUnitService", () => {
     );
     expect(invitations.isAvailable).toHaveBeenCalled();
   });
+
+  describe("scope=mine: units a user may file records into", () => {
+    const U1 = "64b000000000000000000001";
+    const U2 = "64b000000000000000000002";
+    const page = { items: [], page: 1, pageSize: 100, total: 0, totalPages: 0 };
+    const scoped = (resolve: () => Promise<{ mode: "all" } | { mode: "businessUnits"; businessUnitIds: string[] }>) =>
+      createFunctionalUnitService({
+        repository, authorizer, groupLicence, dashboardInit, unitUsers, invitations,
+        recordScope: { resolveScope: vi.fn(resolve) },
+      });
+
+    it("lists only the caller's own units for a unit-scoped role", async () => {
+      vi.mocked(repository.list).mockResolvedValue(page);
+      await scoped(async () => ({ mode: "businessUnits", businessUnitIds: [U1, U2] }))
+        .list(DEV_STUB_IDENTITY, { page: 1, pageSize: 100, scope: "mine" });
+      expect(repository.list).toHaveBeenCalledWith(
+        DEV_STUB_IDENTITY.organizationId,
+        expect.objectContaining({ ids: [U1, U2] })
+      );
+    });
+
+    it("lists nothing for a member of no units, so the form can say so", async () => {
+      vi.mocked(repository.list).mockResolvedValue(page);
+      await scoped(async () => ({ mode: "businessUnits", businessUnitIds: [] }))
+        .list(DEV_STUB_IDENTITY, { page: 1, pageSize: 100, scope: "mine" });
+      expect(repository.list).toHaveBeenCalledWith(
+        DEV_STUB_IDENTITY.organizationId,
+        expect.objectContaining({ ids: [] })
+      );
+    });
+
+    it("lists every unit for org-wide roles and when scope is not asked for", async () => {
+      vi.mocked(repository.list).mockResolvedValue(page);
+      await scoped(async () => ({ mode: "all" })).list(DEV_STUB_IDENTITY, { page: 1, pageSize: 100, scope: "mine" });
+      await scoped(async () => ({ mode: "businessUnits", businessUnitIds: [U1] })).list(DEV_STUB_IDENTITY, { page: 1, pageSize: 100 });
+      for (const call of vi.mocked(repository.list).mock.calls) {
+        expect(call[1]).not.toHaveProperty("ids");
+      }
+    });
+
+    it("ignores ids sent by the client", async () => {
+      vi.mocked(repository.list).mockResolvedValue(page);
+      await service().list(DEV_STUB_IDENTITY, { page: 1, pageSize: 100, ids: [U1] });
+      expect(vi.mocked(repository.list).mock.calls[0]![1]).not.toHaveProperty("ids");
+    });
+  });
 });

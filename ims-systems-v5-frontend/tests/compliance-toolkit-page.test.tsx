@@ -137,7 +137,7 @@ describe("ComplianceToolkitPage", () => {
     expect(
       await screen.findByRole("heading", { name: "ISO 9001" })
     ).toBeInTheDocument();
-    expect(await screen.findByText("Overall compliance")).toBeInTheDocument();
+    expect((await screen.findAllByText(/Self-assessed controls/)).length).toBeGreaterThan(0);
     expect(screen.getByText("Compliance Percentage")).toBeInTheDocument();
     expect(screen.getByText("25%")).toBeInTheDocument();
     expect(screen.getByText("Controls selected")).toBeInTheDocument();

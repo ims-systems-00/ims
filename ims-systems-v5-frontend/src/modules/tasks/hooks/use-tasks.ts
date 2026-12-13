@@ -27,14 +27,16 @@ export const taskKeys = {
   analytics: () => [...taskKeys.all, "analytics", "top"] as const,
 };
 
+// Starts the refetches without waiting (L20): the save resolves as soon as
+// the server confirms, so panels close at once.
 async function invalidateTaskQueries(
   queryClient: ReturnType<typeof useQueryClient>,
   id?: string
 ) {
-  await queryClient.invalidateQueries({ queryKey: taskKeys.lists() });
-  await queryClient.invalidateQueries({ queryKey: taskKeys.analytics() });
+  void queryClient.invalidateQueries({ queryKey: taskKeys.lists() });
+  void queryClient.invalidateQueries({ queryKey: taskKeys.analytics() });
   if (id) {
-    await queryClient.invalidateQueries({ queryKey: taskKeys.detail(id) });
+    void queryClient.invalidateQueries({ queryKey: taskKeys.detail(id) });
   }
 }
 
@@ -93,13 +95,23 @@ export function useDeleteTaskMutation() {
   });
 }
 
+type LifecycleOptions = {
+  /**
+   * Runs once the server confirms, before lists refetch (awaited), so a
+   * completion moment can play on a row that the refetch may remove.
+   */
+  onConfirmed?: (task: import("../types").Task) => void | Promise<void>;
+};
+
 function useTaskLifecycleMutation(
-  mutationFn: (id: string) => Promise<import("../types").Task>
+  mutationFn: (id: string) => Promise<import("../types").Task>,
+  options: LifecycleOptions = {}
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
     onSuccess: async (task) => {
+      await options.onConfirmed?.(task);
       await invalidateTaskQueries(queryClient, task.id);
       queryClient.setQueryData(taskKeys.detail(task.id), task);
     },
@@ -114,8 +126,8 @@ export function useDeclineTaskMutation() {
   return useTaskLifecycleMutation(declineTask);
 }
 
-export function useCompleteTaskMutation() {
-  return useTaskLifecycleMutation(completeTask);
+export function useCompleteTaskMutation(options?: LifecycleOptions) {
+  return useTaskLifecycleMutation(completeTask, options);
 }
 
 export function useNudgeTaskMutation() {

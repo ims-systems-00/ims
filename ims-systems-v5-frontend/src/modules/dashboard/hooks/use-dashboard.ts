@@ -4,7 +4,6 @@ import { getOrganisationDashboard } from "../api/dashboard";
 import {
   getAuditStats,
   getCipStats,
-  getComplianceStats,
   getCrmStats,
   getDigitalMaturityStats,
   getGlobalStats,
@@ -23,7 +22,6 @@ export const statsKeys = {
   all: ["stats"] as const,
   global: () => [...statsKeys.all, "global"] as const,
   digitalMaturity: () => [...statsKeys.all, "digital-maturity"] as const,
-  compliance: () => [...statsKeys.all, "compliance"] as const,
   audit: () => [...statsKeys.all, "audit"] as const,
   risk: (months?: number) => [...statsKeys.all, "risk", months ?? 12] as const,
   incident: () => [...statsKeys.all, "incident"] as const,
@@ -51,13 +49,6 @@ export function useDigitalMaturityStatsQuery() {
   return useQuery({
     queryKey: statsKeys.digitalMaturity(),
     queryFn: () => getDigitalMaturityStats(),
-  });
-}
-
-export function useComplianceStatsQuery() {
-  return useQuery({
-    queryKey: statsKeys.compliance(),
-    queryFn: () => getComplianceStats(),
   });
 }
 
@@ -118,6 +109,8 @@ export function useRefreshOrganisationDashboard() {
       queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
       queryClient.invalidateQueries({ queryKey: statsKeys.all }),
       queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
+      queryClient.invalidateQueries({ queryKey: ["compliance", "toolkits"] }),
+      queryClient.invalidateQueries({ queryKey: ["live-compliance", "health"] }),
     ]);
   };
 }

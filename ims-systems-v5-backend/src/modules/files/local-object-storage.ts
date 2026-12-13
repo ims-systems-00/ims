@@ -1,7 +1,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ObjectStoragePort } from "./ports";
+import {
+  resolveByteRange,
+  StoredObjectNotFoundError,
+  type ByteRange,
+  type OpenedObject,
+} from "./byte-range";
 
 export type LocalObjectStorageOptions = {
   rootDir: string;
@@ -196,6 +203,33 @@ export class LocalObjectStorageAdapter implements ObjectStoragePort {
   async readObject(input: { bucket: string; key: string }): Promise<Buffer> {
     const filePath = resolveObjectPath(this.rootDir, input.bucket, input.key);
     return readFile(filePath);
+  }
+
+  async openObject(input: {
+    bucket: string;
+    key: string;
+    range?: ByteRange;
+  }): Promise<OpenedObject> {
+    const filePath = resolveObjectPath(this.rootDir, input.bucket, input.key);
+    let size: number;
+    try {
+      const info = await stat(filePath);
+      if (!info.isFile()) throw new StoredObjectNotFoundError();
+      size = info.size;
+    } catch (error) {
+      if (error instanceof StoredObjectNotFoundError) throw error;
+      throw new StoredObjectNotFoundError();
+    }
+    const range = input.range ? resolveByteRange(input.range, size) : null;
+    const body = range
+      ? createReadStream(filePath, { start: range.start, end: range.end })
+      : createReadStream(filePath);
+    return {
+      body,
+      contentLength: range ? range.end - range.start + 1 : size,
+      totalSize: size,
+      range,
+    };
   }
 }
 

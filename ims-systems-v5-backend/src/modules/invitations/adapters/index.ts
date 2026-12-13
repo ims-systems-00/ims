@@ -54,6 +54,7 @@ export function createInvitationMembershipAdapter(): InvitationMembershipPort {
         organizationId: input.organizationId,
         userId: input.userId,
         role: input.role as OrganisationRole,
+        accessExpiresAt: input.accessExpiresAt ?? null,
         createdOn: new Date(),
       });
       return { userId: membership.userId, role: membership.role };
@@ -92,6 +93,7 @@ export function createInvitationEmailAdapter(
           role: input.role,
           acceptUrl: input.acceptUrl,
           expiresAt: input.expiresAt,
+          accessExpiresAt: input.accessExpiresAt ?? null,
         },
         {
           organizationId: input.organizationId,

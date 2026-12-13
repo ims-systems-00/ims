@@ -5,6 +5,16 @@ import {
 } from "./resolve-notification-link";
 
 describe("resolveNotificationLink", () => {
+  it("opens the Growth page a reminder points at, and nothing outside Growth", () => {
+    const growth = (id: string) =>
+      resolveNotificationLink({ screenIdentifier: "growth", referenceType: "notifications", referenceModuleId: "org-1", params: { id } });
+    expect(growth("/growth/trust?upload=publicLiability")).toBe("/growth/trust?upload=publicLiability");
+    expect(growth("/growth/review/b1")).toBe("/growth/review/b1");
+    expect(growth("https://evil.example/growth")).toBe("/growth");
+    expect(growth("//evil.example")).toBe("/growth");
+    expect(growth("/growthx")).toBe("/growth");
+  });
+
   it("maps task notifications to the tasks route", () => {
     expect(
       resolveNotificationLink({
@@ -77,5 +87,19 @@ describe("formatNotificationTime", () => {
   it("returns a relative label for recent timestamps", () => {
     const recent = new Date(Date.now() - 2 * 60_000).toISOString();
     expect(formatNotificationTime(recent)).toBe("2m ago");
+  });
+});
+
+describe("link notifications (L26)", () => {
+  const base = { referenceType: "audits" as const, referenceModuleId: "a1" };
+  it("opens the in-app path the notification carries", () => {
+    expect(
+      resolveNotificationLink({ ...base, screenIdentifier: "link", params: { id: "a1", href: "/audits/internal?audit=a1" } })
+    ).toBe("/audits/internal?audit=a1");
+  });
+  it("ignores links that leave the app and falls back by type", () => {
+    expect(
+      resolveNotificationLink({ ...base, screenIdentifier: "link", params: { id: "a1", href: "//evil.example" } })
+    ).toBe("/audits?audit=a1");
   });
 });

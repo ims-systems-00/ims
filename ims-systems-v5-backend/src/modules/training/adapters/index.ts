@@ -30,7 +30,8 @@ export function createTrainingEmailAdapter(
         subject: input.subject,
         html: input.html,
         text: input.text,
-        category: "transactional",
+        category: input.automated ? "notification" : "transactional",
+        ...(input.dedupeKey ? { dedupeKey: input.dedupeKey } : {}),
         organizationId: input.organizationId,
         attachments: input.attachments?.map((item) => ({
           filename: item.filename,

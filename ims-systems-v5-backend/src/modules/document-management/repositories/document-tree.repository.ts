@@ -7,8 +7,12 @@ import type {
   AuthorisationStatus,
   DocumentApplicableModule,
   DocumentComplianceTool,
+  DocumentEvidenceKind,
+  DocumentEvidenceSuggestion,
+  DocumentEvidenceType,
   DocumentFileMeta,
   DocumentNodeData,
+  DocumentRendition,
   DocumentNodeType,
   DocumentPurpose,
   DocumentSourceModule,
@@ -21,9 +25,13 @@ import type {
   DocumentOverviewCounts,
 } from "../types";
 import {
+  APPROVAL_REQUIRED_PURPOSES,
+  DOCUMENT_EVIDENCE_NONE,
+  DOCUMENT_EVIDENCE_TYPES,
   DOCUMENT_PURPOSES,
   DOCUMENT_SOURCE_MODULES,
   documentToolForToolkit,
+  isDocumentEvidenceType,
 } from "../types";
 import {
   getDocumentTreeModel,
@@ -65,9 +73,23 @@ function toDocumentData(raw: unknown): DocumentNodeData | null {
     conformance?: number;
     threadId?: string;
     reviewDate?: Date | null;
+    lastReviewedAt?: Date | null;
+    lastReviewedBy?: string | null;
     sourceModule?: DocumentSourceModule | null;
     sourceKey?: string | null;
     sourceLabel?: string | null;
+    evidenceType?: string | null;
+    evidenceSetBy?: string | null;
+    evidenceSetAt?: Date | null;
+    checksum?: string | null;
+    changeNote?: string | null;
+    evidenceSuggestion?: {
+      type?: string;
+      confidence?: number;
+      reason?: string;
+      source?: string;
+      suggestedAt?: Date;
+    } | null;
   };
   // Migrated folders sometimes carried a documentData stub without storageInfo.
   // Treat missing/invalid storage as "not a document payload" so listChildren
@@ -119,13 +141,103 @@ function toDocumentData(raw: unknown): DocumentNodeData | null {
     conformance: data.conformance ?? -1,
     threadId: data.threadId ?? "",
     reviewDate: data.reviewDate ?? null,
+    lastReviewedAt: data.lastReviewedAt ?? null,
+    lastReviewedBy: data.lastReviewedBy ?? null,
     sourceModule,
     sourceKey: data.sourceKey?.trim() ? String(data.sourceKey).trim() : null,
     sourceLabel: data.sourceLabel?.trim()
       ? String(data.sourceLabel).trim()
       : null,
+    evidenceType: isDocumentEvidenceType(data.evidenceType)
+      ? data.evidenceType
+      : null,
+    evidenceSetBy: data.evidenceSetBy ?? null,
+    evidenceSetAt: data.evidenceSetAt ?? null,
+    evidenceSuggestion: toEvidenceSuggestion(data.evidenceSuggestion),
+    checksum:
+      typeof data.checksum === "string" && /^[a-f0-9]{64}$/.test(data.checksum)
+        ? data.checksum
+        : null,
+    changeNote: data.changeNote ?? "",
+    rendition: toRendition((data as { rendition?: unknown }).rendition),
   };
 }
+
+function toRendition(raw: unknown): DocumentRendition | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Partial<DocumentRendition> & {
+    storageInfo?: Partial<DocumentFileMeta> | null;
+  };
+  if (!r.status || !r.sourceFileKey) return null;
+  const info = r.storageInfo;
+  const key = info ? String(info.key ?? info.Key ?? "") : "";
+  return {
+    status: r.status,
+    storageInfo:
+      info && key && info.Bucket
+        ? {
+            Name: String(info.Name ?? ""),
+            Key: String(info.Key ?? key),
+            key,
+            Bucket: String(info.Bucket),
+            ...(typeof info.Size === "number" ? { Size: info.Size } : {}),
+          }
+        : null,
+    sourceFileKey: String(r.sourceFileKey),
+    checksum: r.checksum ?? null,
+    pageCount: typeof r.pageCount === "number" ? r.pageCount : null,
+    error: r.error ?? null,
+    attempts: r.attempts ?? 0,
+    updatedAt: r.updatedAt ?? new Date(0),
+  };
+}
+
+function toEvidenceSuggestion(
+  raw:
+    | {
+        type?: string;
+        confidence?: number;
+        reason?: string;
+        source?: string;
+        suggestedAt?: Date;
+      }
+    | null
+    | undefined
+): DocumentEvidenceSuggestion | null {
+  if (!raw || !isDocumentEvidenceType(raw.type)) return null;
+  return {
+    type: raw.type,
+    confidence:
+      typeof raw.confidence === "number" && Number.isFinite(raw.confidence)
+        ? Math.max(0, Math.min(1, raw.confidence))
+        : 0,
+    reason: raw.reason ?? "",
+    source: raw.source === "rules" ? "rules" : "alice",
+    suggestedAt: raw.suggestedAt ?? new Date(0),
+  };
+}
+
+/** Published, user-managed documents (module-registered files excluded). */
+function evidenceScope(organizationId: string): Record<string, unknown> {
+  return {
+    organizationId,
+    type: "document",
+    status: "Published",
+    deletedAt: null,
+    $or: [
+      { "documentData.sourceModule": null },
+      { "documentData.sourceModule": { $exists: false } },
+    ],
+  };
+}
+
+/** Not yet classified: no type, or a legacy row without the field. */
+const UNCLASSIFIED = {
+  $or: [
+    { "documentData.evidenceType": null },
+    { "documentData.evidenceType": { $exists: false } },
+  ],
+};
 
 function toFolderData(raw: unknown): FolderNodeData | null {
   if (!raw || typeof raw !== "object") return null;
@@ -159,6 +271,10 @@ function toDomain(doc: DocumentTreeDocument): DocumentTreeNode {
     updatedBy: doc.updatedBy ?? null,
     updatedOn: doc.updatedOn ?? null,
     deletedAt: doc.deletedAt ?? null,
+    // Bins recorded before deletedBy existed: the binning set updatedBy.
+    deletedBy:
+      (doc as { deletedBy?: string | null }).deletedBy ??
+      (doc.deletedAt ? (doc.updatedBy ?? null) : null),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -201,6 +317,11 @@ export type PersistDocumentCreate = {
     sourceModule?: DocumentSourceModule | null;
     sourceKey?: string | null;
     sourceLabel?: string | null;
+    evidenceType?: DocumentEvidenceType | null;
+    evidenceSetBy?: string | null;
+    evidenceSetAt?: Date | null;
+    checksum?: string | null;
+    changeNote?: string;
   };
   createdBy: string;
   createdOn: Date;
@@ -328,6 +449,47 @@ export function createDocumentTreeStore() {
       };
     },
 
+    /** Every live published or superseded version, for timeline events. */
+    async listForTimeline(organizationId: string): Promise<DocumentTreeNode[]> {
+      const docs = await Model.find({
+        organizationId,
+        type: "document",
+        status: { $in: ["Published", "Archived"] },
+        deletedAt: null,
+      })
+        .sort({ createdOn: 1 })
+        .lean();
+      return docs.map((doc) => toDomain(doc as DocumentTreeDocument));
+    },
+
+    /**
+     * Every version of a document: same threadId, or (for families that never
+     * had one, e.g. V4 imports) same repository + folder + name, which is how
+     * archive / move / metadata updates already define the family.
+     */
+    async listFamily(
+      organizationId: string,
+      node: DocumentTreeNode
+    ): Promise<DocumentTreeNode[]> {
+      const threadId = node.documentData?.threadId;
+      const docs = await Model.find({
+        organizationId,
+        type: "document",
+        deletedAt: node.deletedAt ? { $ne: null } : null,
+        $or: [
+          ...(threadId ? [{ "documentData.threadId": threadId }] : []),
+          {
+            repositoryId: node.repositoryId,
+            parentNodeId: node.parentNodeId,
+            name: node.name,
+          },
+        ],
+      })
+        .sort({ "documentData.dvID": 1, createdOn: 1, _id: 1 })
+        .lean();
+      return docs.map((doc) => toDomain(doc as DocumentTreeDocument));
+    },
+
     /** All versions in a document family (same threadId), oldest first. */
     async listByThread(
       organizationId: string,
@@ -427,6 +589,31 @@ export function createDocumentTreeStore() {
       );
     },
 
+    /**
+     * Save a document's PDF copy state, but only while the document still
+     * holds the original it was made from (a revision may have replaced it).
+     * Binned documents are included: they stay previewable.
+     */
+    async setRendition(
+      organizationId: string,
+      id: string,
+      rendition: DocumentRendition
+    ): Promise<DocumentTreeNode | null> {
+      const doc = await Model.findOneAndUpdate(
+        {
+          _id: id,
+          organizationId,
+          $or: [
+            { "documentData.storageInfo.Key": rendition.sourceFileKey },
+            { "documentData.storageInfo.key": rendition.sourceFileKey },
+          ],
+        },
+        { $set: { "documentData.rendition": rendition } },
+        { returnDocument: "after" }
+      ).lean();
+      return doc ? toDomain(doc as DocumentTreeDocument) : null;
+    },
+
     async updateOne(
       organizationId: string,
       id: string,
@@ -500,6 +687,8 @@ export function createDocumentTreeStore() {
         {
           $set: {
             deletedAt: now,
+            deletedBy: actorId,
+            deletedWithRepository: false,
             updatedBy: actorId,
             updatedOn: now,
           },
@@ -520,6 +709,8 @@ export function createDocumentTreeStore() {
         {
           $set: {
             deletedAt: now,
+            deletedBy: actorId,
+            deletedWithRepository: false,
             updatedBy: actorId,
             updatedOn: now,
           },
@@ -540,6 +731,8 @@ export function createDocumentTreeStore() {
         {
           $set: {
             deletedAt: now,
+            deletedBy: actorId,
+            deletedWithRepository: true,
             updatedBy: actorId,
             updatedOn: now,
           },
@@ -551,7 +744,9 @@ export function createDocumentTreeStore() {
     async restoreFamily(
       organizationId: string,
       node: DocumentTreeNode,
-      actorId: string
+      actorId: string,
+      /** Only versions binned on or after this (the restore window). */
+      binnedSince: Date = new Date(0)
     ): Promise<number> {
       const now = new Date();
       const result = await Model.updateMany(
@@ -560,17 +755,95 @@ export function createDocumentTreeStore() {
           repositoryId: node.repositoryId,
           parentNodeId: node.parentNodeId,
           name: node.name,
-          deletedAt: { $ne: null },
+          deletedAt: { $ne: null, $gte: binnedSince },
         },
         {
           $set: {
             deletedAt: null,
+            deletedBy: null,
+            deletedWithRepository: false,
             updatedBy: actorId,
             updatedOn: now,
           },
         }
       );
       return result.modifiedCount;
+    },
+
+    /** Bring back what was binned together with a repository. */
+    async restoreByRepository(
+      organizationId: string,
+      repositoryId: string,
+      actorId: string,
+      /** When the repository was binned (finds bins recorded before the flag). */
+      repositoryDeletedAt?: Date
+    ): Promise<number> {
+      const now = new Date();
+      const legacy = repositoryDeletedAt
+        ? [
+            {
+              deletedWithRepository: { $exists: false },
+              // Binned in the same request as the repository, just after it.
+              deletedAt: {
+                $gte: repositoryDeletedAt,
+                $lte: new Date(repositoryDeletedAt.getTime() + 60_000),
+              },
+            },
+          ]
+        : [];
+      const result = await Model.updateMany(
+        {
+          organizationId,
+          repositoryId,
+          deletedAt: { $ne: null },
+          $or: [{ deletedWithRepository: true }, ...legacy],
+        },
+        {
+          $set: {
+            deletedAt: null,
+            deletedBy: null,
+            deletedWithRepository: false,
+            updatedBy: actorId,
+            updatedOn: now,
+          },
+        }
+      );
+      return result.modifiedCount;
+    },
+
+    /**
+     * Documents and folders binned on their own (not with their repository)
+     * since `since`, newest first, outside the given (binned) repositories.
+     */
+    async listBinned(
+      organizationId: string,
+      options: {
+        since: Date;
+        excludeRepositoryIds?: string[];
+        search?: string;
+        limit?: number;
+      }
+    ): Promise<DocumentTreeNode[]> {
+      const filter: Record<string, unknown> = {
+        organizationId,
+        deletedAt: { $ne: null, $gte: options.since },
+        deletedWithRepository: { $ne: true },
+      };
+      if (options.excludeRepositoryIds?.length) {
+        filter.repositoryId = { $nin: options.excludeRepositoryIds };
+      }
+      if (options.search?.trim()) {
+        const escaped = options.search
+          .trim()
+          .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const regex = new RegExp(escaped, "i");
+        filter.$or = [{ name: regex }, { reference: regex }];
+      }
+      const docs = await Model.find(filter)
+        .sort({ deletedAt: -1, _id: -1 })
+        .limit(options.limit ?? 5000)
+        .lean();
+      return docs.map((doc) => toDomain(doc as DocumentTreeDocument));
     },
 
     /** Restore a single soft-deleted node (Pending/Rejected withdraw undo). */
@@ -585,6 +858,8 @@ export function createDocumentTreeStore() {
         {
           $set: {
             deletedAt: null,
+            deletedBy: null,
+            deletedWithRepository: false,
             updatedBy: actorId,
             updatedOn: now,
           },
@@ -866,6 +1141,346 @@ export function createDocumentTreeStore() {
             updatedOn: now,
           },
         }
+      );
+    },
+
+    /** Counts behind "Documents X of N count as evidence". */
+    async evidenceCoverage(organizationId: string): Promise<{
+      total: number;
+      evidence: number;
+      notEvidence: number;
+      unclassified: number;
+      suggested: number;
+      suggestedEvidence: number;
+      byType: Partial<Record<DocumentEvidenceKind, number>>;
+    }> {
+      const rows = await Model.aggregate<{
+        _id: { type: string | null; suggested: string | null };
+        count: number;
+      }>([
+        { $match: evidenceScope(organizationId) },
+        {
+          $group: {
+            _id: {
+              type: { $ifNull: ["$documentData.evidenceType", null] },
+              suggested: {
+                $ifNull: ["$documentData.evidenceSuggestion.type", null],
+              },
+            },
+            count: { $sum: 1 },
+          },
+        },
+      ]);
+      const out = {
+        total: 0,
+        evidence: 0,
+        notEvidence: 0,
+        unclassified: 0,
+        suggested: 0,
+        suggestedEvidence: 0,
+        byType: {} as Partial<Record<DocumentEvidenceKind, number>>,
+      };
+      for (const row of rows) {
+        out.total += row.count;
+        const type = row._id.type;
+        if (!type) {
+          const suggestedType = row._id.suggested;
+          if (!suggestedType) {
+            out.unclassified += row.count;
+          } else {
+            out.suggested += row.count;
+            if (suggestedType !== DOCUMENT_EVIDENCE_NONE) {
+              out.suggestedEvidence += row.count;
+            }
+          }
+        } else if (type === DOCUMENT_EVIDENCE_NONE) {
+          out.notEvidence += row.count;
+        } else if ((DOCUMENT_EVIDENCE_TYPES as readonly string[]).includes(type)) {
+          out.evidence += row.count;
+          const key = type as DocumentEvidenceKind;
+          out.byType[key] = (out.byType[key] ?? 0) + row.count;
+        }
+      }
+      return out;
+    },
+
+    /** Unclassified documents with no pending suggestion, oldest first. */
+    async listEvidenceCandidates(
+      organizationId: string,
+      limit: number
+    ): Promise<DocumentTreeNode[]> {
+      const docs = await Model.find({
+        $and: [
+          evidenceScope(organizationId),
+          UNCLASSIFIED,
+          {
+            $or: [
+              { "documentData.evidenceSuggestion": null },
+              { "documentData.evidenceSuggestion": { $exists: false } },
+            ],
+          },
+        ],
+      })
+        .sort({ createdOn: 1, _id: 1 })
+        .limit(limit)
+        .lean();
+      return docs.map((doc) => toDomain(doc as DocumentTreeDocument));
+    },
+
+    async countEvidenceCandidates(organizationId: string): Promise<number> {
+      return Model.countDocuments({
+        $and: [
+          evidenceScope(organizationId),
+          UNCLASSIFIED,
+          {
+            $or: [
+              { "documentData.evidenceSuggestion": null },
+              { "documentData.evidenceSuggestion": { $exists: false } },
+            ],
+          },
+        ],
+      });
+    },
+
+    /** Stores suggestions; never overwrites a type someone already set. */
+    async setEvidenceSuggestions(
+      organizationId: string,
+      rows: Array<{ id: string; suggestion: DocumentEvidenceSuggestion }>
+    ): Promise<number> {
+      if (rows.length === 0) return 0;
+      const result = await Model.bulkWrite(
+        rows.map((row) => ({
+          updateOne: {
+            filter: {
+              _id: row.id,
+              organizationId,
+              type: "document",
+              ...UNCLASSIFIED,
+            },
+            update: {
+              $set: { "documentData.evidenceSuggestion": row.suggestion },
+            },
+          },
+        }))
+      );
+      return result.modifiedCount;
+    },
+
+    /** Pending suggestions, highest confidence first. */
+    async listEvidenceSuggestions(
+      organizationId: string,
+      page: number,
+      pageSize: number,
+      kind?: "evidence" | "none"
+    ): Promise<{ items: DocumentTreeNode[]; total: number }> {
+      const suggestionType =
+        kind === "none"
+          ? { "documentData.evidenceSuggestion.type": DOCUMENT_EVIDENCE_NONE }
+          : kind === "evidence"
+            ? {
+                "documentData.evidenceSuggestion.type": {
+                  $in: [...DOCUMENT_EVIDENCE_TYPES],
+                },
+              }
+            : { "documentData.evidenceSuggestion": { $ne: null } };
+      const filter = {
+        $and: [evidenceScope(organizationId), UNCLASSIFIED, suggestionType],
+      };
+      const [total, docs] = await Promise.all([
+        Model.countDocuments(filter),
+        Model.find(filter)
+          .sort({
+            "documentData.evidenceSuggestion.confidence": -1,
+            name: 1,
+            _id: 1,
+          })
+          .skip((page - 1) * pageSize)
+          .limit(pageSize)
+          .lean(),
+      ]);
+      return {
+        items: docs.map((doc) => toDomain(doc as DocumentTreeDocument)),
+        total,
+      };
+    },
+
+    /** Published documents confirmed as a real evidence type (Relyable). */
+    async listEvidenceDocuments(
+      organizationId: string
+    ): Promise<DocumentTreeNode[]> {
+      const docs = await Model.find({
+        ...evidenceScope(organizationId),
+        "documentData.evidenceType": { $in: [...DOCUMENT_EVIDENCE_TYPES] },
+      })
+        .limit(5_000)
+        .lean();
+      return docs.map((doc) => toDomain(doc as DocumentTreeDocument));
+    },
+
+    /** Published policies with their review dates (for policy-review evidence). */
+    async listPolicyReviewDates(
+      organizationId: string
+    ): Promise<Array<{ id: string; name: string; reviewDate: Date | null }>> {
+      const docs = await Model.find({
+        ...evidenceScope(organizationId),
+        "documentData.purpose": "Policy",
+      })
+        .select({ _id: 1, name: 1, "documentData.reviewDate": 1 })
+        .limit(5_000)
+        .lean();
+      return docs.map((doc) => {
+        const row = doc as unknown as {
+          _id: unknown;
+          name: string;
+          documentData?: { reviewDate?: Date | string | null };
+        };
+        const raw = row.documentData?.reviewDate;
+        const date = raw ? new Date(raw) : null;
+        return {
+          id: String(row._id),
+          name: row.name,
+          reviewDate: date && !Number.isNaN(date.getTime()) ? date : null,
+        };
+      });
+    },
+
+    /**
+     * Unclassified published documents that could be one of `types`: a
+     * pending suggestion of one of them, or no suggestion yet (the caller
+     * matches names). Light rows, newest first.
+     */
+    async listEvidenceMatchCandidates(
+      organizationId: string,
+      types: string[],
+      limit = 2_000
+    ): Promise<
+      Array<{
+        id: string;
+        repositoryId: string;
+        name: string;
+        suggestion: DocumentEvidenceSuggestion | null;
+      }>
+    > {
+      if (types.length === 0) return [];
+      const docs = await Model.find({
+        $and: [
+          evidenceScope(organizationId),
+          UNCLASSIFIED,
+          {
+            $or: [
+              { "documentData.evidenceSuggestion.type": { $in: types } },
+              // null also matches a missing field.
+              { "documentData.evidenceSuggestion": null },
+            ],
+          },
+        ],
+      })
+        .select({
+          _id: 1,
+          repositoryId: 1,
+          name: 1,
+          "documentData.evidenceSuggestion": 1,
+        })
+        .sort({ updatedOn: -1, _id: 1 })
+        .limit(limit)
+        .lean();
+      return docs.map((doc) => {
+        const row = doc as unknown as {
+          _id: unknown;
+          repositoryId: string;
+          name: string;
+          documentData?: { evidenceSuggestion?: DocumentEvidenceSuggestion | null };
+        };
+        return {
+          id: String(row._id),
+          repositoryId: row.repositoryId,
+          name: row.name,
+          suggestion: row.documentData?.evidenceSuggestion ?? null,
+        };
+      });
+    },
+
+    /** Live documents registered from module records with these sourceKey prefixes. */
+    async listBySourceKeyPrefixes(
+      organizationId: string,
+      prefixes: readonly string[],
+      limit = 2_000
+    ): Promise<DocumentTreeNode[]> {
+      if (prefixes.length === 0) return [];
+      const escape = (value: string) =>
+        value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const docs = await Model.find({
+        organizationId,
+        type: "document",
+        deletedAt: null,
+        status: { $in: ["Published", "Pending"] },
+        "documentData.sourceKey": {
+          $regex: `^(?:${prefixes.map(escape).join("|")})`,
+        },
+      })
+        .sort({ createdOn: -1, _id: -1 })
+        .limit(limit)
+        .lean();
+      return docs.map((doc) => toDomain(doc as DocumentTreeDocument));
+    },
+
+    /**
+     * Published policies / SOPs / processes / legal documents whose current
+     * version has no approval: no approver, an unanswered one, or a rejection.
+     */
+    async listUnapprovedControlled(
+      organizationId: string,
+      limit = 1_000
+    ): Promise<{ items: DocumentTreeNode[]; total: number }> {
+      const filter: Record<string, unknown> = {
+        organizationId,
+        type: "document",
+        status: "Published",
+        deletedAt: null,
+        "documentData.purpose": { $in: [...APPROVAL_REQUIRED_PURPOSES] },
+        $or: [
+          { "documentData.authorisation": { $exists: false } },
+          { "documentData.authorisation": { $size: 0 } },
+          {
+            "documentData.authorisation": {
+              $elemMatch: { status: { $ne: "Approved" } },
+            },
+          },
+        ],
+      };
+      const [total, docs] = await Promise.all([
+        Model.countDocuments(filter),
+        Model.find(filter)
+          .sort({ "documentData.purpose": 1, name: 1, _id: 1 })
+          .limit(limit)
+          .lean(),
+      ]);
+      return {
+        items: docs.map((doc) => toDomain(doc as DocumentTreeDocument)),
+        total,
+      };
+    },
+
+    /** id → folder, for building "Repo / Folder / Sub" paths in one query. */
+    async listFolderIndex(
+      organizationId: string,
+      options?: { includeDeleted?: boolean }
+    ): Promise<Map<string, { name: string; parentNodeId: string | null }>> {
+      const docs = await Model.find(
+        {
+          organizationId,
+          type: "folder",
+          ...(options?.includeDeleted ? {} : { deletedAt: null }),
+        },
+        { name: 1, parentNodeId: 1 }
+      )
+        .limit(20_000)
+        .lean();
+      return new Map(
+        docs.map((doc) => [
+          String(doc._id),
+          { name: doc.name, parentNodeId: doc.parentNodeId ?? null },
+        ])
       );
     },
 

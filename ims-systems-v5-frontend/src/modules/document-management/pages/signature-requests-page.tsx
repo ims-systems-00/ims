@@ -1,11 +1,12 @@
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { useState } from "react";
+import { signErrorMessage } from "../lib/sign-error";
 import { PenLine } from "lucide-react";
 import { Link } from "react-router-dom";
 import { EmptyState } from "@/shared/components/empty-state";
 import { Button } from "@/shared/components/ui/button";
 import { PageHeader } from "@/shared/layout";
 import { StatusBadge } from "@/shared/components/status-badge";
-import { notify } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { useSessionSubjectId } from "@/security";
 import type { DocumentSignature, SignatureStatus } from "../types";
@@ -44,6 +45,7 @@ export function SignatureRequestsPage() {
       filter === "Pending" || filter === "Signed" ? filter : undefined,
   });
   const signMutation = useSignDocumentMutation(signing?.repositoryId ?? "");
+  const action = useSheetAction();
 
   const rows = query.data ?? [];
 
@@ -163,19 +165,19 @@ export function SignatureRequestsPage() {
         submitting={signMutation.isPending}
         onSign={async (input) => {
           if (!signing) return;
-          try {
-            await signMutation.mutateAsync({
-              nodeId: signing.documentNodeId,
-              signatureId: signing.id,
-              body: input,
-            });
-            notify.success("Document signed — signed copy stored");
-            setSigning(null);
-          } catch {
-            notify.error(
-              "Could not sign this document. Only PDF documents can be stamped."
-            );
-          }
+          const row = signing;
+          await action.run("document.sign", {
+            confirmed: true,
+            save: () =>
+              signMutation.mutateAsync({
+                nodeId: row.documentNodeId,
+                signatureId: row.id,
+                body: input,
+              }),
+            record: { title: "the document", emailed: Boolean(row.email) },
+            close: () => setSigning(null),
+            errorText: signErrorMessage,
+          });
         }}
       />
     </div>

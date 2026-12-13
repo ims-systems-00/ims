@@ -28,6 +28,20 @@ export const DOCUMENT_PURPOSES = [
 ] as const;
 export type DocumentPurpose = (typeof DOCUMENT_PURPOSES)[number];
 
+/** Need an approval of the version before it is published. Mirrors the backend. */
+export const APPROVAL_REQUIRED_PURPOSES: readonly DocumentPurpose[] = [
+  "Policy",
+  "Standard operating procedure",
+  "Process",
+  "Legal",
+];
+
+export function purposeRequiresApproval(
+  purpose: DocumentPurpose | null | undefined
+): boolean {
+  return !!purpose && APPROVAL_REQUIRED_PURPOSES.includes(purpose);
+}
+
 export const DOCUMENT_PURPOSE_LABELS: Record<DocumentPurpose, string> = {
   Process: "Processes",
   "Standard operating procedure": "SOPs",
@@ -157,6 +171,18 @@ export const COMPLIANCE_TOOLKIT_TO_DOCUMENT_TOOL: Partial<
   "ESG Toolkit - Social": "ESG_SOCIAL",
 };
 
+/**
+ * File info the API returns for documents and signed copies. Storage bucket
+ * and key are never sent; fetch bytes via lib/document-files (signed URL).
+ */
+export type DocumentFileInfo = {
+  Name: string;
+  Size?: number;
+  /** Lower-case extension, for preview-kind detection. */
+  Extension?: string;
+};
+
+/** Upload metadata the client sends when creating documents/versions. */
 export type DocumentFileMeta = {
   Name: string;
   Key: string;
@@ -190,6 +216,8 @@ export type DocumentRepository = {
   updatedBy: string | null;
   updatedOn: string | null;
   deletedAt: string | null;
+  /** Who moved it to the bin. */
+  deletedBy?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -204,7 +232,7 @@ export type DocumentTreeNode = {
   status: "Pending" | "Published" | "Rejected" | "Archived";
   parentNodeId: string | null;
   documentData: {
-    storageInfo: DocumentFileMeta;
+    storageInfo: DocumentFileInfo;
     purpose: DocumentPurpose;
     owners: string[];
     applicableModules: DocumentApplicableModule[];
@@ -217,9 +245,28 @@ export type DocumentTreeNode = {
     conformance: number;
     threadId: string;
     reviewDate: string | null;
+    /** R8: last "reviewed, no change" outcome. */
+    lastReviewedAt?: string | null;
+    lastReviewedBy?: string | null;
     sourceModule?: DocumentSourceModule | null;
     sourceKey?: string | null;
     sourceLabel?: string | null;
+    /** Relyable evidence this document proves; null/absent = not classified. */
+    evidenceType?: DocumentEvidenceType | null;
+    evidenceSetBy?: string | null;
+    evidenceSetAt?: string | null;
+    evidenceSuggestion?: DocumentEvidenceSuggestion | null;
+    /** SHA-256 (hex) of this version's file; null until computed. */
+    checksum?: string | null;
+    /** Why this version exists. */
+    changeNote?: string;
+    /** Server-made PDF copy of an Office file (viewing + signing). */
+    rendition?: {
+      status: "pending" | "ready" | "failed" | "not-needed";
+      storageInfo?: DocumentFileInfo | null;
+      pageCount?: number | null;
+      error?: string | null;
+    } | null;
   } | null;
   folderData: {
     reviewDate: string | null;
@@ -354,7 +401,7 @@ export type DocumentSignature = {
   signatureFont?: string;
   jobTitle?: string;
   organisation?: string;
-  signedCopy?: DocumentFileMeta;
+  signedCopy?: DocumentFileInfo;
   lastOpenedAt: string | null;
   signedAt: string | null;
   createdBy: string;
@@ -414,4 +461,181 @@ export type DocumentEditorSession = {
     };
     token: string;
   };
+};
+
+/**
+ * Relyable evidence a controlled document can prove. Mirrors the backend
+ * DOCUMENT_EVIDENCE_TYPES. "none" = confirmed not evidence.
+ */
+export const DOCUMENT_EVIDENCE_TYPES = [
+  "policy.hs",
+  "fire.risk.assessment",
+  "fin.insurance.el",
+  "fin.insurance.pl",
+  "cert.iso9001",
+  "cert.iso14001",
+  "cert.iso45001",
+  "cert.ssip",
+  "cert.cyberessentials",
+  "cert.regulator",
+  "food.hygiene",
+  "fleet.olicence",
+  "asset.loler",
+  "asset.calibration",
+  "supplier.modern-slavery",
+  "infosec.dpo",
+] as const;
+export type DocumentEvidenceKind = (typeof DOCUMENT_EVIDENCE_TYPES)[number];
+export type DocumentEvidenceType = DocumentEvidenceKind | "none";
+
+export const DOCUMENT_EVIDENCE_LABELS: Record<DocumentEvidenceType, string> = {
+  "policy.hs": "Health and safety policy",
+  "fire.risk.assessment": "Fire risk assessment",
+  "fin.insurance.el": "Employers' liability insurance",
+  "fin.insurance.pl": "Public liability insurance",
+  "cert.iso9001": "ISO 9001 certificate",
+  "cert.iso14001": "ISO 14001 certificate",
+  "cert.iso45001": "ISO 45001 certificate",
+  "cert.ssip": "SSIP accreditation",
+  "cert.cyberessentials": "Cyber Essentials certificate",
+  "cert.regulator": "Regulator registration",
+  "food.hygiene": "Food hygiene rating / certificate",
+  "fleet.olicence": "Operator licence",
+  "asset.loler": "LOLER examination",
+  "asset.calibration": "Calibration certificate",
+  "supplier.modern-slavery": "Modern slavery statement",
+  "infosec.dpo": "Data protection officer appointment",
+  none: "Not evidence",
+};
+
+/** Groups for the picker, most-asked first. */
+export const DOCUMENT_EVIDENCE_GROUPS: Array<{
+  label: string;
+  types: DocumentEvidenceKind[];
+}> = [
+  {
+    label: "Policies and assessments",
+    types: ["policy.hs", "fire.risk.assessment", "supplier.modern-slavery"],
+  },
+  { label: "Insurance", types: ["fin.insurance.el", "fin.insurance.pl"] },
+  {
+    label: "Certificates and accreditations",
+    types: [
+      "cert.iso9001",
+      "cert.iso14001",
+      "cert.iso45001",
+      "cert.ssip",
+      "cert.cyberessentials",
+      "cert.regulator",
+      "food.hygiene",
+      "fleet.olicence",
+    ],
+  },
+  {
+    label: "Equipment and data",
+    types: ["asset.loler", "asset.calibration", "infosec.dpo"],
+  },
+];
+
+export type DocumentEvidenceSuggestion = {
+  type: DocumentEvidenceType;
+  confidence: number;
+  reason: string;
+  source: "alice" | "rules";
+  suggestedAt: string;
+};
+
+export type DocumentEvidenceCoverage = {
+  total: number;
+  evidence: number;
+  notEvidence: number;
+  unclassified: number;
+  suggested: number;
+  suggestedEvidence: number;
+  byType: Partial<Record<DocumentEvidenceKind, number>>;
+  canConfirm: boolean;
+};
+
+export type EvidenceSuggestionRow = {
+  id: string;
+  repositoryId: string;
+  repositoryName: string;
+  reference: string;
+  name: string;
+  path: string;
+  purpose: DocumentPurpose;
+  reviewDate: string | null;
+  suggestion: DocumentEvidenceSuggestion;
+};
+
+export type PaginatedEvidenceSuggestions = {
+  items: EvidenceSuggestionRow[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+};
+
+export type SuggestEvidenceResult = {
+  scanned: number;
+  suggested: number;
+  remaining: number;
+  source: "alice" | "rules";
+};
+
+/** Binned items can be restored for this many days. */
+export const BIN_RETENTION_DAYS = 30;
+
+/** One binned document or folder (all its versions binned together). */
+export type BinnedNodeRow = {
+  id: string;
+  repositoryId: string;
+  repositoryName: string;
+  reference: string;
+  name: string;
+  type: DocumentTreeNode["type"];
+  status: DocumentTreeNode["status"];
+  path: string;
+  versions: number;
+  deletedAt: string;
+  deletedBy: string | null;
+  deletedByName: string;
+  restorableUntil: string;
+};
+
+export type UnapprovedDocumentRow = {
+  id: string;
+  repositoryId: string;
+  repositoryName: string;
+  reference: string;
+  name: string;
+  path: string;
+  purpose: DocumentPurpose;
+  createdBy: string;
+  createdOn: string;
+  approval: "none" | "pending" | "rejected";
+  /** Who has been asked and not yet answered. */
+  pendingApproverIds?: string[];
+  sourceModule: DocumentSourceModule | null;
+};
+
+/** Where an uploaded certificate is filed. */
+export type CertificateCategory = "company" | "training" | "equipment";
+
+/** One certificate across modules (company, training, equipment). */
+export type CertificateDocumentRow = {
+  id: string;
+  repositoryId: string;
+  repositoryName: string;
+  reference: string;
+  name: string;
+  fileName: string;
+  category: CertificateCategory;
+  sourceModule: DocumentSourceModule | null;
+  sourceLabel: string | null;
+  path: string;
+  evidenceType: DocumentEvidenceType | null;
+  expires: string | null;
+  createdBy: string;
+  createdOn: string;
 };

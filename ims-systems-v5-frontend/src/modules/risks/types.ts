@@ -173,6 +173,8 @@ export type ListRisksParams = {
   types?: RiskType[];
   raisedFrom?: string;
   raisedTo?: string;
+  sourceModuleType?: string;
+  sourceModuleId?: string;
   sort?: "raisedOn" | "score" | "title" | "updatedAt";
   sortDir?: "asc" | "desc";
 };
@@ -192,6 +194,8 @@ export type RiskStats = {
   mitigated: number;
   accepted: number;
   byScoreBand: { low: number; medium: number; high: number };
+  /** Register quality (L13 / L24). */
+  dataIssues?: { unscored: number; noReview: number; noDecider: number };
 };
 
 export const RISK_STATUS_OPTIONS: RiskDisplayStatus[] = [

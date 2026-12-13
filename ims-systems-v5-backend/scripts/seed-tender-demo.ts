@@ -11,6 +11,7 @@
 import { config as loadDotenv } from "dotenv";
 import mongoose from "mongoose";
 import { loadConfig } from "../src/config";
+import { getOrganisationModel } from "../src/modules/organisation/repositories/organisation.model";
 import { getTenderAnswerModel } from "../src/modules/tender/repositories/tender-answer.model";
 import { getTenderAuditLogModel } from "../src/modules/tender/repositories/tender-audit-log.model";
 import { getTenderCaseModel } from "../src/modules/tender/repositories/tender-case.model";
@@ -25,7 +26,11 @@ loadDotenv();
 
 const ORG_ID = process.env.ORG_ID?.trim() || "65cdfa93b05b1d6e6f4a392c";
 const CREATED_BY = "tender-demo-seed";
-const ORG_NAME = "Northfield Engineering Ltd";
+/**
+ * The organisation's own name, read in main() (L27: the demo wrote
+ * "Northfield Engineering Ltd" into every organisation it seeded).
+ */
+let ORG_NAME = "Northfield Engineering Ltd";
 
 function addDays(base: Date, n: number): Date {
   const d = new Date(base);
@@ -69,6 +74,9 @@ async function main() {
 
   console.log(`Connecting… ORG_ID=${ORG_ID}`);
   await mongoose.connect(uri);
+  const org = await getOrganisationModel().findById(ORG_ID).lean().exec();
+  if (org?.name) ORG_NAME = org.name;
+  console.log(`Seeding tender demo for ${ORG_NAME}`);
 
   const Settings = getTenderSettingsModel();
   const Answer = getTenderAnswerModel();
@@ -90,7 +98,10 @@ async function main() {
     {
       $set: {
         reviewMonths: 12,
-        approvers: ["M. Grant", "S. Ahmed"],
+        // Approvers match a login email or user id, never a display name.
+        // Empty means anyone who can edit tenders may approve (the demo
+        // used names here, which matched no one and blocked every approval).
+        approvers: [],
         tone: 'Formal, first person plural ("we"), concrete and evidenced. British English.',
         minConfidence: 0.55,
         certWarnDays: 60,
@@ -130,7 +141,7 @@ async function main() {
       question:
         "Do you hold ISO 9001 certification? Please give details of scope and certification body.",
       answer:
-        "Yes. Northfield Engineering Ltd holds ISO 9001:2015 certification (certificate GB-Q-21884, issued by BSI, valid to 14 March 2027) covering the design, manufacture, installation and servicing of lifting equipment and structural steelwork at Northfield Works (Birmingham) and Calderdale Depot (Halifax). Our quality management system is audited annually by BSI and internally on a 12-month programme owned by S. Ahmed, Quality Manager.",
+        `Yes. ${ORG_NAME} holds ISO 9001:2015 certification (certificate GB-Q-21884, issued by BSI, valid to 14 March 2027) covering the design, manufacture, installation and servicing of lifting equipment and structural steelwork at Northfield Works (Birmingham) and Calderdale Depot (Halifax). Our quality management system is audited annually by BSI and internally on a 12-month programme owned by S. Ahmed, Quality Manager.`,
       tags: ["quality"],
       standards: ["ISO 9001"],
       owner: "S. Ahmed",
@@ -424,7 +435,7 @@ async function main() {
       wordLimit: 50,
       limit: { kind: "words", n: 50, spaces: null, text: "50" },
       answer:
-        "Northfield Engineering Ltd, company number 04871234, incorporated in 1998.",
+        `${ORG_NAME}, company number 04871234, incorporated in 1998.`,
       status: "draft",
       confidence: 0.8,
       sources: [],
@@ -439,7 +450,7 @@ async function main() {
       wordLimit: 150,
       limit: { kind: "words", n: 150, spaces: null, text: "150" },
       answer:
-        "Yes. Northfield Engineering Ltd holds ISO 9001:2015 certification (certificate GB-Q-21884, issued by BSI) covering design, manufacture, installation and servicing of lifting equipment and structural steelwork.",
+        `Yes. ${ORG_NAME} holds ISO 9001:2015 certification (certificate GB-Q-21884, issued by BSI) covering design, manufacture, installation and servicing of lifting equipment and structural steelwork.`,
       status: "approved",
       confidence: 0.92,
       sources: [
@@ -472,7 +483,8 @@ async function main() {
       wordLimit: 250,
       limit: { kind: "words", n: 250, spaces: null, text: "250" },
       answer:
-        "Our OH&S management system is certified to ISO 45001:2018 and we hold SSIP accreditation through SafeContractor, led by {{hsLead}}.",
+        // Never store an accepted answer with a {{placeholder}} (L27).
+        "Our OH&S management system is certified to ISO 45001:2018 and we hold SSIP accreditation through SafeContractor, led by D. Brooks, H&S Advisor (NEBOSH General Certificate).",
       status: "accepted",
       confidence: 0.78,
       sources: [

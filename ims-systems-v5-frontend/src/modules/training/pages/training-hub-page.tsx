@@ -29,11 +29,12 @@ import {
 } from "../components/training-session-sheet";
 import { TrainingSessionsPanel } from "../components/training-sessions-panel";
 import { TrainingSettingsPanel } from "../components/training-settings-panel";
-import { useTrainingLogQuery } from "../hooks/use-training";
+import { useTrainingLogQuery, useTrainingOverviewQuery } from "../hooks/use-training";
 import { formatWhen, TRAINING_VIEW_LABELS } from "../lib/training-display";
 import { TRAINING_HUB_VIEWS, type TrainingHubView } from "../types";
 import { PageLoader } from "@/shared/components/ims-loader";
 import { ModuleComplianceStrip } from "@/modules/live-compliance";
+import { useMilestone } from "@/shared/celebrate";
 
 function parseView(value: string | null): TrainingHubView {
   if (value && (TRAINING_HUB_VIEWS as readonly string[]).includes(value)) {
@@ -95,18 +96,41 @@ export function TrainingHubPage() {
   const view = parseView(searchParams.get("view"));
   const createOpen = searchParams.get("create") === "1";
   const personId = searchParams.get("person");
+  // "Record result" from the brief: open the person with this course chosen.
+  const recordCid = searchParams.get("record");
   const sessionId = searchParams.get("session");
   const createSession = searchParams.get("createSession") === "1";
   const draftCid = searchParams.get("cid") || undefined;
-  const draftAttendees = (searchParams.get("attendees") || "")
-    .split(",")
-    .filter(Boolean);
+  // Memoised on the raw strings (L18): a new array every render re-initialised
+  // the Plan session form, wiping every tick and key press.
+  const attendeesParam = searchParams.get("attendees") || "";
+  const sessionDraft = useMemo(
+    () =>
+      createSession
+        ? { cid: draftCid, attendees: attendeesParam.split(",").filter(Boolean) }
+        : null,
+    [createSession, draftCid, attendeesParam]
+  );
 
   const [editMode, setEditMode] = useState(false);
   const [sessionEditMode, setSessionEditMode] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   const capsQuery = useSecurityCapabilitiesQuery();
+  // Big moment: everyone active is competent and in date for their role.
+  const overviewQuery = useTrainingOverviewQuery();
+  const overview = overviewQuery.data;
+  useMilestone(
+    overview && overview.peopleActive > 0 && overview.roles > 0 && overview.competencies > 0
+      ? overview.compliantPeople >= overview.peopleActive
+      : undefined,
+    {
+      id: "training-matrix-100",
+      title: "Training matrix complete",
+      text: "Everyone is competent and in date for their role. ISO 7.2 is fully evidenced.",
+      medal: "100",
+    }
+  );
   const provider = loadPublicEnv().VITE_SECURITY_PROVIDER;
   const canCreate = permissionAllowed(
     "training:create",
@@ -169,6 +193,7 @@ export function TrainingHubPage() {
     const params = new URLSearchParams(paramsBase);
     params.delete("create");
     params.delete("person");
+    params.delete("record");
     setSearchParams(params);
   }
 
@@ -316,6 +341,7 @@ export function TrainingHubPage() {
         open={personSheetOpen}
         mode={personSheetMode}
         personId={personId}
+        recordCid={recordCid}
         onOpenChange={(next) => {
           if (!next) closePersonSheet();
         }}
@@ -327,11 +353,7 @@ export function TrainingHubPage() {
         open={sessionSheetOpen}
         mode={sessionSheetMode}
         sessionId={sessionId}
-        draft={
-          createSession
-            ? { cid: draftCid, attendees: draftAttendees }
-            : null
-        }
+        draft={sessionDraft}
         onOpenChange={(next) => {
           if (!next) closeSessionSheet();
         }}

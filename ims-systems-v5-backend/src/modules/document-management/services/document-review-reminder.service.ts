@@ -5,14 +5,9 @@
  * - on_day is always sent
  * - org-selected advance offsets are also sent
  * - in-app notification per due entity
- * - one digest transactional email per recipient per run (avoids inbox storms)
+ * - never by email: automated email is for expired / lapsed items only
  */
 
-import type { EmailBranding } from "../../../infrastructure/email/templates";
-import {
-  DEFAULT_IMS_EMAIL_BRANDING,
-  renderEmail,
-} from "../../../infrastructure/email/templates";
 import type { Logger } from "../../../infrastructure/logging/logger";
 import {
   buildReminderMessage,
@@ -25,10 +20,8 @@ import {
   type DocumentReviewReminderEntityType,
 } from "../lib/document-review-reminder-offsets";
 import type {
-  DocumentEmailPort,
   DocumentNotificationPort,
   DocumentReviewReminderOrgPort,
-  DocumentUsersPort,
 } from "../ports";
 import { getDocumentReviewReminderModel } from "../repositories/document-review-reminder.model";
 import type { DocumentRepositoryStore } from "../repositories/document-repository.repository";
@@ -82,29 +75,6 @@ function repositoryRecipients(repo: DocumentRepository): string[] {
   return uniqueIds([repo.createdBy]);
 }
 
-function entityLabel(type: DocumentReviewReminderEntityType): string {
-  if (type === "folder") return "Folder";
-  if (type === "repository") return "Repository";
-  return "Document";
-}
-
-function viewPath(candidate: ReminderCandidate, baseUrl?: string): string | undefined {
-  if (!baseUrl?.trim()) return undefined;
-  const root = baseUrl.replace(/\/$/, "");
-  if (candidate.entityType === "repository") {
-    return `${root}/documents/repositories/${candidate.entityId}`;
-  }
-  if (candidate.repositoryId) {
-    return `${root}/documents/repositories/${candidate.repositoryId}/nodes/${candidate.entityId}`;
-  }
-  return `${root}/documents`;
-}
-
-function documentsHomePath(baseUrl?: string): string | undefined {
-  if (!baseUrl?.trim()) return undefined;
-  return `${baseUrl.replace(/\/$/, "")}/documents`;
-}
-
 export type DocumentReviewReminderService = {
   processRun: (runDate?: Date) => Promise<number>;
 };
@@ -114,10 +84,6 @@ export function createDocumentReviewReminderService(deps: {
   repositories: DocumentRepositoryStore;
   organisations: DocumentReviewReminderOrgPort;
   notifications: DocumentNotificationPort;
-  email?: DocumentEmailPort;
-  users?: DocumentUsersPort;
-  resolveEmailBranding?: (organizationId: string) => Promise<EmailBranding>;
-  accessLinkBaseUrl?: string;
   logger?: Logger;
 }): DocumentReviewReminderService {
   const {
@@ -125,22 +91,9 @@ export function createDocumentReviewReminderService(deps: {
     repositories,
     organisations,
     notifications,
-    email,
-    users,
-    resolveEmailBranding,
-    accessLinkBaseUrl,
     logger,
   } = deps;
   const Ledger = getDocumentReviewReminderModel();
-
-  async function brandingFor(organizationId: string): Promise<EmailBranding> {
-    if (!resolveEmailBranding) return DEFAULT_IMS_EMAIL_BRANDING;
-    try {
-      return await resolveEmailBranding(organizationId);
-    } catch {
-      return DEFAULT_IMS_EMAIL_BRANDING;
-    }
-  }
 
   async function collectCandidates(input: {
     organizationId: string;
@@ -308,95 +261,16 @@ export function createDocumentReviewReminderService(deps: {
     return recipients.length;
   }
 
-  async function sendDigestEmails(
-    organizationId: string,
-    claimed: ClaimedReminder[]
-  ): Promise<number> {
-    if (!email || !users || claimed.length === 0) return 0;
-
-    const recipientIds = uniqueIds(
-      claimed.flatMap((item) => item.candidate.recipientUserIds)
-    );
-    if (recipientIds.length === 0) return 0;
-
-    try {
-      const profiles = await users.findIdentitySummariesByIds(recipientIds);
-      const emailByUserId = new Map<string, string>();
-      for (const profile of profiles) {
-        const address = profile.email?.trim().toLowerCase();
-        if (!address) continue;
-        emailByUserId.set(profile.id, address);
-      }
-
-      const itemsByEmail = new Map<string, ClaimedReminder[]>();
-      for (const item of claimed) {
-        const addresses = uniqueIds(
-          item.candidate.recipientUserIds.map((id) => emailByUserId.get(id))
-        );
-        for (const address of addresses) {
-          const list = itemsByEmail.get(address) ?? [];
-          list.push(item);
-          itemsByEmail.set(address, list);
-        }
-      }
-
-      if (itemsByEmail.size === 0) return 0;
-
-      const branding = await brandingFor(organizationId);
-      const homeUrl = documentsHomePath(accessLinkBaseUrl);
-      let digestsSent = 0;
-
-      for (const [address, items] of itemsByEmail) {
-        const digestItems = items.map((item) => ({
-          entityLabel: entityLabel(item.candidate.entityType),
-          entityName: item.candidate.name,
-          reviewDateLabel: item.reviewLabel,
-          body: item.message,
-        }));
-        const single = items.length === 1 ? items[0] : undefined;
-        const viewUrl = single
-          ? viewPath(single.candidate, accessLinkBaseUrl)
-          : homeUrl;
-        const rendered = renderEmail(
-          "document-review-reminder-digest",
-          {
-            items: digestItems,
-            ...(viewUrl ? { viewUrl } : {}),
-          },
-          { branding }
-        );
-        await email.sendDocumentEmail({
-          to: [address],
-          subject: rendered.subject,
-          html: rendered.html,
-          text: rendered.text,
-          organizationId,
-        });
-        digestsSent += 1;
-      }
-
-      return digestsSent;
-    } catch (error) {
-      logger?.error(
-        { err: error, organizationId },
-        "Document review reminder digest email failed"
-      );
-      return 0;
-    }
-  }
-
   return {
     async processRun(runDate = new Date()) {
       const orgs = await organisations.listForReminders();
       let notificationsSent = 0;
-      let digestsSent = 0;
       let dueCount = 0;
 
       for (const org of orgs) {
         const offsets = getEffectiveReminderOffsets(
           org.documentReviewReminderOffsets
         );
-        const claimedForOrg: ClaimedReminder[] = [];
 
         for (const offset of offsets) {
           const target = getReviewDateTargetForOffset(runDate, offset);
@@ -447,12 +321,10 @@ export function createDocumentReviewReminderService(deps: {
               title,
               message,
             };
-            claimedForOrg.push(entry);
             notificationsSent += await notifyInApp(entry);
           }
         }
 
-        digestsSent += await sendDigestEmails(org.id, claimedForOrg);
       }
 
       logger?.info(
@@ -460,12 +332,11 @@ export function createDocumentReviewReminderService(deps: {
           organisationCount: orgs.length,
           dueCount,
           notificationsSent,
-          digestsSent,
           day: utcDayRange(runDate).key,
         },
         "Document review reminders processed"
       );
-      return digestsSent || notificationsSent;
+      return notificationsSent;
     },
   };
 }

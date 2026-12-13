@@ -1,0 +1,57 @@
+.cert-seal {
+  position: relative;
+  display: grid;
+  width: 96px;
+  height: 96px;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--success-foreground);
+  background: var(--success);
+  animation: cert-seal-in 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.cert-seal::before,
+.cert-seal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--success);
+  opacity: 0;
+  animation: cert-ring 1.4s 0.25s ease-out 2;
+}
+.cert-seal::after {
+  animation-delay: 0.55s;
+}
+.cert-seal path {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: cert-draw 0.45s 0.35s ease-out forwards;
+}
+.cert-rise {
+  animation: cert-rise 0.45s ease-out both;
+}
+@keyframes cert-seal-in {
+  from { transform: scale(0) rotate(-35deg); }
+}
+@keyframes cert-ring {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+@keyframes cert-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes cert-rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cert-seal,
+  .cert-seal::before,
+  .cert-seal::after,
+  .cert-seal path,
+  .cert-rise {
+    animation: none;
+  }
+  .cert-seal path {
+    stroke-dashoffset: 0;
+  }
+}

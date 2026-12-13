@@ -41,7 +41,7 @@ function memoryRepo() {
     syncAdvice: async (_org: string, items: Array<{ id: string }>) => items.map((i) => i.id),
     snooze: async (_org: string, id: string, until: Date) => {
       snoozed.set(id, until);
-      return true;
+      return { title: id };
     },
     addActivity: async (_org: string, entries: Array<{ source: string; text: string }>) => {
       activity.push(...entries);
@@ -208,7 +208,7 @@ describe("live compliance service", () => {
     });
     const before = await service.advice(identity, { limit: 10 });
     expect(before.total).toBe(1);
-    await service.snooze(identity, before.items[0]!.id, 7);
+    await service.snooze(identity, before.items[0]!.id, { reason: "Waiting on the auditor", days: 7 });
     expect((await service.advice(identity, { limit: 10 })).total).toBe(0);
 
     const denied = createLiveComplianceService({

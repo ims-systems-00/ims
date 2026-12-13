@@ -121,7 +121,8 @@ describe("Live compliance stream + record-change recalculation", () => {
     const changed = await stream.waitFor("clause.status.changed");
     expect(changed.data).toMatchObject({ standard: "ISO 14001", clause: "9.1.2", from: "not", to: "prog" });
     expect(await stream.waitFor("advice.updated")).toMatchObject({
-      data: { newAdviceIds: [`duty-${duty.body.data.id}`] },
+      // v2: a register with duties and no review is advice of its own.
+      data: { newAdviceIds: [`duty-${duty.body.data.id}`, "legal-review-never"] },
     });
     const health = await stream.waitFor("health.updated");
     expect(health.data).toMatchObject({ source: "event" });
@@ -132,6 +133,13 @@ describe("Live compliance stream + record-change recalculation", () => {
       notifications = await getNotificationModel().find({ screenIdentifier: "live-compliance" }).lean();
       if (!notifications.length) await new Promise((r) => setTimeout(r, 20));
     }
+    for (let i = 0; i < 50 && notifications.length < 2; i++) {
+      notifications = await getNotificationModel().find({ screenIdentifier: "live-compliance" }).lean();
+      if (notifications.length < 2) await new Promise((r) => setTimeout(r, 20));
+    }
+    // The duty and (v2) the never-reviewed register are both medium advice.
+    expect(notifications).toHaveLength(2);
+    notifications = notifications.filter((n) => n.referenceModuleId === "9.1.2");
     expect(notifications).toHaveLength(1);
     expect(notifications[0]).toMatchObject({
       recipientUserId: admin.id,

@@ -29,3 +29,14 @@ export class DevAllCalendarListScopeAdapter implements CalendarListScopePort {
     return { mode: "all" };
   }
 }
+
+/** L28: dated module records for a range, shown read-only in the calendar. */
+export type CalendarProjectionPort = {
+  project(input: {
+    organizationId: string;
+    subjectId: string;
+    from: Date;
+    to: Date;
+    scope: CalendarListScope;
+  }): Promise<import("./types").CalendarEvent[]>;
+};

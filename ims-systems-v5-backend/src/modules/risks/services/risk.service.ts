@@ -14,6 +14,7 @@ import {
 } from "../../../shared";
 import type {
   RiskComplianceLinkPort,
+  RiskEquipmentLookupPort,
   RiskListScopePort,
   RiskNotificationPort,
   RiskTaskPort,
@@ -27,7 +28,6 @@ import {
 } from "../repositories/risk.repository";
 import { calculateScore } from "./scoring";
 import {
-  isAssetLinkableRiskType,
   NUDGE_COOLDOWN_MS,
   RISKS_RESOURCE,
   type AcceptRiskInput,
@@ -101,12 +101,16 @@ function escapeCsv(value: string): string {
 }
 
 export type RiskServiceDeps = {
+  /** Sequential per-org references (L16). Absent in unit tests: random fallback. */
+  references?: { next(organizationId: string): Promise<string> };
   repository: RiskRepository;
   authorizer: Authorizer;
   notifications: RiskNotificationPort;
   tasks: RiskTaskPort;
   listScope: RiskListScopePort;
   complianceLinks?: RiskComplianceLinkPort;
+  /** Inventory register lookup for "Related equipment" (R7). */
+  equipment?: RiskEquipmentLookupPort;
 };
 
 export type RiskService = ReturnType<typeof createRiskService>;
@@ -153,6 +157,7 @@ export function createRiskService(deps: RiskServiceDeps) {
     tasks,
     listScope,
     complianceLinks = new NoOpRiskComplianceLinkAdapter(),
+    equipment,
   } = deps;
 
   async function assertAllowed(
@@ -185,10 +190,20 @@ export function createRiskService(deps: RiskServiceDeps) {
     return risk;
   }
 
-  function validateAssetLink(type: Risk["type"], assetId?: string | null): void {
-    if (assetId && !isAssetLinkableRiskType(type)) {
+  /**
+   * "Related equipment" names an Inventory (NE-) asset in this organisation,
+   * for any risk type (R7). A link already stored (an old HD- register id)
+   * is left alone until someone changes it.
+   */
+  async function validateAssetLink(
+    organizationId: string,
+    assetId: string | null | undefined,
+    previous?: string | null
+  ): Promise<void> {
+    if (!assetId || assetId === previous || !equipment) return;
+    if (!(await equipment.exists(organizationId, assetId))) {
       throw new ValidationAppError(
-        "Asset linkage is only allowed for Hardware, Software, People, and Premise risks"
+        "Related equipment must be an asset in the Inventory register"
       );
     }
   }
@@ -201,7 +216,7 @@ export function createRiskService(deps: RiskServiceDeps) {
       const actor = requireOrgIdentity(identity);
       await assertAllowed(actor.identity, "create");
 
-      validateAssetLink(input.type, input.assetId);
+      await validateAssetLink(actor.organizationId, input.assetId);
 
       const score = calculateScore(input.likelihood, input.consequence);
       const raisedOn = new Date();
@@ -232,7 +247,9 @@ export function createRiskService(deps: RiskServiceDeps) {
           input.nextReviewDate === undefined
             ? addMonths(raisedOn, reviewIntervalMonths)
             : input.nextReviewDate,
-        reference: nextReference(),
+        reference: deps.references
+          ? await deps.references.next(actor.organizationId)
+          : nextReference(),
         initialScore: score,
         currentScore: score,
         raisedBy: actor.identity.subjectId,
@@ -304,10 +321,9 @@ export function createRiskService(deps: RiskServiceDeps) {
       const existing = await requireRisk(actor.organizationId, id);
       assertNotMitigated(existing);
 
-      const nextType = input.type ?? existing.type;
       const nextAssetId =
         input.assetId === undefined ? existing.assetId : input.assetId;
-      validateAssetLink(nextType, nextAssetId);
+      await validateAssetLink(actor.organizationId, nextAssetId, existing.assetId);
 
       if (
         (input.likelihood !== undefined || input.consequence !== undefined) &&
@@ -817,6 +833,20 @@ export function createRiskService(deps: RiskServiceDeps) {
         updatedBy: "system-compliance-mirror",
         updatedOn: new Date(),
       });
+    },
+
+    /** Counts for the sidebar, inside the caller's list scope. */
+    async navFacts(
+      identity: SecurityIdentity | null | undefined,
+      today: Date
+    ) {
+      const actor = requireOrgIdentity(identity);
+      await assertAllowed(actor.identity, "read");
+      const scope = await listScope.resolveScope({
+        organizationId: actor.organizationId,
+        subjectId: actor.identity.subjectId,
+      });
+      return repository.navFacts(actor.organizationId, scope, today);
     },
 
     async stats(

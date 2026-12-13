@@ -5,7 +5,7 @@ import { InventoryStageBadge } from "./inventory-badges";
 import { PageLoader } from "@/shared/components/ims-loader";
 
 type InventoryDisposalsPanelProps = {
-  onOpenAsset: (id: string, tab?: string) => void;
+  onOpenAsset: (id: string, tab?: string, check?: string) => void;
 };
 
 export function InventoryDisposalsPanel({

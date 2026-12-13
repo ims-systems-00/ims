@@ -3,6 +3,11 @@
  * No Bearer required. Rate limiting is a documented follow-up.
  */
 
+import {
+  isEmailPaused,
+  isUserPaused,
+  ORGANISATION_PAUSED_MESSAGE,
+} from "../../../modules/organisation/adapters/organisation-pause";
 import { Router } from "express";
 import { z } from "zod";
 import type { AppConfig } from "../../../config";
@@ -63,12 +68,14 @@ async function ensureImsUserAfterAuth(input: {
  * Reject login only for platform deactivation / lock.
  * Org-scoped Block must not prevent sign-in or access to other organisations.
  */
-async function assertImsUserAllowedToSignIn(accessToken: string): Promise<void> {
+async function assertImsUserAllowedToSignIn(
+  accessToken: string
+): Promise<{ id: string; email: string } | null> {
   const sub = subjectFromAccessToken(accessToken);
-  if (!sub) return;
+  if (!sub) return null;
   const lookups = createMongoAuth0Lookups();
   const user = await lookups.findUserByAuth0SubjectId(sub);
-  if (!user) return;
+  if (!user) return null;
   if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
     throw new AccountBlockedError(
       "Your account is temporarily locked. Try again later or contact a Super Admin."
@@ -79,6 +86,10 @@ async function assertImsUserAllowedToSignIn(accessToken: string): Promise<void> 
       "Your account is no longer active. Contact a Super Admin for help."
     );
   }
+  if (await isUserPaused(user.id)) {
+    throw new AccountBlockedError(ORGANISATION_PAUSED_MESSAGE);
+  }
+  return { id: user.id, email: user.email };
 }
 
 const registerBodySchema = z.object({
@@ -118,6 +129,8 @@ export type AuthRouterDeps = {
   /** Account lifecycle emails (welcome on register). */
   notifications?: UserNotificationPort;
   logger?: Logger;
+  /** After a successful sign-in (Activity Log, N1). Never blocks the login. */
+  onSignedIn?: (user: { id: string; email: string }) => Promise<void>;
 };
 
 export function createAuthRouter(deps: AuthRouterDeps): Router {
@@ -175,7 +188,12 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
         accessToken: tokens.accessToken,
         email: body.email,
       });
-      await assertImsUserAllowedToSignIn(tokens.accessToken);
+      const signedIn = await assertImsUserAllowedToSignIn(tokens.accessToken);
+      if (signedIn && deps.onSignedIn) {
+        void deps.onSignedIn(signedIn).catch((error) =>
+          logger?.warn({ err: error }, "Activity Log sign-in entry failed")
+        );
+      }
       sendSuccess(res, toTokenPayload(tokens), 200, req.correlationId);
     } catch (error) {
       next(error);
@@ -186,7 +204,9 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     try {
       const body = parseWithSchema(forgotBodySchema, req.body);
       try {
-        await auth0.requestPasswordChange(body.email);
+        if (!(await isEmailPaused(body.email))) {
+          await auth0.requestPasswordChange(body.email);
+        }
       } catch {
         // Swallow Auth0 failures for unknown emails / transport so callers
         // always see the same generic success (no enumeration).

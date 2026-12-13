@@ -1,3 +1,4 @@
+import { ConflictError } from "../../../shared";
 import type { TenderQuestionnaire } from "../types";
 import {
   getTenderQuestionnaireModel,
@@ -26,6 +27,9 @@ function toDomain(doc: TenderQuestionnaireDocument): TenderQuestionnaire {
     owner: doc.owner ?? "",
     status: doc.status ?? "new",
     notes: opt(doc.notes),
+    contractValue: doc.contractValue ?? null,
+    outcome: (doc.outcome as TenderQuestionnaire["outcome"]) ?? null,
+    sourceNoticeId: opt(doc.sourceNoticeId),
     questions: (doc.questions as TenderQuestionnaire["questions"]) || [],
     documents: (doc.documents as TenderQuestionnaire["documents"]) || [],
     requirements:
@@ -41,6 +45,12 @@ function toDomain(doc: TenderQuestionnaireDocument): TenderQuestionnaire {
     submission: (doc as { submission?: TenderQuestionnaire["submission"] })
       .submission,
     hist: (doc.hist ?? []).map((h) => ({ t: h.t, by: h.by, what: h.what })),
+    rev: doc.rev ?? 0,
+    sending: (doc.sending as TenderQuestionnaire["sending"]) ?? null,
+    signoff: ((doc as { signoff?: unknown }).signoff as TenderQuestionnaire["signoff"]) ?? null,
+    gapTasks: {
+      ...(((doc as { gapTasks?: unknown }).gapTasks as Record<string, string> | undefined) ?? {}),
+    },
   };
 }
 
@@ -62,6 +72,9 @@ function toPersist(q: TenderQuestionnaire) {
     owner: q.owner,
     status: q.status,
     notes: q.notes,
+    contractValue: q.contractValue ?? null,
+    outcome: q.outcome ?? null,
+    sourceNoticeId: q.sourceNoticeId,
     questions: q.questions,
     documents: q.documents,
     requirements: q.requirements,
@@ -75,8 +88,13 @@ function toPersist(q: TenderQuestionnaire) {
     submittedVia: q.submittedVia,
     submission: q.submission,
     hist: q.hist || [],
+    signoff: q.signoff ?? null,
+    gapTasks: q.gapTasks ?? {},
   };
 }
+
+/** Rows saved before versions existed have no rev. */
+const atRev = (rev: number) => (rev === 0 ? { $in: [0, null] } : rev);
 
 export type TenderQuestionnaireRepository = ReturnType<
   typeof createTenderQuestionnaireRepository
@@ -101,16 +119,87 @@ export function createTenderQuestionnaireRepository() {
       return doc ? toDomain(doc as TenderQuestionnaireDocument) : null;
     },
 
+    async findBySourceNotice(
+      organizationId: string,
+      sourceNoticeId: string
+    ): Promise<TenderQuestionnaire | null> {
+      const doc = await Model.findOne({ organizationId, sourceNoticeId }).lean();
+      return doc ? toDomain(doc as TenderQuestionnaireDocument) : null;
+    },
+
+    /**
+     * Saves the whole questionnaire. Fails if someone else saved it since it
+     * was read, or while it is being emailed (unless by that same send).
+     */
     async upsert(
       organizationId: string,
-      q: TenderQuestionnaire
+      q: TenderQuestionnaire,
+      sendingId?: string
     ): Promise<TenderQuestionnaire> {
+      if (q.rev === undefined) {
+        const created = await Model.create({
+          organizationId,
+          ...toPersist(q),
+          rev: 1,
+        });
+        q.rev = 1;
+        return toDomain(created.toObject() as TenderQuestionnaireDocument);
+      }
       const doc = await Model.findOneAndUpdate(
-        { organizationId, entityId: q.id },
-        { $set: { organizationId, ...toPersist(q) } },
-        { upsert: true, returnDocument: "after" }
+        {
+          organizationId,
+          entityId: q.id,
+          rev: atRev(q.rev),
+          ...(sendingId ? { "sending.id": sendingId } : { sending: null }),
+        },
+        {
+          $set: { organizationId, ...toPersist(q) },
+          $inc: { rev: 1 },
+          ...(sendingId ? { $unset: { sending: 1 } } : {}),
+        },
+        { returnDocument: "after" }
       ).lean();
-      return toDomain(doc as TenderQuestionnaireDocument);
+      if (!doc) {
+        throw new ConflictError(
+          "This was changed or is being sent by someone else. Reload and try again."
+        );
+      }
+      const saved = toDomain(doc as TenderQuestionnaireDocument);
+      q.rev = saved.rev;
+      return saved;
+    },
+
+    /** One send at a time, of exactly the version that was checked. */
+    async claimSend(
+      organizationId: string,
+      entityId: string,
+      rev: number,
+      sending: NonNullable<TenderQuestionnaire["sending"]>
+    ): Promise<number | null> {
+      const doc = await Model.findOneAndUpdate(
+        {
+          organizationId,
+          entityId,
+          rev: atRev(rev),
+          status: { $ne: "submitted" },
+          sending: null,
+        },
+        { $set: { sending }, $inc: { rev: 1 } },
+        { returnDocument: "after" }
+      ).lean();
+      return doc ? (doc.rev ?? 0) : null;
+    },
+
+    async releaseSend(
+      organizationId: string,
+      entityId: string,
+      sendingId: string
+    ): Promise<boolean> {
+      const res = await Model.updateOne(
+        { organizationId, entityId, "sending.id": sendingId },
+        { $unset: { sending: 1 }, $inc: { rev: 1 } }
+      );
+      return res.modifiedCount > 0;
     },
 
     async remove(organizationId: string, entityId: string): Promise<boolean> {

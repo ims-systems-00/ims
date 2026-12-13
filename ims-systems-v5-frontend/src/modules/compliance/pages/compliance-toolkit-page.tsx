@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Eye, Filter, ShieldCheck } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { EmptyState } from "@/shared/components/empty-state";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
 import { RowActionsMenu } from "@/shared/components/row-actions-menu";
 import { SearchInput } from "@/shared/components/search-input";
@@ -37,6 +38,8 @@ import { ToolkitRelatedDocumentsPanel } from "../components/toolkit-related-docu
 import { formatDate } from "@/shared/lib/format-date";
 import { PageLoader } from "@/shared/components/ims-loader";
 import { ClauseHealthChip } from "@/modules/live-compliance/components/clause-health-chip";
+import { useMilestone } from "@/shared/celebrate";
+import { MeasureLabel } from "@/shared/components/measure-label";
 
 type TabId = "overview" | "toolkit" | "documents";
 
@@ -136,6 +139,15 @@ export function ComplianceToolkitPage() {
 
   const toolkitsQuery = useComplianceToolkitsQuery();
   const overviewQuery = useComplianceOverviewQuery(toolkitName ?? undefined);
+  useMilestone(
+    overviewQuery.data ? overviewQuery.data.totalPercentage >= 100 : undefined,
+    {
+      id: `toolkit-100:${toolkitName ?? ""}`,
+      title: `${displayName} complete`,
+      text: "Every selected control is implemented. Keep the evidence in date and iMS OS will keep you audit-ready.",
+      medal: "100",
+    }
+  );
   const controlsQuery = useComplianceControlsQuery(toolkitName ?? undefined, {
     page,
     pageSize: 25,
@@ -243,7 +255,7 @@ export function ComplianceToolkitPage() {
     <div className="space-y-5">
       <PageHeader
         title={displayName}
-        description="Track control implementation and overall compliance for this framework."
+        description="Track control implementation for this framework. Audit-ready (live) is on the live compliance page."
         actions={
           overviewPct != null && !needsProvision ? (
             <div
@@ -251,7 +263,7 @@ export function ComplianceToolkitPage() {
               data-tour="soa.score"
             >
               <ShieldCheck className="size-3.5 text-primary" />
-              <span className="text-muted-foreground">Score</span>
+              <MeasureLabel measure="selfAssessed" className="text-muted-foreground" />
               <span className="font-semibold tabular-nums text-foreground">
                 {overviewPct}%
               </span>
@@ -382,9 +394,16 @@ export function ComplianceToolkitPage() {
               ) : controlsQuery.isError ? (
                 <EmptyState title="Unable to load controls" />
               ) : (controlsQuery.data?.items.length ?? 0) === 0 ? (
-                <EmptyState
-                  title="No controls found"
-                  description="Try a different search or section filter."
+                <ModuleEmptyState
+                  module="compliance"
+                  state="no-results"
+                  query={search || undefined}
+                  onClearFilters={() => {
+                    setSearchInput("");
+                    setSearch("");
+                    setSection("");
+                    setPage(1);
+                  }}
                 />
               ) : (
                 <>

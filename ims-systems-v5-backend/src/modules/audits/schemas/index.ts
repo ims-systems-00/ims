@@ -1,3 +1,4 @@
+import { SCHEDULE_FILTERS } from "../../../shared/schedule/schedule-state";
 import { z } from "zod";
 import { AUDIT_INTERVALS, AUDIT_TYPES } from "../types";
 
@@ -157,6 +158,7 @@ export const listAuditsQuerySchema = z.object({
       if (value === undefined) return undefined;
       return value === true || value === "true";
     }),
+  schedule: z.enum(SCHEDULE_FILTERS).optional(),
   businessUnitIds: csvList.pipe(z.array(objectIdSchema).optional()),
   auditorIds: csvList.pipe(z.array(subjectIdSchema).optional()),
   scheduleBefore: z.coerce.date().optional(),

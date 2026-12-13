@@ -21,6 +21,7 @@ import { createFunctionalUnitRepository } from "../repositories/functional-unit.
 import {
   createFunctionalUnitService,
   type FunctionalUnitService,
+  type FunctionalUnitServiceDeps,
 } from "../services/functional-unit.service";
 import { createFunctionalUnitController } from "../controllers/functional-unit.controller";
 
@@ -32,6 +33,8 @@ export type FunctionalUnitRouterDeps = {
   invitations?: InvitationPort;
   /** When set, replaces DevAllActiveUsersMembershipAdapter for unit user flows. */
   memberships?: MembershipLookupPort;
+  /** Resolves `scope=mine` on the unit list (see FunctionalUnitServiceDeps). */
+  recordScope?: FunctionalUnitServiceDeps["recordScope"];
 };
 
 /**
@@ -76,6 +79,7 @@ export function createFunctionalUnitModule(
     dashboardInit: deps.dashboardInit ?? new NoOpDashboardInitAdapter(),
     unitUsers,
     invitations: deps.invitations ?? new UnavailableInvitationAdapter(),
+    ...(deps.recordScope ? { recordScope: deps.recordScope } : {}),
   });
   const controller = createFunctionalUnitController(service);
   const router = Router();

@@ -8,7 +8,7 @@ import { SearchInput } from "@/shared/components/search-input";
 import { StatusBadge } from "@/shared/components/status-badge";
 import { Button } from "@/shared/components/ui/button";
 import { plainTextFromPossiblyRich } from "@/shared/lib/plain-text";
-import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import {
   useDocumentRepositoriesQuery,
   useHardDeleteDocumentRepositoryMutation,
@@ -17,7 +17,10 @@ import {
 } from "../hooks/use-document-management";
 import { useTourAction } from "@/modules/setup-guide";
 import { useDocumentsUiStore } from "../store/use-documents-ui-store";
-import type { DocumentRepository } from "../types";
+import { BIN_RETENTION_DAYS, type DocumentRepository } from "../types";
+import { formatDocumentDate } from "../lib/format";
+import { useUsersQuery } from "@/modules/users/hooks/use-users";
+import { restoreWindowText } from "../lib/bin";
 import { RepositoryFormSheet } from "./repository-form-sheet";
 import { PageLoader } from "@/shared/components/ims-loader";
 
@@ -51,6 +54,14 @@ export function RepositoriesPanel({ deleted = false }: RepositoriesPanelProps) {
     return () => window.clearTimeout(handle);
   }, [searchInput]);
 
+  const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
+  const userNames = new Map(
+    (usersQuery.data?.items ?? []).map((row) => [
+      row.user.id,
+      row.user.name?.trim() || row.user.email,
+    ])
+  );
+
   const listQuery = useDocumentRepositoriesQuery({
     page,
     pageSize: 10,
@@ -62,39 +73,44 @@ export function RepositoriesPanel({ deleted = false }: RepositoriesPanelProps) {
   const softDeleteMutation = useSoftDeleteDocumentRepositoryMutation();
   const restoreMutation = useRestoreDocumentRepositoryMutation();
   const hardDeleteMutation = useHardDeleteDocumentRepositoryMutation();
+  const action = useSheetAction();
 
   const items = listQuery.data?.items ?? [];
   const totalPages = listQuery.data?.totalPages ?? 1;
 
   async function handleSoftDelete() {
     if (!pendingSoft) return;
-    try {
-      await softDeleteMutation.mutateAsync(pendingSoft.id);
-      notify.success("Repository moved to bin");
-      setPendingSoft(null);
-    } catch (error) {
-      notify.fromError(error, "Unable to move repository to bin");
-    }
+    const repo = pendingSoft;
+    await action.run("document.repo.bin", {
+      confirmed: true,
+      save: () => softDeleteMutation.mutateAsync(repo.id),
+      record: { title: repo.name, days: String(BIN_RETENTION_DAYS) },
+      subtitle: repo.reference,
+      close: () => setPendingSoft(null),
+      errorMessage: "Unable to move repository to bin",
+    });
   }
 
   async function handleRestore(repo: DocumentRepository) {
-    try {
-      await restoreMutation.mutateAsync(repo.id);
-      notify.success("Repository restored");
-    } catch (error) {
-      notify.fromError(error, "Unable to restore repository");
-    }
+    await action.run("document.repo.restore", {
+      save: () => restoreMutation.mutateAsync(repo.id),
+      record: { title: repo.name },
+      subtitle: repo.reference,
+      errorMessage: "Unable to restore repository",
+    });
   }
 
   async function handleHardDelete() {
     if (!pendingHard) return;
-    try {
-      await hardDeleteMutation.mutateAsync(pendingHard.id);
-      notify.success("Repository permanently deleted");
-      setPendingHard(null);
-    } catch (error) {
-      notify.fromError(error, "Unable to delete repository");
-    }
+    const repo = pendingHard;
+    await action.run("document.repo.purge", {
+      confirmed: true,
+      save: () => hardDeleteMutation.mutateAsync(repo.id),
+      record: { title: repo.name },
+      subtitle: repo.reference,
+      close: () => setPendingHard(null),
+      errorMessage: "Unable to delete repository",
+    });
   }
 
   return (
@@ -102,11 +118,11 @@ export function RepositoriesPanel({ deleted = false }: RepositoriesPanelProps) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <h2 className="text-sm font-semibold tracking-tight text-foreground">
-            {deleted ? "Recycle Bin" : "Repositories"}
+            Repositories
           </h2>
           <p className="text-[0.75rem] text-muted-foreground">
             {deleted
-              ? "Restore or permanently delete soft-deleted libraries."
+              ? `Repositories moved to the bin, with everything in them. Each can be restored for ${BIN_RETENTION_DAYS} days.`
               : "Controlled document libraries for your organisation."}
           </p>
         </div>
@@ -135,10 +151,10 @@ export function RepositoriesPanel({ deleted = false }: RepositoriesPanelProps) {
         <PageLoader label="Loading repositories…" />
       ) : items.length === 0 ? (
         <EmptyState
-          title={deleted ? "Recycle bin is empty" : "No repositories yet"}
+          title={deleted ? "No repositories in the bin" : "No repositories yet"}
           description={
             deleted
-              ? "Soft-deleted repositories will appear here."
+              ? `Repositories you move to the bin appear here for ${BIN_RETENTION_DAYS} days.`
               : "Create a repository to start organising controlled documents."
           }
           action={
@@ -163,7 +179,9 @@ export function RepositoriesPanel({ deleted = false }: RepositoriesPanelProps) {
                 <th className="px-3 py-2.5 font-medium">Reference</th>
                 <th className="px-3 py-2.5 font-medium">Name</th>
                 <th className="px-3 py-2.5 font-medium">Privacy</th>
-                <th className="px-3 py-2.5 font-medium">Review</th>
+                <th className="px-3 py-2.5 font-medium">
+                  {deleted ? "Binned" : "Review"}
+                </th>
                 <th className="px-3 py-2.5 font-medium text-right">Actions</th>
               </tr>
             </thead>
@@ -196,9 +214,25 @@ export function RepositoriesPanel({ deleted = false }: RepositoriesPanelProps) {
                   <td className="px-3 py-2.5">
                     <StatusBadge tone="neutral">{repo.privacy}</StatusBadge>
                   </td>
-                  <td className="px-3 py-2.5 text-muted-foreground">
-                    {repo.reviewInterval}
-                  </td>
+                  {deleted ? (
+                    <td className="px-3 py-2.5 text-[0.8125rem] text-muted-foreground">
+                      <div className="text-foreground">
+                        {repo.deletedBy
+                          ? (userNames.get(repo.deletedBy) ?? "Unknown")
+                          : "Unknown"}
+                        {repo.deletedAt
+                          ? `, ${formatDocumentDate(repo.deletedAt)}`
+                          : null}
+                      </div>
+                      {repo.deletedAt ? (
+                        <div>{restoreWindowText(repo.deletedAt)}</div>
+                      ) : null}
+                    </td>
+                  ) : (
+                    <td className="px-3 py-2.5 text-muted-foreground">
+                      {repo.reviewInterval}
+                    </td>
+                  )}
                   <td className="px-3 py-2.5">
                     <div className="flex justify-end gap-1">
                       {deleted ? (

@@ -3,10 +3,10 @@ import { Loader2, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { EmptyState } from "@/shared/components/empty-state";
 import { ErrorBoundary } from "@/shared/components/error-boundary";
-import { isApiClientError } from "@/shared/lib/http/errors";
+import { QueryErrorState } from "@/shared/components/query-error-state";
 import { notify } from "@/shared/lib/toast";
 import { useSessionSubjectId } from "@/security";
-import { useUserQuery } from "@/modules/users/hooks/use-users";
+import { UserLabel } from "@/modules/users";
 import {
   useActivitiesQuery,
   useCreateActivityMutation,
@@ -49,19 +49,6 @@ function formatRelative(value: string): string {
   return formatDate(value);
 }
 
-function AuthorLabel({ userId }: { userId: string }) {
-  const valid = /^[a-fA-F0-9]{24}$/.test(userId);
-  const query = useUserQuery(userId, valid);
-  if (!valid) {
-    return <span className="font-medium">{userId || "Unknown"}</span>;
-  }
-  return (
-    <span className="font-medium">
-      {query.data?.user.name ?? userId.slice(0, 8)}
-    </span>
-  );
-}
-
 function ManualEntry({
   activity,
   canManage,
@@ -78,7 +65,7 @@ function ManualEntry({
   return (
     <article className="rounded-md border border-border-subtle bg-surface-muted/30 p-3">
       <header className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <AuthorLabel userId={activity.createdBy ?? ""} />
+        <UserLabel userId={activity.createdBy} emptyLabel="System" className="font-medium" />
         <time
           className="ims-text-meta"
           dateTime={activity.createdOn}
@@ -337,11 +324,12 @@ function ActivityTimelineInner({
       ) : null}
 
       {listQuery.isError ? (
-        <p className="ims-alert ims-alert-error" role="alert">
-          {isApiClientError(listQuery.error)
-            ? listQuery.error.message
-            : "Unable to load activities"}
-        </p>
+        <QueryErrorState
+          what="activities"
+          error={listQuery.error}
+          onRetry={() => listQuery.refetch()}
+          retrying={listQuery.isFetching}
+        />
       ) : null}
 
       {!listQuery.isLoading && !listQuery.isError && items.length === 0 ? (

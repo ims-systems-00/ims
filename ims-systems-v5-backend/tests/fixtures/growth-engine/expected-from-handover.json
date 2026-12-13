@@ -1,0 +1,819 @@
+{
+ "value": {
+  "range": {
+   "ready": true,
+   "ebitda": 960000,
+   "multiple": {
+    "low": 4.5,
+    "high": 6.5,
+    "source": "Set by your adviser (sample range)"
+   },
+   "low": 4320000,
+   "high": 6240000,
+   "indicative": 5356800,
+   "impliedMultiple": 5.58,
+   "position": 0.54,
+   "disclaimer": "An indicative readiness view for discussion with your advisers. Not a valuation, a credit rating or investment advice."
+  },
+  "profile": {
+   "level": "Moderate",
+   "position": 0.54,
+   "factors": [
+    {
+     "key": "compliance",
+     "label": "Live compliance",
+     "value": "B \u00b7 742 \u00b7 Tier 3",
+     "effect": 0.13,
+     "note": "Verified evidence, refreshed from systems of record"
+    },
+    {
+     "key": "diligence",
+     "label": "Due diligence readiness",
+     "value": "85%",
+     "effect": 0.05,
+     "note": "21 of 27 items ready"
+    },
+    {
+     "key": "findings",
+     "label": "Open findings a buyer would price or protect against",
+     "value": "1",
+     "effect": -0.04,
+     "note": "Cyber Essentials (or ISO 27001)"
+    },
+    {
+     "key": "concentration",
+     "label": "Largest customer",
+     "value": "22% of revenue",
+     "effect": -0.08,
+     "note": "Buyers usually discount or ask for an earn-out above 20%"
+    },
+    {
+     "key": "contracted",
+     "label": "Contracted revenue, next 12 months",
+     "value": "37% of revenue",
+     "effect": 0.02,
+     "note": "\u00a32.36m already under contract"
+    },
+    {
+     "key": "recurring",
+     "label": "Recurring revenue",
+     "value": "62%",
+     "effect": 0.04,
+     "note": ""
+    },
+    {
+     "key": "growth",
+     "label": "Revenue growth",
+     "value": "+10.3%",
+     "effect": 0.04,
+     "note": ""
+    },
+    {
+     "key": "dependency",
+     "label": "Contracted revenue resting on expired or lapsing evidence",
+     "value": "\u00a32.17m a year",
+     "effect": -0.12,
+     "note": "ISO 45001:2018 certificate (expires in 70 days, no renewal booked); Carbon reduction plan (not held); Cyber Essentials (expired)"
+    }
+   ],
+   "model": "iMS OS business value model v0.1 (illustrative)",
+   "disclaimer": "An indicative readiness view for discussion with your advisers. Not a valuation, a credit rating or investment advice."
+  },
+  "dd": {
+   "r": 85,
+   "c": {
+    "items": 27,
+    "ready": 21,
+    "open": 6
+   },
+   "f": [
+    "cyberEssentials:indemnity",
+    "financials:fix",
+    "carbonReductionPlan:fix",
+    "antiBribery:fix",
+    "modernSlavery:fix",
+    "businessContinuity:fix"
+   ]
+  },
+  "q": {
+   "ttm": 6400000,
+   "ebitda": 960000,
+   "margin": 15,
+   "growthPct": 10.3,
+   "recurringPct": 62,
+   "contractedPct": 37,
+   "backlog": {
+    "m12": 2356812,
+    "m24": 3629954,
+    "m36": 3993679,
+    "total": 4037676
+   },
+   "topCustomer": {
+    "name": "Customer A (water utility)",
+    "pct": 22
+   },
+   "top5Pct": 63,
+   "customers": 38,
+   "depends": [
+    {
+     "key": "iso9001",
+     "label": "ISO 9001:2015 certificate",
+     "annualValue": 2830000,
+     "contracts": [
+      "c-st",
+      "c-bcc",
+      "c-wm",
+      "c-ha",
+      "c-nhs",
+      "c-ut"
+     ],
+     "lapses": []
+    },
+    {
+     "key": "iso45001",
+     "label": "ISO 45001:2018 certificate",
+     "annualValue": 1380000,
+     "contracts": [
+      "c-bcc",
+      "c-ut"
+     ],
+     "lapses": [
+      {
+       "contract": "c-bcc",
+       "on": "2027-02-14",
+       "why": "Expires in 70 days, no renewal booked"
+      },
+      {
+       "contract": "c-ut",
+       "on": "2027-02-14",
+       "why": "Expires in 70 days, no renewal booked"
+      }
+     ]
+    },
+    {
+     "key": "publicLiability",
+     "label": "Public liability \u00a310m",
+     "annualValue": 660000,
+     "contracts": [
+      "c-st",
+      "c-ha"
+     ],
+     "lapses": []
+    },
+    {
+     "key": "employersLiability",
+     "label": "Employers' liability \u00a310m",
+     "annualValue": 420000,
+     "contracts": [
+      "c-bcc"
+     ],
+     "lapses": []
+    },
+    {
+     "key": "iso14001",
+     "label": "ISO 14001:2015 certificate",
+     "annualValue": 410000,
+     "contracts": [
+      "c-nhs"
+     ],
+     "lapses": []
+    },
+    {
+     "key": "carbonReductionPlan",
+     "label": "Carbon reduction plan",
+     "annualValue": 410000,
+     "contracts": [
+      "c-nhs"
+     ],
+     "lapses": [
+      {
+       "contract": "c-nhs",
+       "on": null,
+       "why": "Not held"
+      }
+     ]
+    },
+    {
+     "key": "ssip",
+     "label": "SSIP (CHAS)",
+     "annualValue": 380000,
+     "contracts": [
+      "c-wm"
+     ],
+     "lapses": []
+    },
+    {
+     "key": "cyberEssentials",
+     "label": "Cyber Essentials",
+     "annualValue": 380000,
+     "contracts": [
+      "c-wm"
+     ],
+     "lapses": [
+      {
+       "contract": "c-wm",
+       "on": "2026-11-20",
+       "why": "Expired"
+      }
+     ]
+    },
+    {
+     "key": "loler",
+     "label": "LOLER register \u00b7 42 records",
+     "annualValue": 140000,
+     "contracts": [
+      "c-st"
+     ],
+     "lapses": []
+    }
+   ],
+   "atRisk": [
+    {
+     "key": "iso45001",
+     "label": "ISO 45001:2018 certificate",
+     "annualValue": 1380000,
+     "contracts": [
+      "c-bcc",
+      "c-ut"
+     ],
+     "lapses": [
+      {
+       "contract": "c-bcc",
+       "on": "2027-02-14",
+       "why": "Expires in 70 days, no renewal booked"
+      },
+      {
+       "contract": "c-ut",
+       "on": "2027-02-14",
+       "why": "Expires in 70 days, no renewal booked"
+      }
+     ],
+     "why": "Expires in 70 days, no renewal booked",
+     "renewBy": "2027-02-14"
+    },
+    {
+     "key": "carbonReductionPlan",
+     "label": "Carbon reduction plan",
+     "annualValue": 410000,
+     "contracts": [
+      "c-nhs"
+     ],
+     "lapses": [
+      {
+       "contract": "c-nhs",
+       "on": null,
+       "why": "Not held"
+      }
+     ],
+     "why": "Not held",
+     "renewBy": null
+    },
+    {
+     "key": "cyberEssentials",
+     "label": "Cyber Essentials",
+     "annualValue": 380000,
+     "contracts": [
+      "c-wm"
+     ],
+     "lapses": [
+      {
+       "contract": "c-wm",
+       "on": "2026-11-20",
+       "why": "Expired"
+      }
+     ],
+     "why": "Expired",
+     "renewBy": "2026-11-20"
+    }
+   ],
+   "atRiskValue": 2170000,
+   "fromGrowthEngine": {
+    "contracts": 4,
+    "annualValue": 1350000
+   }
+  }
+ },
+ "levers": [
+  [
+   "cyberEssentials",
+   "Renew: Cyber Essentials (or ISO 27001)",
+   0.1,
+   192000
+  ],
+  [
+   "carbonReductionPlan",
+   "Add: Carbon reduction plan",
+   0.06,
+   115200
+  ],
+  [
+   "iso45001",
+   "Renew ISO 45001:2018 certificate",
+   0.04,
+   76800
+  ],
+  [
+   "modernSlavery",
+   "Renew: Modern slavery statement",
+   0.02,
+   38400
+  ],
+  [
+   "businessContinuity",
+   "Add: Business continuity plan",
+   0.02,
+   38400
+  ],
+  [
+   "financials",
+   "Verify: Revenue and EBITDA by year",
+   0.01,
+   19200
+  ],
+  [
+   "antiBribery",
+   "Verify: Anti-bribery and corruption policy",
+   0.01,
+   19200
+  ]
+ ],
+ "cites": {
+  "1.1": {
+   "i": [],
+   "cov": {
+    "claims": 1,
+    "cited": 1,
+    "pct": 100,
+    "sources": 1,
+    "verified": 1,
+    "verifiedPct": 100
+   }
+  },
+  "1.2": {
+   "i": [],
+   "cov": {
+    "claims": 1,
+    "cited": 1,
+    "pct": 100,
+    "sources": 2,
+    "verified": 2,
+    "verifiedPct": 100
+   }
+  },
+  "1.3": {
+   "i": [
+    "unusable-source"
+   ],
+   "cov": {
+    "claims": 1,
+    "cited": 0,
+    "pct": 0,
+    "sources": 1,
+    "verified": 1,
+    "verifiedPct": 100
+   }
+  },
+  "1.4": {
+   "i": [],
+   "cov": {
+    "claims": 1,
+    "cited": 1,
+    "pct": 100,
+    "sources": 1,
+    "verified": 1,
+    "verifiedPct": 100
+   }
+  },
+  "2.1": {
+   "i": [],
+   "cov": {
+    "claims": 4,
+    "cited": 4,
+    "pct": 100,
+    "sources": 2,
+    "verified": 2,
+    "verifiedPct": 100
+   }
+  },
+  "2.2": {
+   "i": [],
+   "cov": {
+    "claims": 2,
+    "cited": 2,
+    "pct": 100,
+    "sources": 1,
+    "verified": 1,
+    "verifiedPct": 100
+   }
+  },
+  "2.3": {
+   "i": [
+    "general"
+   ],
+   "cov": {
+    "claims": 4,
+    "cited": 4,
+    "pct": 100,
+    "sources": 4,
+    "verified": 4,
+    "verifiedPct": 100
+   }
+  },
+  "2.4": {
+   "i": [
+    "general"
+   ],
+   "cov": {
+    "claims": 0,
+    "cited": 0,
+    "pct": 100,
+    "sources": 0,
+    "verified": 0,
+    "verifiedPct": 0
+   }
+  },
+  "3.1": {
+   "i": [],
+   "cov": {
+    "claims": 0,
+    "cited": 0,
+    "pct": 100,
+    "sources": 1,
+    "verified": 1,
+    "verifiedPct": 100
+   }
+  }
+ },
+ "review": {
+  "p": {
+   "total": 10,
+   "approved": 0,
+   "needsYou": 3,
+   "toReview": 7,
+   "words": 355
+  },
+  "s": [
+   "1.1:draft:",
+   "1.2:draft:",
+   "1.3:needs-you:[1] Cyber Essentials certificate: Expired 20 Nov 2026",
+   "1.4:draft:",
+   "2.1:draft:",
+   "2.2:draft:",
+   "2.3:draft:",
+   "2.4:needs-you:Fill in [confirm mobilisation date]",
+   "3.1:draft:",
+   "4.1:needs-you:No carbon reduction plan on file. Create one in CarbonOS or upload it to the Trust Centre",
+   "5.1:n/a:Pricing is completed by you, not drafted"
+  ],
+  "h": "9ae7caa9",
+  "b": 10
+ },
+ "appendix": [
+  [
+   "ISO 9001:2015 certificate",
+   "Valid to 14 Mar 2028",
+   "1.1[1]"
+  ],
+  [
+   "Public liability insurance \u00a310m",
+   "Valid to 30 Jun 2027",
+   "1.2[1]"
+  ],
+  [
+   "Employers' liability insurance \u00a310m",
+   "Valid to 30 Jun 2027",
+   "1.2[2]"
+  ],
+  [
+   "Cyber Essentials certificate",
+   "Valid to 20 Nov 2026",
+   "1.3[1]"
+  ],
+  [
+   "Modern Slavery Statement 2026",
+   "Next review 1 Oct 2027",
+   "1.4[1]"
+  ],
+  [
+   "LOLER inspection register \u00b7 42 records",
+   "Next review 31 Jan 2027",
+   "2.1[1]"
+  ],
+  [
+   "Org Matrix \u00b7 6 lifting engineers in date",
+   "Current",
+   "2.1[2],2.2[1]"
+  ],
+  [
+   "ISO 45001:2018 certificate",
+   "Valid to 14 Feb 2027",
+   "2.3[1]"
+  ],
+  [
+   "Health & Safety Policy POL-01 v9",
+   "Next review 1 Feb 2027",
+   "2.3[2]"
+  ],
+  [
+   "Incidents \u00b7 0 RIDDOR in 3 years",
+   "Current",
+   "2.3[3]"
+  ],
+  [
+   "Risk register \u00b7 34 risks in date",
+   "Current",
+   "2.3[4]"
+  ],
+  [
+   "Approved answer: social value (scored 9/10 at WMCA)",
+   "Current",
+   "3.1[1]"
+  ]
+ ],
+ "trust": {
+  "r": {
+   "score": 11,
+   "have": [
+    "publicLiability",
+    "iso9001"
+   ],
+   "missing": [
+    {
+     "key": "employersLiability",
+     "label": "Employers' liability insurance",
+     "pack": "core",
+     "hint": "A legal requirement if you employ staff; \u00a35m minimum by law"
+    },
+    {
+     "key": "carbonReductionPlan",
+     "label": "Carbon reduction plan (PPN 06/21)",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "modernSlavery",
+     "label": "Modern slavery statement",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "equalityPolicy",
+     "label": "Equality, diversity and inclusion policy",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "gdpr",
+     "label": "Data protection (GDPR) policy",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "incorporation",
+     "label": "Certificate of incorporation",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "accounts",
+     "label": "Financial accounts (last 2 years)",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "references",
+     "label": "Client references and case studies",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "professionalIndemnity",
+     "label": "Professional indemnity insurance",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "productLiability",
+     "label": "Product liability insurance",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "iso14001",
+     "label": "ISO 14001 certificate",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "iso45001",
+     "label": "ISO 45001 certificate",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "iso27001",
+     "label": "ISO 27001 certificate",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "cyberEssentials",
+     "label": "Cyber Essentials certificate",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "ssip",
+     "label": "SSIP accreditation (CHAS, Constructionline, SafeContractor, SMAS)",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "qualityPolicy",
+     "label": "Quality policy",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "environmentalPolicy",
+     "label": "Environmental policy",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "antiBribery",
+     "label": "Anti-bribery and corruption policy",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "businessContinuity",
+     "label": "Business continuity plan",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "socialValue",
+     "label": "Social value statement",
+     "pack": "recommended",
+     "hint": null
+    }
+   ],
+   "attention": [
+    {
+     "key": "iso9001",
+     "label": "ISO 9001 certificate",
+     "status": "expiring",
+     "docId": "b"
+    },
+    {
+     "key": "healthSafetyPolicy",
+     "label": "Health and safety policy",
+     "status": "review-due",
+     "docId": "c"
+    }
+   ]
+  },
+  "e": {
+   "publicLiability": {
+    "status": "valid",
+    "amount": 10000000,
+    "validTo": "2027-06-30",
+    "docId": "a",
+    "issuer": null
+   },
+   "iso9001": {
+    "status": "expiring",
+    "amount": null,
+    "validTo": "2026-12-20",
+    "docId": "b",
+    "issuer": "BSI"
+   },
+   "healthSafetyPolicy": {
+    "status": "review-due",
+    "amount": null,
+    "validTo": null,
+    "docId": "c",
+    "issuer": null
+   }
+  },
+  "s": [
+   null,
+   "publicLiability",
+   null
+  ]
+ },
+ "won": {
+  "thisYear": {
+   "count": 3,
+   "totalValue": 3630000,
+   "viaIMS": 3,
+   "added": 0
+  },
+  "live": {
+   "count": 4,
+   "annualValue": 1730000
+  },
+  "wonIt": [
+   {
+    "key": "iso9001",
+    "label": "ISO 9001 certificate",
+    "contracts": 4,
+    "totalValue": 5025000,
+    "annualValue": 1730000
+   },
+   {
+    "key": "publicLiability",
+    "label": "Public liability insurance",
+    "contracts": 1,
+    "totalValue": 1395000,
+    "annualValue": 520000
+   },
+   {
+    "key": "iso45001",
+    "label": "ISO 45001 certificate",
+    "contracts": 1,
+    "totalValue": 1260000,
+    "annualValue": 420000
+   },
+   {
+    "key": "employersLiability",
+    "label": "Employers' liability insurance",
+    "contracts": 1,
+    "totalValue": 1260000,
+    "annualValue": 420000
+   },
+   {
+    "key": "iso14001",
+    "label": "ISO 14001 certificate",
+    "contracts": 1,
+    "totalValue": 1230000,
+    "annualValue": 410000
+   },
+   {
+    "key": "carbonReductionPlan",
+    "label": "Carbon reduction plan (PPN 06/21)",
+    "contracts": 1,
+    "totalValue": 1230000,
+    "annualValue": 410000
+   },
+   {
+    "key": "ssip",
+    "label": "SSIP accreditation (CHAS, Constructionline, SafeContractor, SMAS)",
+    "contracts": 1,
+    "totalValue": 1140000,
+    "annualValue": 380000
+   },
+   {
+    "key": "cyberEssentials",
+    "label": "Cyber Essentials certificate",
+    "contracts": 1,
+    "totalValue": 1140000,
+    "annualValue": 380000
+   }
+  ],
+  "renewals": [
+   {
+    "id": "c-ha",
+    "buyer": "Greenway Housing",
+    "title": "Planned maintenance",
+    "end": "2027-11-30",
+    "annualValue": 520000,
+    "daysLeft": 359
+   }
+  ],
+  "noRequirements": []
+ },
+ "suggest": [
+  {
+   "key": "iso9001",
+   "label": "ISO 9001 certificate",
+   "minAmount": null,
+   "mandatory": true
+  },
+  {
+   "key": "iso45001",
+   "label": "ISO 45001 certificate",
+   "minAmount": null,
+   "mandatory": true
+  },
+  {
+   "key": "cyberEssentialsPlus",
+   "label": "Cyber Essentials Plus certificate",
+   "minAmount": null,
+   "mandatory": true
+  },
+  {
+   "key": "ssip",
+   "label": "SSIP accreditation (CHAS, Constructionline, SafeContractor, SMAS)",
+   "minAmount": null,
+   "mandatory": true
+  },
+  {
+   "key": "publicLiability",
+   "label": "Public liability insurance",
+   "minAmount": null,
+   "mandatory": true
+  }
+ ]
+}

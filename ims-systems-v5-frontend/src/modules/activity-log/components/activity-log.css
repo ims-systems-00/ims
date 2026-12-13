@@ -1,0 +1,22 @@
+/* Activity Log (N1): live rows slide in; the "Live" dot breathes. */
+@keyframes ims-al-row-in {
+  0% { opacity: 0; transform: translateY(-8px); background-color: color-mix(in oklab, var(--color-info, #2563eb) 12%, transparent); }
+  60% { opacity: 1; transform: none; }
+  100% { background-color: transparent; }
+}
+.ims-al-new {
+  animation: ims-al-row-in 1.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ims-al-live {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.ims-al-live-dot {
+  animation: ims-al-live 2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ims-al-new,
+  .ims-al-live-dot {
+    animation: none;
+  }
+}

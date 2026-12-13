@@ -21,6 +21,8 @@ export type OrgMembershipSummary = {
   role: string;
   /** Org-scoped access — Blocked users keep login and other orgs. */
   accessStatus?: "Active" | "Blocked";
+  /** End of temporary org access (External roles); null = permanent. */
+  accessExpiresAt?: string | null;
   jobTitle?: string | null;
 };
 
@@ -131,6 +133,8 @@ export type OrgMembershipView = {
   role: string;
   /** Org-scoped access — Blocked users keep login and other orgs. */
   accessStatus?: "Active" | "Blocked";
+  /** End of temporary org access (External roles); null = permanent. */
+  accessExpiresAt?: string | null;
   jobTitle?: string | null;
   salary?: number | null;
   workLocationType?: string | null;
@@ -151,6 +155,7 @@ export type UserWithMembership = {
 export type UpdateUserProfileInput = {
   firstName?: string;
   lastName?: string;
+  phone?: string;
 };
 
 export type UpdateEmploymentInput = {

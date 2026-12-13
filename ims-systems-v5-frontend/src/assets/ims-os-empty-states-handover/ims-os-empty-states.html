@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iMS OS Empty States</title>
+<!--
+  iMS OS · Empty states handover (v1.0, 27 Nov 2026)
+  ------------------------------------------------------------------
+  Everything the developers need is in this file:
+    1. EMPTY-STATE CSS       copy the block between  /* ims-empty-state:start */ and /* ims-empty-state:end */
+    2. ILLUSTRATIONS         IMSEmpty.ILLUSTRATIONS (inline SVG strings; the same artwork ships as /images/*.svg and *.png)
+    3. COPY CATALOGUE        IMSEmpty.CATALOGUE (headline, line, clause, buttons, ALICE offer, example rows, "all done" copy)
+    4. COMPONENT             IMSEmpty.render(el, options) · IMSEmpty.mountAll() · IMSEmpty.renderPulse(el, steps) · IMSEmpty.tile(el, label, module)
+    5. EVENTS                every button fires a bubbling CustomEvent 'ims:empty-action' with { module, action, state }
+  The rest of the page (gallery, guide) is for review only.
+-->
+<style>
+/* ims-empty-state:start ------------------------------------------------ */
+:root{
+  --es-navy:#1A2E6D; --es-primary:#28419D; --es-primary-ink:#fff; --es-tint:#EEF1FA; --es-line:#D5DCF2;
+  --es-text:#111827; --es-muted:#6B7280; --es-card:#FFFFFF; --es-bg:#F7F7F8;
+  --es-alice:#5B3CC4; --es-alice-bg:#F3EFFE; --es-alice-line:#DED4FB;
+  --es-chip-not:#F3F4F6; --es-chip-not-ink:#4B5563; --es-good:#047857; --es-good-bg:#ECFDF5;
+  --es-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+[data-theme="dark"]{
+  --es-tint:#1E2647; --es-line:#2E3963; --es-text:#EEF0F8; --es-muted:#A3AAC6; --es-card:#141A33; --es-bg:#0E1328;
+  --es-alice:#C4B5FD; --es-alice-bg:#241C45; --es-alice-line:#3B2F6E; --es-chip-not:#232B4D; --es-chip-not-ink:#C7CCE0; --es-good:#6EE7B7; --es-good-bg:#0F2A22;
+}
+.ims-es{font-family:var(--es-font);color:var(--es-text);border:1.5px dashed var(--es-line);border-radius:14px;background:var(--es-card);padding:32px 28px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;align-items:center}
+.ims-es.compact{grid-template-columns:120px minmax(0,1fr);padding:18px 20px;gap:18px}
+.ims-es.compact .ims-es-art svg{width:120px;height:80px}
+.ims-es-art svg{display:block;width:240px;height:160px}
+.ims-es h3{margin:0;font-size:19px;line-height:1.3;font-weight:600;letter-spacing:-.01em}
+.ims-es p{margin:6px 0 0;font-size:14.5px;line-height:1.55;color:var(--es-muted);max-width:60ch}
+.ims-es-clause{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;color:var(--es-muted)}
+.ims-es-chip{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12px;padding:3px 10px;border-radius:999px;background:var(--es-chip-not);color:var(--es-chip-not-ink)}
+.ims-es-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.ims-es-chip.good{background:var(--es-good-bg);color:var(--es-good)}
+.ims-es-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.ims-es-btn{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border-radius:8px;border:1px solid var(--es-line);background:var(--es-card);color:var(--es-text);font:500 14px/1 var(--es-font);cursor:pointer;white-space:nowrap}
+.ims-es-btn:hover{border-color:var(--es-primary)}
+.ims-es-btn:focus-visible{outline:2px solid var(--es-primary);outline-offset:2px}
+.ims-es-btn.primary{background:var(--es-primary);border-color:var(--es-primary);color:var(--es-primary-ink)}
+.ims-es-btn.primary:hover{filter:brightness(1.08)}
+.ims-es-btn.alice{background:var(--es-alice-bg);border-color:var(--es-alice-line);color:var(--es-alice)}
+.ims-es-btn.link{border-color:transparent;background:transparent;color:var(--es-primary);padding:0 6px}
+[data-theme="dark"] .ims-es-btn.link{color:#AFC0FF}
+.ims-es-example{grid-column:1/-1;margin-top:4px;border-top:1px solid var(--es-line);padding-top:14px;display:none}
+.ims-es-example.open{display:block}
+.ims-es-example .lbl{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:var(--es-muted);margin-bottom:6px}
+.ims-es-example table{width:100%;border-collapse:collapse;font-size:13.5px;opacity:.62}
+.ims-es-example th{text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--es-muted);font-weight:600;padding:6px 10px;border-bottom:1px solid var(--es-line)}
+.ims-es-example td{padding:8px 10px;border-bottom:1px solid var(--es-line)}
+.ims-es-example tr:last-child td{border-bottom:0}
+@media (max-width:720px){.ims-es{grid-template-columns:minmax(0,1fr);text-align:left;padding:22px 18px}.ims-es-art svg{width:180px;height:120px}}
+[data-theme="dark"] .ims-es-art svg circle[fill="#EEF1FA"],[data-theme="dark"] .ims-pulse .art svg circle[fill="#EEF1FA"]{fill:#1E2647}
+[data-theme="dark"] .ims-es-art svg ellipse[fill="#D5DCF2"],[data-theme="dark"] .ims-pulse .art svg ellipse[fill="#D5DCF2"]{fill:#26305A}
+/* dashboard: not enough data yet */
+.ims-pulse{font-family:var(--es-font);color:var(--es-text);border:1px solid var(--es-line);border-radius:14px;background:linear-gradient(180deg,var(--es-tint),var(--es-card) 60%);padding:22px 24px;display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:20px;align-items:center}
+.ims-pulse .k{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--es-muted)}
+.ims-pulse h3{margin:6px 0 4px;font-size:26px;font-weight:600;letter-spacing:-.01em}
+.ims-pulse p{margin:0;color:var(--es-muted);font-size:14px;max-width:56ch}
+.ims-pulse .bar{height:8px;border-radius:4px;background:var(--es-line);margin:14px 0 10px;overflow:hidden}
+.ims-pulse .bar i{display:block;height:100%;background:var(--es-primary);border-radius:4px}
+.ims-pulse ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 16px}
+.ims-pulse li{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.ims-pulse li .dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--es-line);flex:none;display:grid;place-items:center}
+.ims-pulse li.done .dot{background:var(--es-good);border-color:var(--es-good)}
+.ims-pulse li.done .dot::after{content:"";width:7px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+.ims-pulse li.done span{color:var(--es-muted);text-decoration:line-through}
+.ims-pulse li button{border:0;background:none;color:var(--es-primary);font:500 13.5px var(--es-font);cursor:pointer;padding:0;text-align:left}
+[data-theme="dark"] .ims-pulse li button{color:#AFC0FF}
+.ims-pulse .art svg{width:200px;height:134px;display:block}
+@media (max-width:720px){.ims-pulse{grid-template-columns:minmax(0,1fr)}.ims-pulse .art{display:none}}
+.ims-tile-empty{font-family:var(--es-font);border:1px solid var(--es-line);border-radius:12px;background:var(--es-card);padding:18px 20px;color:var(--es-text)}
+.ims-tile-empty .k{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--es-muted)}
+.ims-tile-empty .v{font-size:18px;font-weight:600;margin-top:12px;color:var(--es-muted)}
+.ims-tile-empty button{margin-top:6px;border:0;background:none;color:var(--es-primary);font:500 13.5px var(--es-font);cursor:pointer;padding:0}
+[data-theme="dark"] .ims-tile-empty button{color:#AFC0FF}
+/* ims-empty-state:end -------------------------------------------------- */
+
+/* review page only */
+body{margin:0;background:var(--es-bg);font-family:var(--es-font);color:var(--es-text)}
+.top{background:var(--es-navy);color:#fff;padding:28px 0 26px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.top h1{margin:0;font-size:28px;letter-spacing:-.01em}
+.top p{margin:8px 0 0;color:#C9D2F0;max-width:75ch;line-height:1.55}
+.bar2{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;align-items:center}
+.seg{display:inline-flex;background:rgba(255,255,255,.1);border-radius:9px;padding:3px}
+.seg button{border:0;background:none;color:#DCE3FF;padding:7px 12px;border-radius:7px;font:500 13.5px var(--es-font);cursor:pointer}
+.seg button.on{background:#fff;color:var(--es-navy)}
+section{padding:28px 0 6px}
+section h2{font-size:20px;margin:0 0 6px}
+section .sub{color:var(--es-muted);margin:0 0 16px;max-width:80ch;line-height:1.5}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tabs button{border:1px solid var(--es-line);background:var(--es-card);color:var(--es-text);border-radius:999px;padding:7px 13px;font:500 13px var(--es-font);cursor:pointer}
+.tabs button.on{background:var(--es-primary);border-color:var(--es-primary);color:#fff}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.grid2,.grid4{grid-template-columns:minmax(0,1fr)}}
+.imgcard{border:1px solid var(--es-line);border-radius:12px;background:var(--es-card);padding:12px;text-align:center}
+.imgcard .nm{font-size:13px;font-weight:600;margin-top:4px}
+.imgcard .fn{font:11.5px "JetBrains Mono",ui-monospace,monospace;color:var(--es-muted)}
+.imgcard svg{width:100%;height:auto}
+.imgcard a{font-size:12.5px;color:var(--es-primary)}
+pre{background:#0F172A;color:#E2E8F0;border-radius:10px;padding:14px 16px;font:12.5px/1.55 "JetBrains Mono",ui-monospace,monospace;overflow:auto}
+table.doc{width:100%;border-collapse:collapse;font-size:13.5px;background:var(--es-card);border:1px solid var(--es-line);border-radius:10px;overflow:hidden}
+table.doc th{text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--es-muted);padding:9px 12px;border-bottom:1px solid var(--es-line)}
+table.doc td{padding:9px 12px;border-bottom:1px solid var(--es-line);vertical-align:top}
+#log{font:12px "JetBrains Mono",monospace;color:var(--es-muted);margin-top:8px;min-height:18px}
+footer{padding:30px 0 50px;color:var(--es-muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap">
+  <h1>iMS OS empty states</h1>
+  <p>Handover for the development team. One reusable component replaces "No data available" in every module: what the section is for, the ISO clause it proves, one main action plus import and ALICE, an example preview, and the right message when a list is all done, filtered to nothing, or not accessible.</p>
+  <div class="bar2"><div class="seg" id="theme"><button class="on" data-t="light">Light</button><button data-t="dark">Dark</button></div></div>
+</div></div>
+
+<div class="wrap">
+  <section>
+    <h2>1. Try every module and situation</h2>
+    <p class="sub">Pick a module, then a situation. Buttons fire the <code>ims:empty-action</code> event shown underneath, which is where the existing create, import and ALICE flows are wired in.</p>
+    <div class="tabs" id="modTabs"></div>
+    <div class="tabs" id="stateTabs"></div>
+    <div id="demo"></div>
+    <div id="log">Click a button to see the event.</div>
+  </section>
+
+  <section>
+    <h2>2. Dashboard when there isn't enough data yet</h2>
+    <p class="sub">Replaces "Organisational pulse: Safe · Confidence 0%", which reads as a clean bill of health when nothing is set up. Tiles that would show 0 say "Not set up" with a link instead.</p>
+    <div id="pulse"></div>
+    <div class="grid4" style="margin-top:12px" id="tiles"></div>
+  </section>
+
+  <section>
+    <h2>3. Compact version (cards and side panels)</h2>
+    <p class="sub">For small areas such as dashboard widgets, the To-Do list or a record's related items. Add <code>compact: true</code>.</p>
+    <div class="grid2"><div id="c1"></div><div id="c2"></div></div>
+  </section>
+
+  <section>
+    <h2>4. Illustrations</h2>
+    <p class="sub">Original artwork in the iMS OS navy palette, 240 × 160. Built into the component, and also supplied as <code>images/*.svg</code> and <code>images/*@2x.png</code> in the zip.</p>
+    <div class="grid4" id="imgs"></div>
+  </section>
+
+  <section>
+    <h2>5. How to implement</h2>
+    <p class="sub">Framework-free. Works in React, Vue or plain pages: render into any element, or let it mount by attribute.</p>
+<pre>&lt;!-- 1. Mount by attribute (simplest) --&gt;
+&lt;div data-ims-empty="risks"&gt;&lt;/div&gt;
+&lt;div data-ims-empty="risks" data-state="done" data-count="14" data-next="R-07 on 1 Dec"&gt;&lt;/div&gt;
+&lt;div data-ims-empty="risks" data-state="no-results" data-query="forklift"&gt;&lt;/div&gt;
+&lt;script&gt;IMSEmpty.mountAll();&lt;/script&gt;
+
+// 2. Or render from code
+IMSEmpty.render(document.getElementById('risk-list'), {
+  module: 'risks',             // key in IMSEmpty.CATALOGUE
+  state: 'first-use',          // 'first-use' | 'done' | 'no-results' | 'no-access' | 'error'
+  data: { count: 14, next: 'R-07 on 1 Dec', query: 'forklift', admin: 'Nuraz Zamal' },
+  compact: false,
+  onAction: (action, module) =&gt; { /* optional; the event below also fires */ }
+});
+
+// 3. Wire the buttons once, app-wide
+document.addEventListener('ims:empty-action', e =&gt; {
+  const { module, action, state } = e.detail;   // action: 'primary' | 'import' | 'alice' | 'example' | 'clear' | 'retry' | 'request'
+  if (action === 'primary') router.open(IMSEmpty.CATALOGUE[module].primary.route);
+  if (action === 'import')  openImportDialog(module);
+  if (action === 'alice')   alice.open({ prompt: IMSEmpty.CATALOGUE[module].alice.prompt, module });
+  if (action === 'clear')   clearFilters(module);
+});
+
+// 4. Dashboard
+IMSEmpty.renderPulse(document.getElementById('pulse'), [
+  { label: 'Add your staff', module: 'staff', done: true },
+  { label: 'Record your first risks', module: 'risks', done: false }, ...
+]);
+IMSEmpty.tile(document.getElementById('tile-risks'), 'Risks', 'risks');</pre>
+    <p class="sub" style="margin-top:14px"><b>When to show which state</b></p>
+    <table class="doc"><thead><tr><th>State</th><th>Show when</th><th>Notes</th></tr></thead><tbody>
+      <tr><td><code>first-use</code></td><td>The module has never had a record for this organisation</td><td>Clause chip shows "Not started". Offer import and ALICE.</td></tr>
+      <tr><td><code>done</code></td><td>Records exist but nothing is open, overdue or due soon (lists such as Tasks, open incidents, actions)</td><td>No call to action. Reassure and say what's next. Pass <code>count</code> and <code>next</code>.</td></tr>
+      <tr><td><code>no-results</code></td><td>A search or filter returns nothing</td><td>Pass <code>query</code>. Button clears the filter.</td></tr>
+      <tr><td><code>no-access</code></td><td>The user's role cannot see the module</td><td>Pass <code>admin</code> (name of an admin). Button requests access.</td></tr>
+      <tr><td><code>error</code></td><td>The list failed to load</td><td>Button retries. Never show a raw error code.</td></tr>
+    </tbody></table>
+    <p class="sub" style="margin-top:14px"><b>Rules</b>: one main button only; never "No data available"; keep the same layout in every module; the illustration has <code>aria-hidden</code> and the headline is a real heading; ALICE suggestions are drafts the user approves.</p>
+  </section>
+
+  <section>
+    <h2>6. Copy catalogue</h2>
+    <p class="sub">All wording lives in <code>IMSEmpty.CATALOGUE</code>, so product can change words without touching layout.</p>
+    <div id="copy"></div>
+  </section>
+  <footer>iMS OS · iMS Tech Global · Empty states v1.0 · 27 November 2026</footer>
+</div>
+
+<script>
+/* ims-empty-component:start ------------------------------------------- */
+(function (global) {
+  const ILLUSTRATIONS = {"risks":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><rect x=\"66\" y=\"38\" width=\"108\" height=\"86\" rx=\"10\" fill=\"#FFFFFF\" stroke=\"#D5DCF2\" stroke-width=\"2\"/>\n    <rect x=\"78\" y=\"48\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#CDEBDB\"/><rect x=\"95\" y=\"48\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#FBE7BC\"/><rect x=\"112\" y=\"48\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#F8D3CC\"/><rect x=\"129\" y=\"48\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#F8D3CC\"/><rect x=\"146\" y=\"48\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#F8D3CC\"/><rect x=\"78\" y=\"62\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#CDEBDB\"/><rect x=\"95\" y=\"62\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#FBE7BC\"/><rect x=\"112\" y=\"62\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#FBE7BC\"/><rect x=\"129\" y=\"62\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#F8D3CC\"/><rect x=\"146\" y=\"62\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#F8D3CC\"/><rect x=\"78\" y=\"76\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#CDEBDB\"/><rect x=\"95\" y=\"76\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#CDEBDB\"/><rect x=\"112\" y=\"76\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#FBE7BC\"/><rect x=\"129\" y=\"76\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#FBE7BC\"/><rect x=\"146\" y=\"76\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#F8D3CC\"/><rect x=\"78\" y=\"90\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#CDEBDB\"/><rect x=\"95\" y=\"90\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#CDEBDB\"/><rect x=\"112\" y=\"90\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#CDEBDB\"/><rect x=\"129\" y=\"90\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#FBE7BC\"/><rect x=\"146\" y=\"90\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#FBE7BC\"/><rect x=\"78\" y=\"104\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#CDEBDB\"/><rect x=\"95\" y=\"104\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#CDEBDB\"/><rect x=\"112\" y=\"104\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#CDEBDB\"/><rect x=\"129\" y=\"104\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#CDEBDB\"/><rect x=\"146\" y=\"104\" width=\"14\" height=\"11\" rx=\"2.5\" fill=\"#CDEBDB\"/>\n    <circle cx=\"136\" cy=\"67.5\" r=\"6\" fill=\"#E26B5B\"/>\n    <path d=\"M160 92l20 7v15c0 12-9 20-20 23-11-3-20-11-20-23V99z\" fill=\"#28419D\"/><path d=\"M155 115l3.5 3.5L166 110\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>","incidents":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><rect x=\"78\" y=\"34\" width=\"84\" height=\"104\" rx=\"9\" fill=\"#FFFFFF\" stroke=\"#D5DCF2\" stroke-width=\"2\"/><rect x=\"101\" y=\"27\" width=\"38\" height=\"14\" rx=\"5\" fill=\"#28419D\"/>\n    <path d=\"M120 54l22 38H98z\" fill=\"#F2B544\" stroke=\"#F2B544\" stroke-width=\"4\" stroke-linejoin=\"round\"/><rect x=\"118\" y=\"65\" width=\"4\" height=\"14\" rx=\"2\" fill=\"#FFFFFF\"/><circle cx=\"120\" cy=\"85\" r=\"2.4\" fill=\"#FFFFFF\"/>\n    <rect x=\"92\" y=\"104\" width=\"56\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/><rect x=\"92\" y=\"113\" width=\"56\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/><rect x=\"92\" y=\"122\" width=\"33.6\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/></svg>","audits":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><rect x=\"72\" y=\"32\" width=\"88\" height=\"106\" rx=\"9\" fill=\"#FFFFFF\" stroke=\"#D5DCF2\" stroke-width=\"2\"/><rect x=\"97\" y=\"25\" width=\"38\" height=\"14\" rx=\"5\" fill=\"#28419D\"/>\n    <rect x=\"84\" y=\"52\" width=\"14\" height=\"14\" rx=\"3.5\" fill=\"#2FA36B\" stroke=\"#2FA36B\" stroke-width=\"2\"/><path d=\"M86 59l3.5 3.5L97 54\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"106\" y=\"55\" width=\"42\" height=\"5\" rx=\"2.5\" fill=\"#D5DCF2\"/><rect x=\"84\" y=\"76\" width=\"14\" height=\"14\" rx=\"3.5\" fill=\"#2FA36B\" stroke=\"#2FA36B\" stroke-width=\"2\"/><path d=\"M86 83l3.5 3.5L97 78\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"106\" y=\"79\" width=\"42\" height=\"5\" rx=\"2.5\" fill=\"#D5DCF2\"/><rect x=\"84\" y=\"100\" width=\"14\" height=\"14\" rx=\"3.5\" fill=\"#FFFFFF\" stroke=\"#8997C8\" stroke-width=\"2\"/><rect x=\"106\" y=\"103\" width=\"30\" height=\"5\" rx=\"2.5\" fill=\"#D5DCF2\"/>\n    <circle cx=\"160\" cy=\"108\" r=\"17\" fill=\"#FFFFFF\" stroke=\"#1A2E6D\" stroke-width=\"6\"/><path d=\"M172 120l14 14\" stroke=\"#1A2E6D\" stroke-width=\"8\" stroke-linecap=\"round\"/></svg>","training":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><rect x=\"64\" y=\"46\" width=\"112\" height=\"82\" rx=\"10\" fill=\"#FFFFFF\" stroke=\"#D5DCF2\" stroke-width=\"2\"/>\n    <rect x=\"78\" y=\"62\" width=\"19\" height=\"14\" rx=\"3\" fill=\"#CDEBDB\"/><rect x=\"101\" y=\"62\" width=\"19\" height=\"14\" rx=\"3\" fill=\"#CDEBDB\"/><rect x=\"124\" y=\"62\" width=\"19\" height=\"14\" rx=\"3\" fill=\"#FBE7BC\"/><rect x=\"147\" y=\"62\" width=\"19\" height=\"14\" rx=\"3\" fill=\"#CDEBDB\"/><rect x=\"78\" y=\"82\" width=\"19\" height=\"14\" rx=\"3\" fill=\"#CDEBDB\"/><rect x=\"101\" y=\"82\" width=\"19\" height=\"14\" rx=\"3\" fill=\"#EEF1FA\"/><rect x=\"124\" y=\"82\" width=\"19\" height=\"14\" rx=\"3\" fill=\"#CDEBDB\"/><rect x=\"147\" y=\"82\" width=\"19\" height=\"14\" rx=\"3\" fill=\"#CDEBDB\"/><rect x=\"78\" y=\"102\" width=\"19\" height=\"14\" rx=\"3\" fill=\"#FBE7BC\"/><rect x=\"101\" y=\"102\" width=\"19\" height=\"14\" rx=\"3\" fill=\"#CDEBDB\"/><rect x=\"124\" y=\"102\" width=\"19\" height=\"14\" rx=\"3\" fill=\"#EEF1FA\"/><rect x=\"147\" y=\"102\" width=\"19\" height=\"14\" rx=\"3\" fill=\"#CDEBDB\"/>\n    <path d=\"M86 40l34-14 34 14-34 14z\" fill=\"#1A2E6D\"/><path d=\"M100 46v12c0 5 9 9 20 9s20-4 20-9V46l-20 8z\" fill=\"#28419D\"/><path d=\"M154 40v16\" stroke=\"#F2B544\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"154\" cy=\"58\" r=\"3.5\" fill=\"#F2B544\"/></svg>","inventory":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><path d=\"M80 70l40-16 40 16v50l-40 16-40-16z\" fill=\"#FBE7BC\" stroke=\"#D9B979\" stroke-width=\"2\" stroke-linejoin=\"round\"/><path d=\"M80 70l40 16 40-16M120 86v50\" fill=\"none\" stroke=\"#D9B979\" stroke-width=\"2\"/>\n    <path d=\"M100 62l40 16v12\" fill=\"none\" stroke=\"#E8CF97\" stroke-width=\"5\"/>\n    <rect x=\"128\" y=\"96\" width=\"24\" height=\"24\" rx=\"3\" fill=\"#FFFFFF\" stroke=\"#1A2E6D\" stroke-width=\"2\" transform=\"rotate(-8 140 108)\"/>\n    <g fill=\"#1A2E6D\" transform=\"rotate(-8 140 108)\"><rect x=\"132\" y=\"100\" width=\"6\" height=\"6\"/><rect x=\"142\" y=\"100\" width=\"6\" height=\"6\"/><rect x=\"132\" y=\"110\" width=\"6\" height=\"6\"/><rect x=\"143\" y=\"111\" width=\"3\" height=\"3\"/><rect x=\"146\" y=\"114\" width=\"3\" height=\"3\"/></g>\n    <path d=\"M62 52a10 10 0 0 0 13 12l14 14 6-6-14-14a10 10 0 0 0-12-13l6 6-2 5-5 2z\" fill=\"#1A2E6D\"/></svg>","documents":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><rect x=\"92\" y=\"30\" width=\"72\" height=\"92\" rx=\"7\" fill=\"#D5DCF2\" transform=\"rotate(8 128 76)\"/><rect x=\"84\" y=\"32\" width=\"72\" height=\"92\" rx=\"7\" fill=\"#FFFFFF\" stroke=\"#D5DCF2\" stroke-width=\"2\" transform=\"rotate(3 120 78)\"/>\n    <path d=\"M76 36h46l18 18v74a6 6 0 0 1-6 6H76a6 6 0 0 1-6-6V42a6 6 0 0 1 6-6z\" fill=\"#FFFFFF\" stroke=\"#8997C8\" stroke-width=\"2\"/><path d=\"M122 36v18h18\" fill=\"#EEF1FA\" stroke=\"#8997C8\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <rect x=\"82\" y=\"66\" width=\"46\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/><rect x=\"82\" y=\"75\" width=\"46\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/><rect x=\"82\" y=\"84\" width=\"46\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/><rect x=\"82\" y=\"93\" width=\"46\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/><rect x=\"82\" y=\"102\" width=\"27.599999999999998\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/><rect x=\"132\" y=\"104\" width=\"34\" height=\"18\" rx=\"9\" fill=\"#28419D\"/><text x=\"149\" y=\"117\" text-anchor=\"middle\" font-family=\"Inter,Arial,sans-serif\" font-size=\"11\" font-weight=\"700\" fill=\"#FFFFFF\">v2</text></svg>","compliance":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><ellipse cx=\"120\" cy=\"80\" rx=\"74\" ry=\"26\" fill=\"none\" stroke=\"#8997C8\" stroke-width=\"2\" stroke-dasharray=\"4 5\"/>\n    <path d=\"M120 34l34 12v26c0 22-15 37-34 43-19-6-34-21-34-43V46z\" fill=\"#28419D\"/><path d=\"M120 44l24 8.5v19c0 15-10 26-24 30.5V44z\" fill=\"#1A2E6D\" opacity=\".35\"/><path d=\"M115 76l3.5 3.5L126 71\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n    <rect x=\"32\" y=\"65\" width=\"36\" height=\"18\" rx=\"9\" fill=\"#FFFFFF\" stroke=\"#D5DCF2\" stroke-width=\"2\"/><text x=\"50\" y=\"78\" text-anchor=\"middle\" font-family=\"Inter,Arial,sans-serif\" font-size=\"9.5\" font-weight=\"700\" fill=\"#1A2E6D\">ISO</text><rect x=\"154\" y=\"57\" width=\"36\" height=\"18\" rx=\"9\" fill=\"#FFFFFF\" stroke=\"#D5DCF2\" stroke-width=\"2\"/><text x=\"172\" y=\"70\" text-anchor=\"middle\" font-family=\"Inter,Arial,sans-serif\" font-size=\"9.5\" font-weight=\"700\" fill=\"#1A2E6D\">9001</text><rect x=\"148\" y=\"91\" width=\"36\" height=\"18\" rx=\"9\" fill=\"#FFFFFF\" stroke=\"#D5DCF2\" stroke-width=\"2\"/><text x=\"166\" y=\"104\" text-anchor=\"middle\" font-family=\"Inter,Arial,sans-serif\" font-size=\"9.5\" font-weight=\"700\" fill=\"#1A2E6D\">45001</text></svg>","reviews":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><rect x=\"66\" y=\"30\" width=\"108\" height=\"70\" rx=\"8\" fill=\"#FFFFFF\" stroke=\"#D5DCF2\" stroke-width=\"2\"/><path d=\"M104 100l-10 20M136 100l10 20\" stroke=\"#8997C8\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n    <rect x=\"82\" y=\"62\" width=\"12\" height=\"26\" rx=\"3\" fill=\"#8997C8\"/><rect x=\"100\" y=\"50\" width=\"12\" height=\"38\" rx=\"3\" fill=\"#28419D\"/><rect x=\"118\" y=\"68\" width=\"12\" height=\"20\" rx=\"3\" fill=\"#8997C8\"/><rect x=\"136\" y=\"42\" width=\"12\" height=\"46\" rx=\"3\" fill=\"#1A2E6D\"/><path d=\"M80 60l22-10 18 6 26-16\" fill=\"none\" stroke=\"#F2B544\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n    <circle cx=\"92\" cy=\"118\" r=\"8\" fill=\"#28419D\"/><path d=\"M79 140a13 11 0 0 1 26 0z\" fill=\"#28419D\"/><circle cx=\"120\" cy=\"118\" r=\"8\" fill=\"#F2B544\"/><path d=\"M107 140a13 11 0 0 1 26 0z\" fill=\"#F2B544\"/><circle cx=\"148\" cy=\"118\" r=\"8\" fill=\"#8997C8\"/><path d=\"M135 140a13 11 0 0 1 26 0z\" fill=\"#8997C8\"/></svg>","tasks":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><rect x=\"70\" y=\"34\" width=\"96\" height=\"98\" rx=\"10\" fill=\"#FFFFFF\" stroke=\"#D5DCF2\" stroke-width=\"2\"/>\n    <circle cx=\"88\" cy=\"58\" r=\"8\" fill=\"#2FA36B\" stroke=\"#2FA36B\" stroke-width=\"2\"/><path d=\"M83 58l3.5 3.5L94 53\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"102\" y=\"55\" width=\"48\" height=\"6\" rx=\"3\" fill=\"#D5DCF2\"/><circle cx=\"88\" cy=\"84\" r=\"8\" fill=\"#FFFFFF\" stroke=\"#8997C8\" stroke-width=\"2\"/><rect x=\"102\" y=\"81\" width=\"34\" height=\"6\" rx=\"3\" fill=\"#D5DCF2\"/><circle cx=\"88\" cy=\"110\" r=\"8\" fill=\"#FFFFFF\" stroke=\"#8997C8\" stroke-width=\"2\"/><rect x=\"102\" y=\"107\" width=\"48\" height=\"6\" rx=\"3\" fill=\"#D5DCF2\"/>\n    <circle cx=\"164\" cy=\"118\" r=\"18\" fill=\"#2FA36B\"/><path d=\"M159 118l3.5 3.5L170 113\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>","tender":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><path d=\"M80 30h52l20 20v82a6 6 0 0 1-6 6H80a6 6 0 0 1-6-6V36a6 6 0 0 1 6-6z\" fill=\"#FFFFFF\" stroke=\"#8997C8\" stroke-width=\"2\"/><path d=\"M132 30v20h20\" fill=\"#EEF1FA\" stroke=\"#8997C8\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n    <rect x=\"86\" y=\"46\" width=\"34\" height=\"6\" rx=\"3\" fill=\"#28419D\"/><rect x=\"86\" y=\"62\" width=\"52\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/><rect x=\"86\" y=\"71\" width=\"52\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/><rect x=\"86\" y=\"80\" width=\"52\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/><rect x=\"86\" y=\"89\" width=\"52\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/><rect x=\"86\" y=\"98\" width=\"31.2\" height=\"4\" rx=\"2\" fill=\"#D5DCF2\"/>\n    <path d=\"M168 66l10 10-42 42-14 4 4-14z\" fill=\"#1A2E6D\"/><path d=\"M168 66l10 10 6-6-10-10z\" fill=\"#F2B544\"/>\n    <path d=\"M62 48.3l2.2 5.5 5.5 2.2-5.5 2.2-2.2 5.5-2.2-5.5-5.5-2.2 5.5-2.2z\" fill=\"#7C5CF0\"/><path d=\"M176 34.4l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z\" fill=\"#7C5CF0\"/><path d=\"M170 119.8l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z\" fill=\"#7C5CF0\"/></svg>","suppliers":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><rect x=\"60\" y=\"64\" width=\"72\" height=\"50\" rx=\"5\" fill=\"#D5DCF2\" stroke=\"#8997C8\" stroke-width=\"2\"/><path d=\"M132 78h24l14 16v20h-38z\" fill=\"#28419D\"/><path d=\"M140 84h14l8 10h-22z\" fill=\"#EEF1FA\"/>\n    <circle cx=\"82\" cy=\"118\" r=\"10\" fill=\"#1A2E6D\"/><circle cx=\"82\" cy=\"118\" r=\"4\" fill=\"#FFFFFF\"/><circle cx=\"152\" cy=\"118\" r=\"10\" fill=\"#1A2E6D\"/><circle cx=\"152\" cy=\"118\" r=\"4\" fill=\"#FFFFFF\"/>\n    <circle cx=\"96\" cy=\"50\" r=\"17\" fill=\"#F2B544\"/><circle cx=\"96\" cy=\"50\" r=\"11\" fill=\"#FFFFFF\"/><path d=\"M91 50l3.5 3.5L102 45\" fill=\"none\" stroke=\"#2FA36B\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M88 64l-5 16 8-4 5 6 4-16M104 64l5 16-8-4-5 6\" fill=\"#F2B544\"/></svg>","dashboard":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><path d=\"M64 112a56 56 0 0 1 112 0\" fill=\"none\" stroke=\"#D5DCF2\" stroke-width=\"14\" stroke-linecap=\"round\"/><path d=\"M64 112a56 56 0 0 1 22-44\" fill=\"none\" stroke=\"#8997C8\" stroke-width=\"14\" stroke-linecap=\"round\" stroke-dasharray=\"2 0\"/>\n    <path d=\"M120 112l-26-30\" stroke=\"#1A2E6D\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"120\" cy=\"112\" r=\"9\" fill=\"#1A2E6D\"/>\n    <rect x=\"88\" y=\"128\" width=\"64\" height=\"8\" rx=\"4\" fill=\"#D5DCF2\"/><path d=\"M176 46.4l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z\" fill=\"#28419D\"/></svg>","done":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><circle cx=\"120\" cy=\"80\" r=\"40\" fill=\"#CDEBDB\"/><circle cx=\"120\" cy=\"80\" r=\"28\" fill=\"#2FA36B\"/><path d=\"M115 80l3.5 3.5L126 75\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M66 43l2 5 5 2-5 2-2 5-2-5-5-2 5-2z\" fill=\"#F2B544\"/><path d=\"M178 40.4l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z\" fill=\"#F2B544\"/><path d=\"M172 113.1l1.4 3.5 3.5 1.4-3.5 1.4-1.4 3.5-1.4-3.5-3.5-1.4 3.5-1.4z\" fill=\"#28419D\"/><path d=\"M70 111.8l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z\" fill=\"#28419D\"/></svg>","noresults":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><rect x=\"70\" y=\"40\" width=\"78\" height=\"92\" rx=\"8\" fill=\"#FFFFFF\" stroke=\"#D5DCF2\" stroke-width=\"2\" stroke-dasharray=\"5 5\"/><rect x=\"82\" y=\"58\" width=\"50\" height=\"4\" rx=\"2\" fill=\"#EEF1FA\"/><rect x=\"82\" y=\"70\" width=\"50\" height=\"4\" rx=\"2\" fill=\"#EEF1FA\"/><rect x=\"82\" y=\"82\" width=\"50\" height=\"4\" rx=\"2\" fill=\"#EEF1FA\"/><rect x=\"82\" y=\"94\" width=\"30\" height=\"4\" rx=\"2\" fill=\"#EEF1FA\"/>\n    <circle cx=\"146\" cy=\"96\" r=\"22\" fill=\"#FFFFFF\" stroke=\"#1A2E6D\" stroke-width=\"7\"/><path d=\"M162 112l18 18\" stroke=\"#1A2E6D\" stroke-width=\"9\" stroke-linecap=\"round\"/><path d=\"M139 96h14\" stroke=\"#8997C8\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>","noaccess":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 160\" width=\"240\" height=\"160\" role=\"img\"><ellipse cx=\"120\" cy=\"146\" rx=\"80\" ry=\"7\" fill=\"#D5DCF2\" opacity=\".7\"/><circle cx=\"120\" cy=\"78\" r=\"64\" fill=\"#EEF1FA\"/><path d=\"M100 76V62a20 20 0 0 1 40 0v14\" fill=\"none\" stroke=\"#1A2E6D\" stroke-width=\"9\" stroke-linecap=\"round\"/><rect x=\"88\" y=\"74\" width=\"64\" height=\"54\" rx=\"10\" fill=\"#28419D\"/><circle cx=\"120\" cy=\"96\" r=\"7\" fill=\"#FFFFFF\"/><rect x=\"117\" y=\"98\" width=\"6\" height=\"16\" rx=\"3\" fill=\"#FFFFFF\"/></svg>"};
+
+  const CATALOGUE = {
+    risks: { name: 'Risks', art: 'risks', title: 'No risks recorded yet', line: 'Your risk register is where you record what could go wrong and how you control it.', clause: 'ISO 9001, 14001 and 45001 · clause 6.1',
+      primary: { label: 'Raise a risk', route: '/risks/new' }, import: true, alice: { label: 'Suggest starter risks for my sector', prompt: 'Suggest a starter risk register for my sector, scored, for me to approve.' },
+      example: { cols: ['Ref', 'Risk', 'L × C', 'Score'], rows: [['R-01', 'Slips and trips, warehouse', '3 × 2', '6'], ['R-02', 'Manual handling, despatch', '3 × 3', '9'], ['R-03', 'Fire, kitchen', '2 × 4', '8']] },
+      done: d => [`No risks need attention`, `iMS OS is watching your ${d.count ?? ''} risks.${d.next ? ' Next review: ' + d.next + '.' : ''}`] },
+    incidents: { name: 'Incidents', art: 'incidents', title: 'No incidents logged', line: 'Good news, or just not recorded yet? Logging near misses as well as injuries helps prevent the next one.', clause: 'ISO 45001 · clause 10.2',
+      primary: { label: 'Log an incident', route: '/incidents/new' }, import: true, alice: { label: 'Set up categories and RIDDOR screening', prompt: 'Set up incident categories, investigation levels and RIDDOR screening questions for my organisation.' },
+      example: { cols: ['Ref', 'Date', 'Type', 'Status'], rows: [['INC-001', '12 Nov', 'Near miss', 'Investigating'], ['INC-002', '18 Nov', 'Minor injury', 'Actions open'], ['INC-003', '21 Nov', 'Property damage', 'Closed']] },
+      done: d => [`No open incidents`, `Every incident has been investigated and closed.${d.next ? ' ' + d.next : ''}`] },
+    audits: { name: 'Internal audits', art: 'audits', title: 'No audits scheduled', line: 'Plan internal audits so every clause is checked during each cycle.', clause: 'ISO 9001, 14001 and 45001 · clause 9.2',
+      primary: { label: 'Schedule an audit', route: '/audits/internal/new' }, import: false, alice: { label: 'Build my 12-month audit programme', prompt: 'Build a 12-month internal audit programme covering every clause in scope, with auditors who are independent of the area.' },
+      example: { cols: ['Ref', 'Audit', 'Auditor', 'Date'], rows: [['AUD-01', 'ISO 9001 clauses 4 to 6', 'S. Ahmed', '14 Jan'], ['AUD-02', 'Operations, Plant B', 'L. Grant', '11 Mar'], ['AUD-03', 'ISO 45001 clauses 8 to 10', 'S. Ahmed', '6 May']] },
+      done: d => [`Audit programme on track`, `No audits overdue.${d.next ? ' Next audit: ' + d.next + '.' : ''}`] },
+    training: { name: 'Training matrix', art: 'training', title: 'No roles or training yet', line: 'Set what each role needs and record who has it, so you can show everyone is competent.', clause: 'ISO 9001, 14001 and 45001 · clause 7.2',
+      primary: { label: 'Add a role', route: '/training/roles/new' }, import: true, alice: { label: 'Suggest competencies for my roles', prompt: 'Suggest the competencies, refresh intervals and mandatory flags for each of my roles.' },
+      example: { cols: ['Person', 'Role', 'CSCS', 'First aid'], rows: [['Sam Patel', 'Operator', 'Valid to 2028', 'Valid to 2027'], ['Priya Shah', 'Supervisor', 'Valid to 2027', 'Due 14 Dec'], ['Tom Reid', 'Engineer', 'Valid to 2029', 'n/a']] },
+      done: d => [`Everyone is in date`, `No training expires in the next 30 days.${d.next ? ' Next expiry: ' + d.next + '.' : ''}`] },
+    inventory: { name: 'Inventory', art: 'inventory', title: 'No equipment added', line: 'Track inspections, servicing and calibration so nothing is used out of date.', clause: 'ISO 9001 7.1.5 · ISO 45001 8.1 · LOLER, PUWER',
+      primary: { label: 'Add an asset', route: '/inventory/new' }, import: true, alice: { label: 'Import my asset list and build schedules', prompt: 'Read my asset list and create inspection and calibration schedules with the regulation behind each.' },
+      example: { cols: ['Asset', 'Type', 'Next inspection'], rows: [['Forklift FL-01', 'LOLER thorough examination', '12 Feb'], ['Air receiver AR-01', 'PSSR written scheme', '1 May'], ['Torque wrench TW-02', 'Calibration', '20 Jan']] },
+      done: d => [`All equipment in date`, `Nothing is due for inspection in the next 30 days.${d.next ? ' Next: ' + d.next + '.' : ''}`] },
+    documents: { name: 'Documents', art: 'documents', title: 'No published documents', line: 'Keep your policies, procedures and records controlled, versioned and reviewed on time.', clause: 'ISO 9001, 14001 and 45001 · clause 7.5',
+      primary: { label: 'Upload a document', route: '/documents/upload' }, import: false, alice: { label: 'Draft my core policies from templates', prompt: 'Draft my core policies (health and safety, quality, environmental) from templates sized to my organisation.' },
+      example: { cols: ['Document', 'Version', 'Review date'], rows: [['Health & Safety Policy', 'v3', 'Mar 2027'], ['Lone Working Procedure', 'v2', 'Jun 2027'], ['Quality Policy', 'v5', 'Jan 2027']] },
+      done: d => [`All documents current`, `No reviews are due in the next 30 days.${d.next ? ' Next review: ' + d.next + '.' : ''}`] },
+    compliance: { name: 'Compliance', art: 'compliance', title: 'No controls selected yet', line: 'Choose the controls that apply to you, then link evidence to show each one is in place.', clause: 'Framework score: 0% until controls are selected',
+      primary: { label: 'Select controls', route: '/compliance/controls' }, import: false, alice: { label: 'Which controls apply to us?', prompt: 'Recommend which controls in this framework apply to my organisation and why.' },
+      example: { cols: ['Control', 'Status', 'Evidence'], rows: [['4.1 Context of the organisation', 'Implemented', 'Issues register'], ['5.2 Policy', 'Implemented', 'H&S Policy v3'], ['9.2 Internal audit', 'In progress', 'Audit programme 2027']] },
+      done: d => [`Every selected control is implemented`, `Evidence is current for all controls.${d.next ? ' Next evidence review: ' + d.next + '.' : ''}`] },
+    reviews: { name: 'Management reviews', art: 'reviews', title: 'No management review held yet', line: 'Top management reviews how the system is performing and decides what to improve, at planned intervals.', clause: 'ISO 9001, 14001 and 45001 · clause 9.3',
+      primary: { label: 'Schedule a review', route: '/reviews/new' }, import: false, alice: { label: 'Build the input pack from my modules', prompt: 'Build the management review input pack from my modules, covering every required input.' },
+      example: { cols: ['Review', 'Date', 'Inputs ready'], rows: [['Management review 2027', '15 Jan', '9 of 9'], ['Mid-year review', '10 Jul', '7 of 9']] },
+      done: d => [`Reviews and actions on track`, `No review actions are open.${d.next ? ' Next review: ' + d.next + '.' : ''}`] },
+    tasks: { name: 'Tasks', art: 'tasks', title: 'Nothing on your list', line: 'Tasks from risks, audits, incidents and reviews will appear here as they are raised.', clause: null,
+      primary: { label: 'Add a task', route: '/tasks/new' }, import: false, alice: null,
+      example: { cols: ['Task', 'Owner', 'Due'], rows: [['Replace guard interlock, Press 2', 'M. Ahmed', '5 Dec'], ['Book first aid refresher', 'P. Shah', '9 Dec']] },
+      done: d => [`You're all caught up`, `No open tasks.${d.next ? ' Next due: ' + d.next + '.' : ''}`] },
+    tender: { name: 'Tender', art: 'tender', title: 'No tenders yet', line: 'Upload a tender pack and ALICE drafts every answer from your approved library.', clause: null,
+      primary: { label: 'Upload a tender', route: '/tender/new' }, import: false, alice: { label: 'Build my answer library from my records', prompt: 'Build my tender answer library from my certificates, policies, services and case studies in iMS OS.' },
+      example: { cols: ['Tender', 'Deadline', 'Answers'], rows: [['Severn Trent Water · maintenance framework', '8 Dec', '38 of 42 drafted'], ['Leeds City Council · FM lot 2', '15 Jan', '12 of 28 drafted']] },
+      done: d => [`No tenders in progress`, `All bids are submitted.${d.next ? ' ' + d.next : ''}`] },
+    suppliers: { name: 'Suppliers', art: 'suppliers', title: 'No suppliers added', line: 'Keep approved suppliers with their insurance, certificates and checks in one place.', clause: 'ISO 9001 8.4 · ISO 45001 8.1.4',
+      primary: { label: 'Add a supplier', route: '/suppliers/new' }, import: true, alice: { label: 'Set up my supplier approval checklist', prompt: 'Create a supplier approval checklist for my sector: insurance, certificates and checks to request.' },
+      example: { cols: ['Supplier', 'Category', 'Insurance'], rows: [['Lift Safe Ltd', 'LOLER inspection', 'To Jun 2027'], ['Metro Electrical', 'Electrical', 'To Mar 2027']] },
+      done: d => [`All suppliers approved and in date`, `No insurance or certificates expire in the next 30 days.${d.next ? ' Next: ' + d.next + '.' : ''}`] },
+  };
+
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function fire(el, detail, cb) { el.dispatchEvent(new CustomEvent('ims:empty-action', { bubbles: true, detail })); if (cb) cb(detail.action, detail.module); }
+
+  function render(el, opts) {
+    const o = Object.assign({ state: 'first-use', data: {}, compact: false }, opts), c = CATALOGUE[o.module];
+    if (!c) { el.textContent = ''; return; }
+    const d = o.data || {}; let art = c.art, title, line, chip = '', buttons = [];
+    if (o.state === 'first-use') {
+      title = c.title; line = c.line;
+      if (c.clause) chip = `<div class="ims-es-clause"><span>${esc(c.clause)}</span><span class="ims-es-chip">Not started</span></div>`;
+      buttons.push(['primary', 'primary', c.primary.label]);
+      if (c.import) buttons.push(['import', '', 'Import from a spreadsheet']);
+      if (c.alice) buttons.push(['alice', 'alice', '✦ ' + c.alice.label]);
+      if (c.example) buttons.push(['example', 'link', 'Show me an example']);
+    } else if (o.state === 'done') {
+      art = 'done'; [title, line] = c.done(d); if (c.clause) chip = `<div class="ims-es-clause"><span>${esc(c.clause)}</span><span class="ims-es-chip good">Up to date</span></div>`;
+    } else if (o.state === 'no-results') {
+      art = 'noresults'; title = d.query ? `No ${c.name.toLowerCase()} match "${d.query}"` : `No ${c.name.toLowerCase()} match these filters`; line = 'Try a different word, or clear the filters to see everything.'; buttons.push(['clear', '', 'Clear filters']);
+    } else if (o.state === 'no-access') {
+      art = 'noaccess'; title = `You don't have access to ${c.name}`; line = `Your role can't view this area.${d.admin ? ' ' + d.admin + ' can give you access.' : ' Ask an administrator for access.'}`; buttons.push(['request', '', 'Request access']);
+    } else {
+      art = 'noresults'; title = `${c.name} didn't load`; line = 'Something went wrong on our side. Your data is safe. Try again in a moment.'; buttons.push(['retry', 'primary', 'Try again']);
+    }
+    const ex = c.example && o.state === 'first-use' ? `<div class="ims-es-example"><div class="lbl">Example: how this looks once set up</div><table><thead><tr>${c.example.cols.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${c.example.rows.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+    el.innerHTML = `<div class="ims-es${o.compact ? ' compact' : ''}" role="region" aria-label="${esc(c.name)}"><div class="ims-es-art" aria-hidden="true">${ILLUSTRATIONS[art]}</div>
+      <div><h3>${esc(title)}</h3><p>${esc(line)}</p>${chip}${buttons.length ? `<div class="ims-es-actions">${buttons.map(([a, cls, label]) => `<button type="button" class="ims-es-btn ${cls}" data-es-action="${a}">${esc(label)}</button>`).join('')}</div>` : ''}</div>${ex}</div>`;
+    el.querySelectorAll('[data-es-action]').forEach(b => b.addEventListener('click', () => {
+      const a = b.dataset.esAction;
+      if (a === 'example') { const x = el.querySelector('.ims-es-example'); const open = x.classList.toggle('open'); b.textContent = open ? 'Hide example' : 'Show me an example'; }
+      fire(el, { module: o.module, action: a, state: o.state }, o.onAction);
+    }));
+  }
+
+  function mountAll(root = document) {
+    root.querySelectorAll('[data-ims-empty]').forEach(el => render(el, { module: el.dataset.imsEmpty, state: el.dataset.state || 'first-use', compact: el.hasAttribute('data-compact'),
+      data: { count: el.dataset.count, next: el.dataset.next, query: el.dataset.query, admin: el.dataset.admin } }));
+  }
+
+  function renderPulse(el, steps) {
+    const done = steps.filter(s => s.done).length, pct = Math.round(done / steps.length * 100);
+    el.innerHTML = `<div class="ims-pulse" role="region" aria-label="Organisational pulse"><div><div class="k">Organisational pulse</div><h3>Not enough data yet</h3>
+      <p>Your live posture appears once the basics are set up. ${done} of ${steps.length} done.</p><div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
+      <ul>${steps.map(s => `<li class="${s.done ? 'done' : ''}"><span class="dot" aria-hidden="true"></span>${s.done ? `<span>${esc(s.label)}</span>` : `<button type="button" data-es-module="${esc(s.module)}">${esc(s.label)}</button>`}</li>`).join('')}</ul></div>
+      <div class="art" aria-hidden="true">${ILLUSTRATIONS.dashboard}</div></div>`;
+    el.querySelectorAll('[data-es-module]').forEach(b => b.addEventListener('click', () => fire(el, { module: b.dataset.esModule, action: 'setup', state: 'pulse' })));
+  }
+
+  function tile(el, label, module) {
+    el.innerHTML = `<div class="ims-tile-empty"><div class="k">${esc(label)}</div><div class="v">Not set up</div><button type="button">Set up ${esc(label.toLowerCase())}</button></div>`;
+    el.querySelector('button').addEventListener('click', () => fire(el, { module, action: 'setup', state: 'tile' }));
+  }
+
+  global.IMSEmpty = { render, mountAll, renderPulse, tile, CATALOGUE, ILLUSTRATIONS };
+})(window);
+/* ims-empty-component:end --------------------------------------------- */
+
+/* ---- review page wiring (not needed in the product) ---- */
+let mod = 'risks', st = 'first-use';
+const STATES = [['first-use', 'Never set up'], ['done', 'All done'], ['no-results', 'No search results'], ['no-access', 'No access'], ['error', "Didn't load"]];
+const SAMPLE = { count: 14, next: 'in 34 days', query: 'forklift', admin: 'Nuraz Zamal' };
+function drawTabs() {
+  document.getElementById('modTabs').innerHTML = Object.entries(IMSEmpty.CATALOGUE).map(([k, v]) => `<button class="${k === mod ? 'on' : ''}" data-m="${k}">${v.name}</button>`).join('');
+  document.getElementById('stateTabs').innerHTML = STATES.map(([k, v]) => `<button class="${k === st ? 'on' : ''}" data-s="${k}">${v}</button>`).join('');
+  IMSEmpty.render(document.getElementById('demo'), { module: mod, state: st, data: SAMPLE });
+}
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m) { mod = b.dataset.m; drawTabs(); } if (b.dataset.s) { st = b.dataset.s; drawTabs(); }
+  if (b.dataset.t) { document.documentElement.dataset.theme = b.dataset.t; document.querySelectorAll('#theme button').forEach(x => x.classList.toggle('on', x === b)); } });
+document.addEventListener('ims:empty-action', e => { document.getElementById('log').textContent = "ims:empty-action → " + JSON.stringify(e.detail); });
+drawTabs();
+IMSEmpty.renderPulse(document.getElementById('pulse'), [
+  { label: 'Add your staff', module: 'staff', done: true }, { label: 'Choose your ISO standards', module: 'compliance', done: true }, { label: 'Upload your core policies', module: 'documents', done: true },
+  { label: 'Record your first risks', module: 'risks', done: false }, { label: 'Set up the training matrix', module: 'training', done: false }, { label: 'Add equipment', module: 'inventory', done: false },
+  { label: 'Schedule your first audit', module: 'audits', done: false }, { label: 'Add your suppliers', module: 'suppliers', done: false }, { label: 'Schedule a management review', module: 'reviews', done: false }]);
+[['Risks', 'risks'], ['Business units', 'organisation'], ['Compliance bodies', 'compliance'], ['Premises', 'organisation']].forEach(([l, m], i) => { const d = document.createElement('div'); document.getElementById('tiles').appendChild(d); IMSEmpty.tile(d, l, m); });
+IMSEmpty.render(document.getElementById('c1'), { module: 'tasks', state: 'done', compact: true, data: { next: 'Book first aid refresher on 9 Dec' } });
+IMSEmpty.render(document.getElementById('c2'), { module: 'incidents', state: 'first-use', compact: true });
+const FILES = { risks: 'Risks', incidents: 'Incidents', audits: 'Audits', training: 'Training matrix', inventory: 'Inventory', documents: 'Documents', compliance: 'Compliance', reviews: 'Management reviews', tasks: 'Tasks', tender: 'Tender', suppliers: 'Suppliers', dashboard: 'Dashboard, not enough data', done: 'All done', noresults: 'No search results', noaccess: 'No access' };
+document.getElementById('imgs').innerHTML = Object.entries(FILES).map(([k, n]) => `<div class="imgcard">${IMSEmpty.ILLUSTRATIONS[k]}<div class="nm">${n}</div><div class="fn">images/${k}.svg</div><a download="${k}.svg" href="data:image/svg+xml;charset=utf-8,${encodeURIComponent(IMSEmpty.ILLUSTRATIONS[k])}">Download SVG</a></div>`).join('');
+document.getElementById('copy').innerHTML = `<table class="doc"><thead><tr><th>Module</th><th>Headline</th><th>One line</th><th>Clause</th><th>Main button</th><th>ALICE offer</th></tr></thead><tbody>${Object.values(IMSEmpty.CATALOGUE).map(c => `<tr><td><b>${c.name}</b></td><td>${c.title}</td><td>${c.line}</td><td>${c.clause || ''}</td><td>${c.primary.label}</td><td>${c.alice ? c.alice.label : ''}</td></tr>`).join('')}</tbody></table>`;
+</script>
+</body>
+</html>

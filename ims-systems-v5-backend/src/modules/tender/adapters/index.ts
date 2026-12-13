@@ -3,6 +3,7 @@ import type { EmailSystem } from "../../../infrastructure/queue";
 import type { ObjectStoragePort } from "../../files/ports";
 import {
   buildAssessSystemPrompt,
+  buildExplainUserPrompt,
   buildAssessUserPrompt,
   buildDraftSystemPrompt,
   buildDraftUserPrompt,
@@ -13,6 +14,7 @@ import {
   parseAliceJson,
   type AliceDraftContextItem,
 } from "../lib/alice";
+import { TenderEmailNotSentError } from "../ports";
 import type {
   TenderAlicePort,
   TenderAliceTask,
@@ -43,7 +45,7 @@ export function createTenderEmailAdapter(
         ...input.to,
         ...(input.cc || []),
       ].filter((addr, i, arr) => Boolean(addr) && arr.indexOf(addr) === i);
-      await email.sendTransactional({
+      const sent = await email.sendTransactional({
         to: recipients,
         subject: input.subject,
         html: input.html,
@@ -57,6 +59,13 @@ export function createTenderEmailAdapter(
           disposition: "attachment" as const,
         })),
       });
+      if (sent?.mode === "disabled" || sent?.mode === "suppressed") {
+        throw new TenderEmailNotSentError(
+          sent.mode === "disabled"
+            ? "Email is turned off on this server, so nothing was sent"
+            : "Email is paused for this organisation, so nothing was sent"
+        );
+      }
     },
   };
 }
@@ -109,16 +118,38 @@ export function createTenderFilesAdapter(
         },
       };
     },
-    async downloadBytes(meta) {
+    async downloadBytes(organizationId, meta) {
       const bucket = meta.Bucket;
       const key = meta.Key || meta.key || "";
       if (!bucket || !key) {
         throw new Error("File metadata is incomplete");
       }
-      if (typeof storage.readObject === "function") {
-        return storage.readObject({ bucket, key });
+      // File metadata can come from the client: never read another tenant.
+      if (
+        bucket !== resolveBucket(organizationId) &&
+        !bucket.includes(organizationId)
+      ) {
+        throw new Error("File does not belong to this organisation");
       }
-      throw new Error("File download is not available for this storage backend");
+      if (typeof storage.readObject === "function") {
+        try {
+          return await storage.readObject({ bucket, key });
+        } catch {
+          // S3 adapters cannot read directly: use a signed URL below.
+        }
+      }
+      const url = await storage.createViewUrl({
+        bucket,
+        key,
+        expiresInSeconds: 120,
+      });
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (!response.ok) {
+        throw new Error(`File download failed (${response.status})`);
+      }
+      return Buffer.from(await response.arrayBuffer());
     },
   };
 }
@@ -226,6 +257,9 @@ export function createTenderAliceAdapter(gpt: {
         } else if (task === "summary") {
           systemInstructions = `You are ALICE writing a tender executive summary for ${tenant}. Use only the provided INPUT. Output valid JSON only.`;
           prompt = buildSummaryUserPrompt(input);
+        } else if (task === "explain") {
+          systemInstructions = `You are ALICE explaining a bid/no-bid decision to ${tenant}'s director. Use only the provided INPUT. British English. Output valid JSON only.`;
+          prompt = buildExplainUserPrompt(input);
         } else {
           systemInstructions = `You are ALICE reviewing a tender draft for ${tenant}. Use only the provided INPUT. Output valid JSON only.`;
           prompt = buildReviewUserPrompt(input);

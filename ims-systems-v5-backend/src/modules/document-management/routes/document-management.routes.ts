@@ -45,6 +45,11 @@ export type DocumentManagementRouterDeps = {
   accessLinkBaseUrl?: string;
   resolveEmailBranding?: DocumentManagementServiceDeps["resolveEmailBranding"];
   onlyOffice?: OnlyOfficeRuntimeConfig;
+  evidenceClassifier?: DocumentManagementServiceDeps["evidenceClassifier"];
+  logger?: DocumentManagementServiceDeps["logger"];
+  renditionScheduler?: DocumentManagementServiceDeps["renditionScheduler"];
+  convertToPdf?: DocumentManagementServiceDeps["convertToPdf"];
+  knowledgeIndex?: DocumentManagementServiceDeps["knowledgeIndex"];
 };
 /**
  * Compose Document Management module.
@@ -85,6 +90,11 @@ export function createDocumentManagementModule(
     accessLinkBaseUrl: deps.accessLinkBaseUrl,
     resolveEmailBranding: deps.resolveEmailBranding,
     onlyOffice: deps.onlyOffice,
+    evidenceClassifier: deps.evidenceClassifier,
+    renditionScheduler: deps.renditionScheduler,
+    convertToPdf: deps.convertToPdf,
+    knowledgeIndex: deps.knowledgeIndex,
+    logger: deps.logger,
   });
   const reviewReminders = createDocumentReviewReminderService({
     trees,
@@ -92,15 +102,21 @@ export function createDocumentManagementModule(
     organisations:
       deps.organisations ?? new NoOpDocumentReviewReminderOrgAdapter(),
     notifications: notificationsPort,
-    email: deps.email ?? new NoOpDocumentEmailAdapter(),
-    users: deps.users,
-    resolveEmailBranding: deps.resolveEmailBranding,
-    accessLinkBaseUrl: deps.accessLinkBaseUrl,
   });
   const controller = createDocumentManagementController(service);
 
   const managementRouter = Router();
   managementRouter.get("/overview", controller.overview);
+  managementRouter.get("/evidence/coverage", controller.evidenceCoverage);
+  managementRouter.get("/unapproved", controller.listUnapproved);
+  managementRouter.get("/certificates", controller.listCertificates);
+  managementRouter.get("/bin", controller.listBin);
+  managementRouter.post("/evidence/suggest", controller.suggestEvidence);
+  managementRouter.get(
+    "/evidence/suggestions",
+    controller.listEvidenceSuggestions
+  );
+  managementRouter.post("/evidence/confirm", controller.confirmEvidence);
 
   const repositoriesRouter = Router();
   // Static segment must be registered before "/:id".
@@ -141,6 +157,10 @@ export function createDocumentManagementModule(
   repositoriesRouter.put(
     "/:id/file-nodes/:nodeId",
     controller.updateDocument
+  );
+  repositoriesRouter.post(
+    "/:id/file-nodes/:nodeId/review",
+    controller.reviewDocument
   );
   repositoriesRouter.post(
     "/:id/file-nodes/:nodeId/compliance-apply",
@@ -192,6 +212,34 @@ export function createDocumentManagementModule(
   repositoriesRouter.get(
     "/:id/nodes/:nodeId/signatures",
     controller.listSignatures
+  );
+  repositoriesRouter.get(
+    "/:id/nodes/:nodeId/audit-trail",
+    controller.getAuditTrail
+  );
+  repositoriesRouter.get(
+    "/:id/nodes/:nodeId/file-url",
+    controller.getNodeFileUrl
+  );
+  repositoriesRouter.get(
+    "/:id/nodes/:nodeId/content",
+    controller.getNodeContent
+  );
+  repositoriesRouter.get(
+    "/:id/nodes/:nodeId/rendition",
+    controller.getNodeRendition
+  );
+  repositoriesRouter.put(
+    "/:id/nodes/:nodeId/rendition",
+    controller.ensureNodeRendition
+  );
+  repositoriesRouter.get(
+    "/:id/nodes/:nodeId/signatures/:signatureId/signed-copy",
+    controller.getSignedCopyContent
+  );
+  repositoriesRouter.get(
+    "/:id/nodes/:nodeId/signatures/:signatureId/signed-copy-url",
+    controller.getSignedCopyUrl
   );
   repositoriesRouter.get(
     "/:id/nodes/:nodeId/preserved-reviewers",

@@ -1,3 +1,5 @@
+import type { ActivityNotifier } from "../../../shared/notify/activity-notifier";
+import { publicTokenGuard } from "../../organisation/adapters/organisation-pause";
 import { Router } from "express";
 import type { Authorizer } from "../../../security";
 import {
@@ -26,6 +28,8 @@ import { createAslSupplierRepository } from "../repositories/asl-supplier.reposi
 import { createAslSupplierService } from "../services/asl-supplier.service";
 
 export type AslSupplierRouterDeps = {
+  /** Notifications for completed actions (L26). */
+  activity?: ActivityNotifier;
   authorizer: Authorizer;
   email?: AslEmailPort;
   files?: AslFilesPort;
@@ -48,6 +52,7 @@ export function createAslSupplierModule(deps: AslSupplierRouterDeps): {
   const suppliers = createAslSupplierRepository();
   const settings = createAslSettingsRepository(deps.defaultFromEmail);
   const service = createAslSupplierService({
+    ...(deps.activity ? { activity: deps.activity } : {}),
     suppliers,
     settings,
     authorizer: deps.authorizer,
@@ -74,6 +79,7 @@ export function createAslSupplierModule(deps: AslSupplierRouterDeps): {
   router.get("/auditor-pack", controller.auditorPack);
   router.get("/export.csv", controller.exportCsv);
   router.post("/share", controller.share);
+  router.param("token", publicTokenGuard);
   router.get("/public/:token", controller.publicSnapshot);
   router.get("/upload/:token", controller.uploadContext);
   router.post("/upload/:token/prepare", controller.preparePublicUpload);

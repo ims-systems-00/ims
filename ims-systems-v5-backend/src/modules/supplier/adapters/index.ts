@@ -25,7 +25,7 @@ export function createAslEmailAdapter(
         subject: input.subject,
         html: input.html,
         text: input.text,
-        category: "transactional",
+        category: input.automated ? "notification" : "transactional",
         organizationId: input.organizationId,
       });
     },

@@ -2,12 +2,11 @@
  * Live Compliance notifications.
  *
  * Routing (agreed defaults, see plan Phase 2):
- *   - Clause → Lapsed:          in-app + immediate email
+ *   - Clause → Lapsed:          in-app + email (the only emailed case)
  *   - Clause → At risk:         in-app
  *   - Clause → back to Sustained (from At risk / Lapsed): in-app
- *   - New advice, high:         in-app + immediate email
+ *   - New advice, high:         in-app
  *   - New advice, medium:       in-app
- *   - New advice, low / medium: daily digest email (open items, once a day)
  *
  * Every notification is driven by a change, so it fires once: transitions are
  * diffs of stored health, and advice is "new" only the first time its id is
@@ -16,7 +15,6 @@
  * falling back to Super Admins and Heads of Service.
  */
 
-import type { ComplianceDigestItem } from "../../../infrastructure/email/templates/catalog/compliance";
 import { formatDay } from "../lib/dates";
 import type {
   LiveComplianceContact,
@@ -27,21 +25,11 @@ import type {
 } from "../ports";
 import {
   CLAUSE_HEALTH_LABELS,
-  type AdviceItem,
-  type AdviceSeverity,
 } from "../types";
 import type { ClauseTransition, RecalcResult } from "./live-compliance.service";
 
 const MAX_TITLE = 120;
 const MAX_MESSAGE = 150;
-const DIGEST_MAX_ITEMS = 10;
-
-const SEVERITY_LABELS: Record<AdviceSeverity, ComplianceDigestItem["severity"]> = {
-  high: "High",
-  med: "Medium",
-  low: "Low",
-};
-
 function clip(text: string, max: number): string {
   const value = text.trim();
   return value.length <= max ? value : `${value.slice(0, max - 1).trimEnd()}…`;
@@ -171,22 +159,6 @@ export function createLiveComplianceNotifier(deps: LiveComplianceNotifierDeps) {
         if (alertedClauses.has(advice.clause)) continue;
         const contacts = await resolve(org, result.clauseOwners[advice.clause] ?? [], adminCache);
         for (const contact of contacts) {
-          let emailed = false;
-          if (advice.severity === "high") {
-            emailed = await sendAlert(org, contact, `lc:${org}:advice:${advice.id}:${contact.userId}`, {
-              orgName,
-              recipientName: contact.name,
-              headline: advice.title,
-              detail: advice.why,
-              clause: advice.clause || "Certification",
-              standards: advice.standards.join(", "),
-              status: "Action needed",
-              ...(advice.due ? { due: formatDay(advice.due) } : {}),
-              actionLabel: advice.action.label,
-              url: adviceUrl(deps.appUrl, advice),
-            });
-          }
-          if (emailed) outcome.emails += 1;
           items.push({
             recipientUserId: contact.userId,
             title: clip(advice.title, MAX_TITLE),
@@ -196,7 +168,7 @@ export function createLiveComplianceNotifier(deps: LiveComplianceNotifierDeps) {
             ),
             module: advice.module,
             clause: advice.clause,
-            channels: emailed ? ["in_app", "email"] : ["in_app"],
+            channels: ["in_app"],
           });
         }
       }
@@ -208,69 +180,5 @@ export function createLiveComplianceNotifier(deps: LiveComplianceNotifierDeps) {
       outcome.recipientUserIds = [...new Set(items.map((i) => i.recipientUserId))];
       return outcome;
     },
-
-    /**
-     * Daily digest of open medium / low advice, one email per recipient,
-     * listing only the items for clauses they own (admins get unowned ones).
-     */
-    async sendDigest(input: {
-      organizationId: string;
-      day: string;
-      advice: AdviceItem[];
-      clauseOwners: Record<string, string[]>;
-    }): Promise<{ emails: number }> {
-      if (!deps.email) return { emails: 0 };
-      const open = input.advice.filter((a) => a.severity !== "high");
-      if (!open.length) return { emails: 0 };
-      const org = input.organizationId;
-      const orgName = (await deps.recipients.organisationName(org)) ?? "iMS";
-      const adminCache: { value?: LiveComplianceContact[] } = {};
-
-      const perRecipient = new Map<string, { contact: LiveComplianceContact; items: AdviceItem[] }>();
-      for (const advice of open) {
-        const contacts = await resolve(org, input.clauseOwners[advice.clause] ?? [], adminCache);
-        for (const contact of contacts) {
-          const entry = perRecipient.get(contact.userId) ?? { contact, items: [] };
-          entry.items.push(advice);
-          perRecipient.set(contact.userId, entry);
-        }
-      }
-
-      let emails = 0;
-      for (const { contact, items } of perRecipient.values()) {
-        if (!contact.email) continue;
-        try {
-          await deps.email.sendDigest({
-            organizationId: org,
-            to: contact.email,
-            dedupeKey: `lc:${org}:digest:${input.day}:${contact.userId}`,
-            data: {
-              orgName,
-              recipientName: contact.name,
-              total: items.length,
-              items: items.slice(0, DIGEST_MAX_ITEMS).map((a) => ({
-                title: a.title,
-                clause: a.clause,
-                severity: SEVERITY_LABELS[a.severity],
-                ...(a.due ? { due: formatDay(a.due) } : {}),
-              })),
-              url: overviewUrl,
-            },
-          });
-          emails += 1;
-        } catch (err) {
-          deps.logger?.warn({ err, organizationId: org }, "live-compliance digest email failed");
-        }
-      }
-      return { emails };
-    },
   };
-}
-
-/** Email link for an advice item: its deep link, else the overview. */
-function adviceUrl(appUrl: string, advice: AdviceItem): string {
-  if (advice.action.type === "navigate" && advice.action.href.startsWith("/")) {
-    return `${appUrl}${advice.action.href}`;
-  }
-  return `${appUrl}/compliance/live`;
 }

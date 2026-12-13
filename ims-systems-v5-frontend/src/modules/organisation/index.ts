@@ -13,6 +13,7 @@ export {
   useCurrentOrganisationQuery,
   useGoLiveOrganisationMutation,
   useMyOrganisationsQuery,
+  useOrganisationLogo,
   useOrganisationLogoUrl,
   useUpdateOrganisationLogoMutation,
 } from "./hooks/use-organisations";

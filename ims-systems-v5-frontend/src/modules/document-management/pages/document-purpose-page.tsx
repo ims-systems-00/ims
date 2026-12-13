@@ -15,12 +15,16 @@ import {
   type DocumentPurpose,
 } from "../types";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { DocumentGridPager } from "../components/document-grid-pager";
+
+const PAGE_SIZE = 48;
 
 /** Purpose-filtered published documents (spec §10 insight list). */
 export function DocumentPurposePage() {
   const { purpose: rawPurpose } = useParams<{ purpose: string }>();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const purpose = (DOCUMENT_PURPOSES as readonly string[]).includes(
     rawPurpose ?? ""
   )
@@ -28,8 +32,8 @@ export function DocumentPurposePage() {
     : null;
 
   const query = usePublishedDocumentsQuery({
-    page: 1,
-    pageSize: 100,
+    page,
+    pageSize: PAGE_SIZE,
     purpose: purpose ?? undefined,
     search: search.trim() || undefined,
   });
@@ -65,7 +69,10 @@ export function DocumentPurposePage() {
 
       <SearchInput
         value={search}
-        onChange={(event) => setSearch(event.target.value)}
+        onChange={(event) => {
+          setSearch(event.target.value);
+          setPage(1);
+        }}
         placeholder="Search published documents…"
       />
 
@@ -130,6 +137,15 @@ export function DocumentPurposePage() {
           </div>
         </div>
       )}
+
+      {query.data && query.data.items.length > 0 ? (
+        <DocumentGridPager
+          page={page}
+          totalPages={query.data.totalPages}
+          total={query.data.total}
+          onPageChange={setPage}
+        />
+      ) : null}
     </div>
   );
 }

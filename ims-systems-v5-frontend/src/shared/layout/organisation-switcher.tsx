@@ -13,6 +13,8 @@ import {
 import { getActiveOrganisationId } from "@/shared/lib/active-organisation";
 import { loadPublicEnv } from "@/shared/lib/env";
 import { notify } from "@/shared/lib/toast";
+import { useRelyableDashboardQuery } from "@/modules/relyable";
+import { bandTone } from "@/modules/relyable/lib/band-tone";
 import { cn } from "@/shared/lib/utils";
 import { ensureOrganisationAuth0Link } from "@/modules/organisation/api/organisations";
 import {
@@ -34,6 +36,7 @@ function needsAuth0Link(org: Organisation, provider: string): boolean {
  */
 export function OrganisationSwitcher() {
   const provider = loadPublicEnv().VITE_SECURITY_PROVIDER;
+  const rating = useRelyableDashboardQuery().data;
   const mineQuery = useMyOrganisationsQuery();
   const switchMutation = useSwitchOrganisationMutation();
   const defaultMutation = useSetDefaultOrganisationMutation();
@@ -99,17 +102,30 @@ export function OrganisationSwitcher() {
           type="button"
           variant="ghost"
           size="sm"
-          className="inline-flex max-w-[14rem] gap-1.5 px-2"
-          aria-label="Switch organisation"
+          className="inline-flex max-w-[14rem] gap-2 px-1.5"
+          title={active?.name}
+          aria-label={active ? `Switch organisation, current: ${active.name}` : "Switch organisation"}
           disabled={mineQuery.isLoading || busy}
         >
           {busy ? (
             <Loader2 className="size-3.5 animate-spin" />
           ) : (
-            <Building2 className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="deck-org" aria-hidden>
+              {active ? (
+                active.name.trim().slice(0, 2)
+              ) : (
+                <Building2 className="size-3.5" />
+              )}
+              {rating ? (
+                <span
+                  className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-surface"
+                  style={{ background: `var(--${bandTone(rating.band)})` }}
+                />
+              ) : null}
+            </span>
           )}
-          <span className="truncate text-[0.8125rem] font-medium">{label}</span>
-          <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="deck-org-name truncate text-[0.8125rem] font-semibold">{label}</span>
+          <ChevronsUpDown className="deck-org-chevron deck-keep size-3.5 shrink-0 text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">

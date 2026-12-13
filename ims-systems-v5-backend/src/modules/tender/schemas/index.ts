@@ -1,6 +1,9 @@
 import { z } from "zod";
 import {
+  CERTIFICATE_EVIDENCE_TYPES,
+  TENDER_CERTIFICATE_KINDS,
   TENDER_DOCUMENT_KINDS,
+  TENDER_OUTCOME_RESULTS,
   TENDER_QUESTION_STATUSES,
   TENDER_QUESTION_TYPES,
   TENDER_QUESTIONNAIRE_KINDS,
@@ -24,6 +27,7 @@ export const requirementParamSchema = z.object({
 });
 
 export const updateSettingsBodySchema = z.object({
+  v2: z.boolean().optional(),
   reviewMonths: z.number().int().min(1).max(120).optional(),
   approvers: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
   tone: z.string().trim().max(2000).optional(),
@@ -67,6 +71,12 @@ export const upsertAnswerBodySchema = z.object({
 export const upsertCertificateBodySchema = z.object({
   id: entityIdSchema.optional(),
   name: z.string().trim().min(1).max(300),
+  kind: z.enum(TENDER_CERTIFICATE_KINDS).optional(),
+  evidenceType: z.enum(CERTIFICATE_EVIDENCE_TYPES).optional(),
+  coverType: z.string().trim().max(200).optional(),
+  coverAmount: z.number().min(0).max(1e12).nullable().optional(),
+  currency: z.string().trim().max(10).optional(),
+  grade: z.string().trim().max(100).optional(),
   body: optionalString,
   number: optionalString,
   standard: optionalString,
@@ -142,7 +152,11 @@ export const upsertRateBodySchema = z.object({
 
 export const parseUploadBodySchema = z.object({
   name: z.string().trim().min(1).max(400),
-  data: z.string().min(1),
+  data: z.string().min(1).optional(),
+  /** Key returned by POST /tender/files/upload-url. */
+  storageKey: z.string().trim().min(1).max(300).optional(),
+}).refine((v) => Boolean(v.data) !== Boolean(v.storageKey), {
+  message: "Send either data or storageKey",
 });
 
 export const createQuestionnaireBodySchema = z.object({
@@ -187,12 +201,22 @@ export const updateBidBodySchema = z
     notes: z.string().trim().max(20_000).optional(),
     kind: z.enum(TENDER_QUESTIONNAIRE_KINDS).optional(),
     status: z.string().trim().max(40).optional(),
+    contractValue: z.number().min(0).max(1e12).nullable().optional(),
+    outcome: z
+      .object({
+        result: z.enum(TENDER_OUTCOME_RESULTS),
+        date: z.iso.date(),
+        reason: z.string().trim().max(2000).optional(),
+      })
+      .nullable()
+      .optional(),
   })
   .passthrough();
 
 export const addDocumentBodySchema = z.object({
   name: z.string().trim().min(1).max(400).optional(),
   data: z.string().optional(),
+  storageKey: z.string().trim().min(1).max(300).optional(),
   doc: z.record(z.string(), z.unknown()).optional(),
   draft: z.boolean().optional(),
   fileId: z.string().trim().max(200).nullable().optional(),
@@ -236,6 +260,8 @@ export const setPricingBodySchema = z
 
 export const setAnswerBodySchema = z.object({
   answer: z.string().trim().max(50_000).optional(),
+  /** Text the editor started from; refused if it changed meanwhile. */
+  baseAnswer: z.string().max(50_000).optional(),
   status: z.enum(TENDER_QUESTION_STATUSES).optional(),
   type: z.enum(TENDER_QUESTION_TYPES).optional(),
   assignee: z.string().trim().max(200).nullable().optional(),
@@ -254,6 +280,14 @@ export const approveBodySchema = z.object({
 export const submitBodySchema = z.object({
   force: z.boolean().optional(),
   cc: z.string().trim().max(500).optional(),
+  /** Certificates to attach. Omitted: cited ones (questionnaire) or all (tender). */
+  certificateIds: z.array(entityIdSchema).max(200).optional(),
+  /** Version the sender reviewed. A different version is not sent. */
+  rev: z.number().int().min(0).optional(),
+});
+
+export const previewBodySchema = z.object({
+  certificateIds: z.array(entityIdSchema).max(200).optional(),
 });
 
 export const markSubmittedBodySchema = z.object({
@@ -285,3 +319,23 @@ export const auditorPackQuerySchema = z.object({
 
 export const documentKindSchema = z.enum(TENDER_DOCUMENT_KINDS);
 export const longTextSchema = longText;
+
+/* ---------------- Tender v2 (N4) ---------------- */
+
+export const flagsQuerySchema = z.object({
+  classic: z.enum(["1", "true"]).optional(),
+});
+
+export const signOffBodySchema = z.object({
+  note: z.string().trim().max(1000).optional(),
+});
+
+export const gapTaskBodySchema = z.object({
+  key: z.string().trim().min(1).max(200),
+  assigneeId: z.string().trim().min(1).max(200).nullable().optional(),
+});
+
+export const aliceBidParamSchema = z.object({
+  id: entityIdSchema,
+  task: z.enum(["decision", "review", "summary"]),
+});

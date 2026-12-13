@@ -63,4 +63,27 @@ describe("buildNavigationSections licence filtering", () => {
     expect(items.some((item) => item.id === "compliance")).toBe(false);
     expect(items.some((item) => item.id === "crm")).toBe(true);
   });
+
+  it("places every module in exactly one group", () => {
+    const sections = buildNavigationSections({ licensedToolkits: null, crmLicensed: null });
+    expect(sections.map((s) => [s.id, s.items.map((i) => i.id)])).toEqual([
+      ["core", ["dashboard", "organisation", "partnership", "documents", "compliance"]],
+      [
+        "growth",
+        [
+          "growth-won",
+          "growth-opportunities",
+          "growth-tenders",
+          "growth-review",
+          "growth-questionnaires",
+          "growth-trust",
+          "growth-value",
+          "growth-setup",
+        ],
+      ],
+      ["modules", ["inventory", "training", "risks", "incidents", "audits", "reviews", "ofi", "suppliers"]],
+      ["inbox", ["tasks", "calendar", "notifications"]],
+      ["manage", ["crm", "data-import", "activity-log", "report-bug"]],
+    ]);
+  });
 });

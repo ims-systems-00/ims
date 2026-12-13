@@ -1,3 +1,4 @@
+import type { ScheduleFilter } from "@/shared/lib/schedule-state";
 /**
  * Management Review frontend types — aligned with `/api/v1/management-reviews`.
  */
@@ -109,6 +110,8 @@ export type ListManagementReviewsParams = {
   interval?: ReviewInterval;
   dateFrom?: string;
   dateTo?: string;
+  /** Same rule as the stat cards and sidebar. */
+  schedule?: ScheduleFilter;
   sort?: "date" | "title" | "updatedAt" | "reference";
   sortDir?: "asc" | "desc";
 };
@@ -130,6 +133,9 @@ export type ManagementReviewStats = {
   scheduled: number;
   completed: number;
   upcoming: number;
+  overdue: number;
+  /** Not completed and no date (e.g. imported records). */
+  needsDate: number;
 };
 
 export const REVIEW_STATUS_OPTIONS: ReviewDisplayStatus[] = [

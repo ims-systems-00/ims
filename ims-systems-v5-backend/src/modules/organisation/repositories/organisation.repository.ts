@@ -428,7 +428,7 @@ export function createOrganisationRepository() {
         documentReviewReminderOffsets: DocumentReviewReminderOffset[];
       }>
     > {
-      const docs = await Model.find({})
+      const docs = await Model.find({ status: { $in: ["Running", null] as never[] } })
         .select({ name: 1, documentReviewReminderOffsets: 1 })
         .lean();
       return docs.map((doc) => {

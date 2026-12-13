@@ -3,14 +3,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/shared/lib/toast";
 import { notificationKeys } from "@/modules/notifications/hooks/use-notifications";
 import { complianceKeys } from "@/modules/compliance/hooks/use-compliance";
+import { createNavSummaryRefresher, navSummaryKeys } from "@/modules/nav-summary";
 import { HEALTH_LABELS } from "../lib/health";
 import {
   LiveStreamHttpError,
   connectLiveStream,
-  setLiveStreamConnected,
+  setLiveStreamStatus,
   type LiveStreamEvent,
 } from "../lib/live-stream";
+import { getActiveOrganisationId } from "@/shared/lib/active-organisation";
+import { SCORE_QUERY_ROOTS, invalidateRoots } from "@/shared/lib/query/live-keys";
 import { liveComplianceKeys } from "./use-live-compliance";
+import { engineKeys } from "@/modules/growth/hooks/use-engine";
 
 const MIN_RETRY_MS = 2_000;
 const MAX_RETRY_MS = 60_000;
@@ -35,8 +39,11 @@ export function transitionToast(
 /**
  * Keep one live-compliance stream open for the signed-in organisation.
  * Events refresh the matching queries; transitions into At risk / Lapsed
- * (and recoveries) show a toast. Reconnects with exponential backoff and
- * stops for good on 401/403/404 (no access or feature unavailable).
+ * (and recoveries) show a toast. Reconnects with exponential backoff.
+ *
+ * 401/403 are retried too (L5): the shell mounts this before the token and
+ * active organisation are ready, and giving up there left the feed
+ * "offline" for the whole session. Only 404 (feature not deployed) stops it.
  */
 export function useLiveComplianceStream(enabled: boolean): void {
   const queryClient = useQueryClient();
@@ -49,6 +56,9 @@ export function useLiveComplianceStream(enabled: boolean): void {
     // Several transitions arrive together (one per standard): toast once per clause.
     const toasted = new Map<string, number>();
 
+    const sidebar = createNavSummaryRefresher(queryClient);
+    let connectedBefore = false;
+
     const refreshLive = () =>
       void queryClient.invalidateQueries({ queryKey: liveComplianceKeys.all });
 
@@ -56,9 +66,22 @@ export function useLiveComplianceStream(enabled: boolean): void {
       switch (event.type) {
         case "ready":
           retryMs = MIN_RETRY_MS;
-          setLiveStreamConnected(true);
+          setLiveStreamStatus("live");
           // Catch up on anything missed while disconnected.
           refreshLive();
+          // The first connection follows the sidebar's own initial load.
+          if (connectedBefore) {
+            void queryClient.invalidateQueries({ queryKey: navSummaryKeys.all });
+          }
+          connectedBefore = true;
+          break;
+        case "module.summary.changed":
+          sidebar.refresh(event.data.modules);
+          invalidateRoots(queryClient, SCORE_QUERY_ROOTS);
+          // Growth's sidebar items read bids from the tender module.
+          if (event.data.modules.includes("tender")) {
+            void queryClient.invalidateQueries({ queryKey: engineKeys.nav });
+          }
           break;
         case "clause.status.changed": {
           refreshLive();
@@ -83,33 +106,48 @@ export function useLiveComplianceStream(enabled: boolean): void {
         case "notification.created":
           void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
           break;
+        case "activity.logged":
+          // Literal root: the shared stream must not import the module.
+          void queryClient.invalidateQueries({ queryKey: ["activity-log"] });
+          break;
+        case "relyable.updated":
+          invalidateRoots(queryClient, SCORE_QUERY_ROOTS);
+          break;
       }
     };
 
+    const retry = () => {
+      if (controller.signal.aborted) return;
+      setLiveStreamStatus("reconnecting");
+      timer = setTimeout(run, retryMs);
+      retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
+    };
+
     const run = async () => {
+      // No organisation chosen yet (sign-in still settling): wait, don't fail.
+      if (!getActiveOrganisationId()) {
+        retry();
+        return;
+      }
       try {
         await connectLiveStream({ signal: controller.signal, onEvent: handle });
       } catch (error) {
         if (controller.signal.aborted) return;
-        if (
-          error instanceof LiveStreamHttpError &&
-          [401, 403, 404].includes(error.status)
-        ) {
-          setLiveStreamConnected(false);
-          return; // Not allowed / not available: polling remains.
+        if (error instanceof LiveStreamHttpError && error.status === 404) {
+          setLiveStreamStatus("off");
+          return; // Not deployed here: polling remains.
         }
+        // 401/403 and network errors: the token or org may still be settling.
       }
-      if (controller.signal.aborted) return;
-      setLiveStreamConnected(false);
-      timer = setTimeout(run, retryMs);
-      retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
+      retry();
     };
     void run();
 
     return () => {
       controller.abort();
+      sidebar.stop();
       if (timer) clearTimeout(timer);
-      setLiveStreamConnected(false);
+      setLiveStreamStatus("reconnecting");
     };
   }, [enabled, queryClient]);
 }

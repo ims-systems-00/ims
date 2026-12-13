@@ -14,10 +14,15 @@ import {
 } from "../../../infrastructure/email/templates";
 import { getLocalObjectStorage } from "../../files/local-fallback-storage";
 import type { ObjectStoragePort } from "../../files/ports";
+import { durableLogoSrc } from "../lib/logo-url";
 import { createOrganisationRepository } from "../repositories/organisation.repository";
 
-/** Keep logo links valid for recipients who open mail days later. */
-const EMAIL_LOGO_URL_TTL_SECONDS = 60 * 60 * 24 * 14;
+/**
+ * Keep logo links valid for recipients who open mail days later. Capped at
+ * 7 days (L32): S3 SigV4 refuses longer presigned URLs, so 14 days failed and
+ * fell back to the stored (already expired) logoSrc.
+ */
+export const EMAIL_LOGO_URL_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 export type EmailBrandingResolver = (
   organizationId: string
@@ -65,7 +70,8 @@ async function resolveLogoUrl(input: {
     fileName?: string | null;
   } | null;
 }): Promise<string | null> {
-  const stored = input.logoSrc?.trim() || null;
+  // An expiring signed URL stored by older uploads is dead by now (L32).
+  const stored = durableLogoSrc(input.logoSrc);
   const bucket = input.logoStorage?.bucket?.trim();
   const key = input.logoStorage?.key?.trim();
   const files = input.files;

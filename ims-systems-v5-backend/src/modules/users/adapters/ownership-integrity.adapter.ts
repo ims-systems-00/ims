@@ -1,8 +1,9 @@
 /**
  * Real OwnershipIntegrityPort (U-06) — aggregates records a user owns
  * across modules (risk/incident/OFI owners, audit auditors, task
- * assignees, management-review attendees, document owners) so the
- * user-delete flow can check and transfer ownership first.
+ * assignees, management-review attendees, document owners, and the
+ * organisation's recorded creator) so the user-delete flow can check and
+ * transfer ownership first.
  * Wired in auth0-openfga mode; development-stub keeps the NoOp.
  */
 
@@ -12,6 +13,7 @@ import { getDocumentTreeModel } from "../../document-management/repositories/doc
 import { getIncidentModel } from "../../incidents/repositories/incident.model";
 import { getManagementReviewModel } from "../../management-reviews/repositories/management-review.model";
 import { getOfiModel } from "../../ofi/repositories/ofi.model";
+import { getOrganisationModel } from "../../organisation/repositories/organisation.model";
 import { getRiskModel } from "../../risks/repositories/risk.model";
 import { getTaskModel } from "../../tasks/repositories/task.model";
 import type { OwnershipIntegrityPort } from "../ports";
@@ -125,6 +127,22 @@ function ownedModules(): OwnedModule[] {
       transfer: async (organizationId, sourceUserId, destinationUserId) => {
         await getAiResponseModel().updateMany(
           { organizationId, createdBy: sourceUserId },
+          { $set: { createdBy: destinationUserId } }
+        );
+      },
+    },
+    {
+      // The organisation's recorded owner (its creator, usually the first
+      // Super Admin): handed over so deleting them leaves no dangling owner.
+      name: "Organisation",
+      count: async (organizationId, userId) =>
+        getOrganisationModel().countDocuments({
+          _id: organizationId,
+          createdBy: userId,
+        }),
+      transfer: async (organizationId, sourceUserId, destinationUserId) => {
+        await getOrganisationModel().updateOne(
+          { _id: organizationId, createdBy: sourceUserId },
           { $set: { createdBy: destinationUserId } }
         );
       },

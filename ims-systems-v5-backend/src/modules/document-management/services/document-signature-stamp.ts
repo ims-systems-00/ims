@@ -1,4 +1,13 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
+import {
+  PDFDocument,
+  StandardFonts,
+  concatTransformationMatrix,
+  popGraphicsState,
+  pushGraphicsState,
+  rgb,
+  type PDFFont,
+  type PDFPage,
+} from "pdf-lib";
 import { ValidationAppError } from "../../../shared";
 import type { SignatureLocation } from "../types";
 
@@ -10,8 +19,10 @@ import type { SignatureLocation } from "../types";
  * scripted name over a signature rule, printed name · title ·
  * organisation, and an "Electronically signed on …" caption — inside a
  * subtle bordered card with a navy accent edge. Locations are stored
- * top-left origin percentages (see the visual placement editor).
- * PDF-only by design (see ADR 0025 for the Office decision).
+ * top-left origin fractions of the page *as displayed* (see the visual
+ * placement editor): the visible area (CropBox) after /Rotate, which is
+ * what pdf.js shows. pageDisplayFrame maps that onto PDF user space.
+ * Office documents are stamped on their server-made PDF copy (ADR 0025).
  */
 
 const BLOCK_WIDTH = 200;
@@ -56,10 +67,40 @@ function fitLine(
   while (size > 6 && font.widthOfTextAtSize(value, size) > maxWidth) {
     size -= 0.5;
   }
-  while (value.length > 4 && font.widthOfTextAtSize(value, size) > maxWidth) {
-    value = `${value.slice(0, -2)}...`;
+  // Trim the original text and re-append one ellipsis; appending "..." to an
+  // already-truncated value grew the string and never terminated.
+  let keep = text.length;
+  while (keep > 1 && font.widthOfTextAtSize(value, size) > maxWidth) {
+    keep -= 1;
+    value = `${text.slice(0, keep).trimEnd()}...`;
   }
   return { text: value, size };
+}
+
+/**
+ * The page as a viewer displays it: its visible size, and the matrix from
+ * "display space" (origin bottom-left of the visible, upright page, y up)
+ * to the page's user space, so drawing there reads upright on any /Rotate
+ * and lands inside any CropBox.
+ */
+export function pageDisplayFrame(page: PDFPage): {
+  width: number;
+  height: number;
+  matrix: [number, number, number, number, number, number];
+} {
+  const crop = page.getCropBox();
+  const rotation = (((page.getRotation().angle % 360) + 360) % 360) as number;
+  const { x: cx, y: cy, width: cw, height: ch } = crop;
+  switch (rotation) {
+    case 90:
+      return { width: ch, height: cw, matrix: [0, 1, -1, 0, cx + cw, cy] };
+    case 180:
+      return { width: cw, height: ch, matrix: [-1, 0, 0, -1, cx + cw, cy + ch] };
+    case 270:
+      return { width: ch, height: cw, matrix: [0, -1, 1, 0, cx, cy + ch] };
+    default:
+      return { width: cw, height: ch, matrix: [1, 0, 0, 1, cx, cy] };
+  }
 }
 
 export async function stampSignaturePdf(
@@ -93,7 +134,7 @@ export async function stampSignaturePdf(
   const identityLine = identityParts
     ? `${signerName} · ${identityParts}`
     : signerName;
-  const caption = `Electronically signed on ${formatSignedDate(input.signedAt)} · iMS Systems`;
+  const caption = `Electronically signed on ${formatSignedDate(input.signedAt)} · iMS OS`;
 
   for (const location of input.locations) {
     const page = pages[location.page - 1];
@@ -102,7 +143,13 @@ export async function stampSignaturePdf(
         `Signature location page ${location.page} is out of range (document has ${pages.length} page(s))`
       );
     }
-    const { width, height } = page.getSize();
+    // Draw in display space; restored after this block.
+    const frame = pageDisplayFrame(page);
+    const { width, height } = frame;
+    page.pushOperators(
+      pushGraphicsState(),
+      concatTransformationMatrix(...frame.matrix)
+    );
 
     // Location (top-left origin) → PDF coords (bottom-left origin),
     // clamped so the whole block stays on the page.
@@ -172,6 +219,7 @@ export async function stampSignaturePdf(
       font: regularFont,
       color: MUTED,
     });
+    page.pushOperators(popGraphicsState());
   }
 
   const saved = await pdf.save();

@@ -9,6 +9,14 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { FormField } from "@/shared/components/form-field";
+import {
+  AccessPeriodField,
+  accessPeriodToIso,
+  defaultTemporaryAccess,
+  supportsTemporaryAccess,
+  validateAccessPeriod,
+  type AccessPeriodValue,
+} from "@/shared/components/access-period-field";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { notify } from "@/shared/lib/toast";
@@ -47,6 +55,19 @@ export function InviteUserDialog({
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<InvitationRole>("Basic User");
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [accessPeriod, setAccessPeriod] = useState<AccessPeriodValue>(
+    defaultTemporaryAccess
+  );
+  const [accessError, setAccessError] = useState<string | null>(null);
+  const temporaryAccessRole = supportsTemporaryAccess(role);
+
+  function resetForm() {
+    setEmail("");
+    setRole("Basic User");
+    setAccessPeriod(defaultTemporaryAccess());
+    setEmailError(null);
+    setAccessError(null);
+  }
 
   async function handleSubmit() {
     const normalized = email.trim().toLowerCase();
@@ -55,14 +76,24 @@ export function InviteUserDialog({
       return;
     }
     setEmailError(null);
+    const periodError = temporaryAccessRole
+      ? validateAccessPeriod(accessPeriod)
+      : null;
+    if (periodError) {
+      setAccessError(periodError);
+      return;
+    }
+    setAccessError(null);
     try {
       const created = await inviteMutation.mutateAsync({
         email: normalized,
         role,
+        ...(temporaryAccessRole
+          ? { accessExpiresAt: accessPeriodToIso(accessPeriod) }
+          : {}),
       });
       notify.success(`${created.email} is invited to your organisation.`);
-      setEmail("");
-      setRole("Basic User");
+      resetForm();
       onOpenChange(false);
       onInvited?.({ email: created.email, role: created.role });
     } catch (error) {
@@ -120,7 +151,10 @@ export function InviteUserDialog({
               className="ims-select"
               value={role}
               disabled={inviteMutation.isPending}
-              onChange={(event) => setRole(event.target.value as InvitationRole)}
+              onChange={(event) => {
+                setRole(event.target.value as InvitationRole);
+                setAccessError(null);
+              }}
             >
               {INVITATION_ROLES.map((option) => (
                 <option key={option} value={option}>
@@ -129,6 +163,24 @@ export function InviteUserDialog({
               ))}
             </select>
           </FormField>
+
+          {temporaryAccessRole ? (
+            <div
+              className="rounded-lg border border-border bg-surface-muted/40 p-3"
+              data-tour="org.users.invite.access-period"
+            >
+              <AccessPeriodField
+                id="invite-access"
+                value={accessPeriod}
+                disabled={inviteMutation.isPending}
+                error={accessError}
+                onChange={(next) => {
+                  setAccessPeriod(next);
+                  setAccessError(null);
+                }}
+              />
+            </div>
+          ) : null}
         </div>
 
         <DialogFooter>

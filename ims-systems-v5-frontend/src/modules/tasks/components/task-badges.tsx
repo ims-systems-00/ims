@@ -4,6 +4,7 @@ import type {
   TaskPriority,
   TaskStatus,
 } from "../types";
+import { taskDueState } from "../lib/task-due";
 
 const statusTone: Record<
   TaskStatus,
@@ -48,4 +49,15 @@ export function AssigneeAcceptanceBadge({
   return (
     <StatusBadge tone={acceptanceTone[acceptance]}>{acceptance}</StatusBadge>
   );
+}
+
+export function TaskDueBadge({
+  task,
+}: {
+  task: { status: TaskStatus; dueDate?: string | Date | null };
+}) {
+  const state = taskDueState(task);
+  if (state === "overdue") return <StatusBadge tone="destructive">Overdue</StatusBadge>;
+  if (state === "due-this-week") return <StatusBadge tone="warning">Due this week</StatusBadge>;
+  return null;
 }

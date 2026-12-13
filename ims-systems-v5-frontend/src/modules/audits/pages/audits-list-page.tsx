@@ -4,12 +4,13 @@ import { ClipboardCheck, Eye, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { EmptyState } from "@/shared/components/empty-state";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
 import { RowActionsMenu } from "@/shared/components/row-actions-menu";
 import { SearchInput } from "@/shared/components/search-input";
 import { PageHeader } from "@/shared/layout";
 import { isApiClientError } from "@/shared/lib/http/errors";
-import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { useFunctionalUnitsQuery } from "@/modules/functional-units/hooks/use-functional-units";
 import { useUserQuery, useUsersQuery } from "@/modules/users/hooks/use-users";
 import { AuditSheet, type AuditSheetMode } from "../components/audit-sheet";
@@ -28,10 +29,12 @@ import {
   type AuditDisplayStatus,
   type AuditType,
 } from "../types";
-import { formatDate } from "@/shared/lib/format-date";
 import { useSetupSignal } from "@/modules/setup-guide";
 import { PageLoader } from "@/shared/components/ims-loader";
 import { ModuleComplianceStrip } from "@/modules/live-compliance";
+import { useCelebrate } from "@/shared/celebrate";
+import type { ScheduleFilter } from "@/shared/lib/schedule-state";
+import { ScheduleDateCell } from "@/shared/components/schedule-date-cell";
 
 type PendingDelete = { id: string; label: string };
 
@@ -62,12 +65,13 @@ type AuditsListPageProps = {
  * - `?audit=<id>` → view (edit is in-sheet local mode)
  */
 export function AuditsListPage({ auditType }: AuditsListPageProps) {
+  const c = useCelebrate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<AuditDisplayStatus | "">("");
-  const [upcoming, setUpcoming] = useState(false);
+  const [schedule, setSchedule] = useState<ScheduleFilter | "">("");
   const [businessUnitId, setBusinessUnitId] = useState("");
   const [auditorId, setAuditorId] = useState("");
   const [editMode, setEditMode] = useState(false);
@@ -100,14 +104,14 @@ export function AuditsListPage({ auditType }: AuditsListPageProps) {
       pageSize: 10,
       type: auditType,
       search: search || undefined,
-      status: upcoming ? undefined : status || undefined,
-      upcoming: upcoming || undefined,
+      status: schedule ? undefined : status || undefined,
+      schedule: schedule || undefined,
       businessUnitIds: businessUnitId ? [businessUnitId] : undefined,
       auditorIds: auditorId ? [auditorId] : undefined,
       sort: "startDate" as const,
       sortDir: "desc" as const,
     }),
-    [page, auditType, search, status, upcoming, businessUnitId, auditorId]
+    [page, auditType, search, status, schedule, businessUnitId, auditorId]
   );
 
   const listQuery = useAuditsQuery(queryParams);
@@ -115,9 +119,10 @@ export function AuditsListPage({ auditType }: AuditsListPageProps) {
   const unitsQuery = useFunctionalUnitsQuery({ page: 1, pageSize: 100 });
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
   const deleteMutation = useDeleteAuditMutation();
+  const action = useSheetAction();
 
   const hasFilters = Boolean(
-    search || status || upcoming || businessUnitId || auditorId
+    search || status || schedule || businessUnitId || auditorId
   );
 
   function openCreate() {
@@ -147,7 +152,7 @@ export function AuditsListPage({ auditType }: AuditsListPageProps) {
     setSearchInput("");
     setSearch("");
     setStatus("");
-    setUpcoming(false);
+    setSchedule("");
     setBusinessUnitId("");
     setAuditorId("");
     setPage(1);
@@ -155,16 +160,20 @@ export function AuditsListPage({ auditType }: AuditsListPageProps) {
 
   async function confirmDelete() {
     if (!pendingDelete) return;
-    const { id } = pendingDelete;
-    try {
-      await deleteMutation.mutateAsync(id);
-      setPendingDelete(null);
-      notify.success("Audit deleted successfully");
-      if (auditId === id) closeSheet();
-    } catch (error) {
-      setPendingDelete(null);
-      notify.fromError(error, "Unable to delete audit");
-    }
+    const { id, label } = pendingDelete;
+    const row = listQuery.data?.items.find((item) => item.id === id);
+    const result = await action.run("audit.delete", {
+      save: () => deleteMutation.mutateAsync(id),
+      confirmed: true,
+      record: { ref: row?.reference },
+      subtitle: row?.title ?? label,
+      close: () => {
+        setPendingDelete(null);
+        if (auditId === id) closeSheet();
+      },
+      errorMessage: "Unable to delete audit",
+    });
+    if (result.status === "error") setPendingDelete(null);
   }
 
   return (
@@ -184,17 +193,17 @@ export function AuditsListPage({ auditType }: AuditsListPageProps) {
       {statsQuery.isSuccess ? (
         <AuditStatsCards
           stats={statsQuery.data}
-          activeStatus={status}
-          upcoming={upcoming}
-          onSelectStatus={(next) => {
+          metricPrefix={auditType === "Internal" ? "audits" : undefined}
+          active={schedule || status}
+          onSelect={(next) => {
             setPage(1);
-            setStatus(next);
-            setUpcoming(false);
-          }}
-          onSelectUpcoming={(next) => {
-            setPage(1);
-            setUpcoming(next);
-            if (next) setStatus("");
+            if (next === "" || next === "Scheduled" || next === "Completed") {
+              setStatus(next);
+              setSchedule("");
+            } else {
+              setSchedule(next);
+              setStatus("");
+            }
           }}
         />
       ) : null}
@@ -211,7 +220,7 @@ export function AuditsListPage({ auditType }: AuditsListPageProps) {
           className="ims-select ims-field-sm w-auto min-w-[9rem]"
           value={status}
           aria-label="Filter by status"
-          disabled={upcoming}
+          disabled={Boolean(schedule)}
           onChange={(event) => {
             setPage(1);
             setStatus(event.target.value as AuditDisplayStatus | "");
@@ -270,41 +279,52 @@ export function AuditsListPage({ auditType }: AuditsListPageProps) {
       {listQuery.isError ? <ErrorState error={listQuery.error} /> : null}
 
       {listQuery.isSuccess && listQuery.data.total === 0 ? (
-        <EmptyState
-          icon={<ClipboardCheck />}
-          title={
-            hasFilters
-              ? "No audits match your filters"
-              : `No ${auditType.toLowerCase()} audits scheduled yet`
-          }
-          description={
-            hasFilters
-              ? "Try clearing filters or adjusting your search."
-              : "Schedule an audit to start the register."
-          }
-          action={
-            hasFilters ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={clearFilters}
-              >
-                Clear filters
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                data-tour="audits.create"
-                onClick={openCreate}
-              >
-                <Plus />
-                Schedule audit
-              </Button>
-            )
-          }
-        />
+        auditType === "Internal" ? (
+          <ModuleEmptyState
+            module="audits"
+            state={hasFilters ? "no-results" : "first-use"}
+            query={search || undefined}
+            onPrimary={openCreate}
+            primaryTourId="audits.create"
+            onClearFilters={clearFilters}
+          />
+        ) : (
+          <EmptyState
+            icon={<ClipboardCheck />}
+            title={
+              hasFilters
+                ? "No audits match your filters"
+                : `No ${auditType.toLowerCase()} audits scheduled yet`
+            }
+            description={
+              hasFilters
+                ? "Try clearing filters or adjusting your search."
+                : "Schedule an audit to start the register."
+            }
+            action={
+              hasFilters ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={clearFilters}
+                >
+                  Clear filters
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  data-tour="audits.create"
+                  onClick={openCreate}
+                >
+                  <Plus />
+                  Schedule audit
+                </Button>
+              )
+            }
+          />
+        )
       ) : null}
 
       {listQuery.isSuccess && listQuery.data.items.length > 0 ? (
@@ -329,6 +349,7 @@ export function AuditsListPage({ auditType }: AuditsListPageProps) {
               {listQuery.data.items.map((audit) => (
                 <EntityTableRow
                   key={audit.id}
+                  celebrateId={audit.id}
                   onOpen={() => openAudit(audit.id)}
                 >
                   <td className="font-mono text-xs text-muted-foreground">
@@ -350,7 +371,10 @@ export function AuditsListPage({ auditType }: AuditsListPageProps) {
                     <AuditStatusBadge status={audit.displayStatus} />
                   </td>
                   <td className="text-muted-foreground whitespace-nowrap">
-                    {formatDate(audit.startDate)}
+                    <ScheduleDateCell
+                      completed={audit.completed.status}
+                      date={audit.startDate}
+                    />
                   </td>
                   <td>
                     <AuditIntervalBadge interval={audit.interval} />
@@ -429,15 +453,12 @@ export function AuditsListPage({ auditType }: AuditsListPageProps) {
           if (!open) closeSheet();
         }}
         onModeChange={handleModeChange}
-        onCreated={(count) =>
-          notify.success(
-            count > 1
-              ? `${count} audits scheduled successfully`
-              : "Audit scheduled successfully"
-          )
-        }
-        onDeleted={() => notify.success("Audit deleted successfully")}
-        onActionMessage={(message) => notify.success(message)}
+        onCreated={(_count, ids) => {
+          // Runs once the "Audit scheduled" popup closes: stamp the new row.
+          void c.nextFrame().then(() =>
+            c.medium(c.target(ids[0]), { stamp: "Scheduled", points: true, silent: true })
+          );
+        }}
       />
 
       <ConfirmDialog

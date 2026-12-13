@@ -106,6 +106,7 @@ export const createRecordBodySchema = z.object({
   ref: z.string().trim().max(200).optional(),
   fileId: z.string().trim().max(500).nullable().optional(),
   note: z.string().trim().max(2000).optional(),
+  verifierId: z.string().trim().min(1).max(100).nullable().optional(),
 });
 
 export const createSessionBodySchema = z.object({

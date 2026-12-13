@@ -20,6 +20,8 @@ const adviceStateSchema = new Schema(
     lastSeenAt: { type: Date, required: true },
     snoozedUntil: { type: Date, default: null },
     snoozedBy: { type: String, default: null },
+    snoozedAt: { type: Date, default: null },
+    snoozeReason: { type: String, default: null },
     resolvedAt: { type: Date, default: null },
   },
   { timestamps: true }

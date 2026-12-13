@@ -23,7 +23,7 @@ describe("navigation utils", () => {
   });
 
   it("marks organisation branch active for nested module paths", () => {
-    const organisation = navigationSections[0]!.items.find(
+    const organisation = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "organisation"
     )!;
     expect(isNavBranchActive("/functional-units", organisation)).toBe(true);
@@ -41,7 +41,7 @@ describe("navigation utils", () => {
   });
 
   it("includes Users under Organisation navigation", () => {
-    const organisation = navigationSections[0]!.items.find(
+    const organisation = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "organisation"
     )!;
     const users = organisation.children?.find((item) => item.id === "users");
@@ -55,7 +55,7 @@ describe("navigation utils", () => {
   });
 
   it("includes Business Premises under Organisation navigation", () => {
-    const organisation = navigationSections[0]!.items.find(
+    const organisation = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "organisation"
     )!;
     const premises = organisation.children?.find(
@@ -73,7 +73,7 @@ describe("navigation utils", () => {
   });
 
   it("includes Risks as a top-level navigation item", () => {
-    const risks = navigationSections[0]!.items.find(
+    const risks = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "risks"
     )!;
     expect(risks.href).toBe("/risks");
@@ -82,14 +82,14 @@ describe("navigation utils", () => {
       { label: "Dashboard", href: "/" },
       { label: "Risks", href: "/risks" },
     ]);
-    const organisation = navigationSections[0]!.items.find(
+    const organisation = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "organisation"
     )!;
     expect(isNavBranchActive("/risks", organisation)).toBe(false);
   });
 
   it("includes Documents as a top-level navigation branch", () => {
-    const documents = navigationSections[0]!.items.find(
+    const documents = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "documents"
     )!;
     const overview = documents.children?.find(
@@ -115,7 +115,7 @@ describe("navigation utils", () => {
   });
 
   it("includes Tasks as a top-level navigation item", () => {
-    const tasks = navigationSections[0]!.items.find(
+    const tasks = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "tasks"
     )!;
     expect(tasks.href).toBe("/tasks");
@@ -127,7 +127,7 @@ describe("navigation utils", () => {
   });
 
   it("includes Calendar as a top-level navigation item", () => {
-    const calendar = navigationSections[0]!.items.find(
+    const calendar = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "calendar"
     )!;
     expect(calendar.href).toBe("/calendar");
@@ -139,7 +139,7 @@ describe("navigation utils", () => {
   });
 
   it("includes Incidents as a top-level navigation item", () => {
-    const incidents = navigationSections[0]!.items.find(
+    const incidents = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "incidents"
     )!;
     expect(incidents.href).toBe("/incidents");
@@ -151,7 +151,7 @@ describe("navigation utils", () => {
   });
 
   it("includes OFI as a top-level navigation item", () => {
-    const ofi = navigationSections[0]!.items.find((item) => item.id === "ofi")!;
+    const ofi = navigationSections.flatMap((section) => section.items).find((item) => item.id === "ofi")!;
     expect(ofi.href).toBe("/ofi");
     expect(isNavItemActive("/ofi", ofi.href)).toBe(true);
     expect(breadcrumbsForPath("/ofi", navigationSections)).toEqual([
@@ -161,7 +161,7 @@ describe("navigation utils", () => {
   });
 
   it("includes Suppliers as a top-level navigation item", () => {
-    const suppliers = navigationSections[0]!.items.find(
+    const suppliers = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "suppliers"
     )!;
     expect(suppliers.href).toBe("/suppliers");
@@ -173,7 +173,7 @@ describe("navigation utils", () => {
   });
 
   it("includes CRM with Customers and MY CRM children", () => {
-    const crm = navigationSections[0]!.items.find((item) => item.id === "crm")!;
+    const crm = navigationSections.flatMap((section) => section.items).find((item) => item.id === "crm")!;
     expect(isNavBranchActive("/customers", crm)).toBe(true);
     expect(isNavBranchActive("/customers/overview", crm)).toBe(true);
     expect(breadcrumbsForPath("/customers", navigationSections)).toEqual([
@@ -191,7 +191,7 @@ describe("navigation utils", () => {
   });
 
   it("includes Reviews with Schedule and KPI/Objectives", () => {
-    const reviews = navigationSections[0]!.items.find(
+    const reviews = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "reviews"
     )!;
     expect(isNavBranchActive("/kpi-objectives", reviews)).toBe(true);
@@ -206,7 +206,7 @@ describe("navigation utils", () => {
   });
 
   it("includes Audits with Internal and External children", () => {
-    const audits = navigationSections[0]!.items.find(
+    const audits = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "audits"
     )!;
     expect(isNavBranchActive("/audits/internal", audits)).toBe(true);
@@ -228,7 +228,7 @@ describe("navigation utils", () => {
   });
 
   it("marks inventory branch active for asset paths", () => {
-    const inventory = navigationSections[0]!.items.find(
+    const inventory = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "inventory"
     )!;
     expect(isNavBranchActive("/assets/software", inventory)).toBe(true);
@@ -236,7 +236,7 @@ describe("navigation utils", () => {
   });
 
   it("includes Compliance with all toolkit children", () => {
-    const compliance = navigationSections[0]!.items.find(
+    const compliance = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "compliance"
     )!;
     expect(compliance.children?.length).toBeGreaterThan(1);
@@ -271,7 +271,7 @@ describe("navigation utils", () => {
   });
 
   it("includes Live Dashboard as the workspace index route", () => {
-    const dashboard = navigationSections[0]!.items.find(
+    const dashboard = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "dashboard"
     )!;
     expect(dashboard.href).toBe("/");

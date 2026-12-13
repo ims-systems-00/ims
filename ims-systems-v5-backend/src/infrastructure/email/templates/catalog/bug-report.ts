@@ -52,6 +52,6 @@ export function renderBugReportConfirmation(
       `We received your report: “${data.title}”.`,
       "Our team will review it and follow up if we need more detail.",
     ],
-    closing: ["Thank you for helping us improve iMS Systems."],
+    closing: ["Thank you for helping us improve iMS OS."],
   });
 }

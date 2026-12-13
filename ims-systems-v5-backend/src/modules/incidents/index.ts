@@ -46,3 +46,9 @@ export type {
   IncidentListScopePort,
   IncidentListScope,
 } from "./ports";
+export {
+  countIncidents,
+  investigationState,
+  standaloneIncidentClause,
+  type IncidentCounts,
+} from "./lib/incident-counts";

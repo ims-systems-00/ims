@@ -925,7 +925,21 @@ export type ReadinessCheck = {
   tag: string;
 };
 
+/** Nothing can be compliant until roles and competencies are defined. */
+export function isTrainingSetUp(M: TrainingModel): boolean {
+  return (
+    (M.roles || []).length > 0 &&
+    (M.competencies || []).some((c) => !c.archived)
+  );
+}
+
 export function readiness(M: TrainingModel, now?: Date): ReadinessCheck[] {
+  const checks = readinessChecks(M, now);
+  // Without roles/competencies every check passes vacuously — fail them all.
+  return isTrainingSetUp(M) ? checks : checks.map((c) => ({ ...c, ok: false }));
+}
+
+function readinessChecks(M: TrainingModel, now?: Date): ReadinessCheck[] {
   const at = now || todayUtc();
   const ppl = activePeople(M);
   const g = gaps(M, at);
@@ -1213,3 +1227,18 @@ export function assertRsvp(
 }
 
 export type { CreatePersonInput, CreateExternalPersonInput, CreateRoleInput, CreateSessionInput, UpdateSessionInput, SessionOutcome, TrainingAttachment, TrainingInviteLog, TrainingSettings };
+
+/**
+ * R2 (release 4 Dec 2026: "result auto-verified by the person entering it").
+ * A result waits for someone else to verify it: a self-upload (`toVerify`,
+ * not counted until verified) or a result entered without a verifier
+ * (counted, listed as awaiting verification). Older records that carry a
+ * verifier name, and policy acknowledgements, are not waiting.
+ */
+export function needsVerification(
+  r: Pick<TrainingRecord, "toVerify" | "verifiedBy" | "verifiedById" | "acknowledged">
+): boolean {
+  if (r.toVerify) return true;
+  if (r.acknowledged) return false;
+  return !r.verifiedById && !r.verifiedBy?.trim();
+}

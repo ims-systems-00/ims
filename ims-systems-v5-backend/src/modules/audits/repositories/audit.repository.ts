@@ -21,6 +21,11 @@ import {
   type AuditStats,
 } from "../types";
 import { getAuditModel, type AuditDocument } from "./audit.model";
+import {
+  scheduleFilter,
+  startOfUtcDay,
+  summarizeSchedule,
+} from "../../../shared/schedule/schedule-state";
 
 function emptyLifecycle(): LifecycleFlag {
   return { status: false, by: null, on: null };
@@ -171,6 +176,18 @@ export type PersistAuditPatch = {
 };
 
 export type AuditRepository = {
+  /** What is scheduled ahead, inside the caller's list scope. */
+  listUpcoming: (
+    organizationId: string,
+    range: { start: Date; end: Date },
+    scope: AuditListScope
+  ) => Promise<Audit[]>;
+  /** Dated events for the time machine, inside the caller's list scope. */
+  listForTimeline: (
+    organizationId: string,
+    range: { start: Date; end: Date },
+    scope: AuditListScope
+  ) => Promise<Audit[]>;
   create: (
     organizationId: string,
     input: PersistAuditCreate
@@ -195,6 +212,18 @@ export type AuditRepository = {
     patch: PersistAuditPatch
   ) => Promise<Audit | null>;
   softDelete: (organizationId: string, id: string) => Promise<boolean>;
+  /** Counts for the sidebar, inside the caller's list scope. */
+  navFacts: (
+    organizationId: string,
+    scope: AuditListScope,
+    today: Date
+  ) => Promise<{
+    completed: number;
+    overdue: number;
+    needsDate: number;
+    upcoming: number;
+    next: Date | null;
+  }>;
   stats: (
     organizationId: string,
     scope: AuditListScope,
@@ -206,6 +235,33 @@ export function createAuditRepository(): AuditRepository {
   const model = getAuditModel();
 
   return {
+    async listUpcoming(organizationId, range, scope) {
+      const within = { $gte: range.start, $lt: range.end };
+      const filter: Record<string, unknown> = {
+        organizationId,
+        deletedAt: null,
+        "completed.status": { $ne: true },
+        startDate: within,
+      };
+      applyListScope(filter, scope);
+      const docs = await model.find(filter).limit(500).exec();
+      return docs.map((doc) => toDomain(doc));
+    },
+
+    async listForTimeline(organizationId, range, scope) {
+      const within = { $gte: range.start, $lt: range.end };
+      const filter: Record<string, unknown> = {
+        organizationId,
+        deletedAt: null,
+        $or: [
+          { "completed.status": true, "completed.on": within },
+        ],
+      };
+      applyListScope(filter, scope);
+      const docs = await model.find(filter).limit(2000).exec();
+      return docs.map((doc) => toDomain(doc));
+    },
+
     async create(organizationId, input) {
       const created = await model.create({
         organizationId,
@@ -289,12 +345,15 @@ export function createAuditRepository(): AuditRepository {
       const startRange: Record<string, Date> = {};
       if (query.scheduleFrom) startRange.$gte = query.scheduleFrom;
       if (query.scheduleBefore) startRange.$lte = query.scheduleBefore;
-      if (query.upcoming) {
-        startRange.$gte = startRange.$gte ?? new Date();
-        Object.assign(filter, statusFilter("Scheduled"));
-      }
       if (Object.keys(startRange).length > 0) {
         filter.startDate = startRange;
+      }
+      const schedule = query.schedule ?? (query.upcoming ? "upcoming" : undefined);
+      if (schedule) {
+        filter.$and = [
+          ...((filter.$and as unknown[]) ?? []),
+          scheduleFilter(schedule, "startDate", startOfUtcDay()),
+        ];
       }
 
       if (query.search && query.search.length > 0) {
@@ -394,6 +453,33 @@ export function createAuditRepository(): AuditRepository {
       return result.modifiedCount === 1;
     },
 
+    async navFacts(organizationId, scope, today) {
+      const filter: Record<string, unknown> = {
+        organizationId,
+        deletedAt: null,
+      };
+      applyListScope(filter, scope);
+      const docs = await model
+        .find(filter)
+        .select({ completed: 1, startDate: 1 })
+        .lean()
+        .exec();
+      const summary = summarizeSchedule(
+        docs.map((doc) => ({
+          completed: toLifecycle(doc.completed).status,
+          date: doc.startDate,
+        })),
+        today
+      );
+      return {
+        completed: summary.completed,
+        overdue: summary.overdue,
+        needsDate: summary.needsDate,
+        upcoming: summary.upcoming,
+        next: summary.next,
+      };
+    },
+
     async stats(organizationId, scope, type) {
       const filter: Record<string, unknown> = {
         organizationId,
@@ -408,24 +494,24 @@ export function createAuditRepository(): AuditRepository {
         .lean()
         .exec();
 
-      const now = Date.now();
+      const summary = summarizeSchedule(
+        docs.map((doc) => ({
+          completed: toLifecycle(doc.completed).status,
+          date: doc.startDate,
+        })),
+        startOfUtcDay()
+      );
       const result: AuditStats = {
         total: docs.length,
-        scheduled: 0,
-        completed: 0,
-        upcoming: 0,
+        scheduled: summary.scheduled,
+        completed: summary.completed,
+        upcoming: summary.upcoming,
+        overdue: summary.overdue,
+        needsDate: summary.needsDate,
         byType: { Internal: 0, External: 0 },
       };
 
       for (const doc of docs) {
-        const completed = toLifecycle(doc.completed);
-        if (completed.status) result.completed += 1;
-        else {
-          result.scheduled += 1;
-          if (doc.startDate && new Date(doc.startDate).getTime() >= now) {
-            result.upcoming += 1;
-          }
-        }
         const auditType = doc.type as AuditType;
         if (auditType in result.byType) {
           result.byType[auditType] += 1;

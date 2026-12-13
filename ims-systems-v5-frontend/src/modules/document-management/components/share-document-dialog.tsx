@@ -1,3 +1,4 @@
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { useState } from "react";
 import { Loader2, Mail, X } from "lucide-react";
 import {
@@ -15,6 +16,7 @@ import { Textarea } from "@/shared/components/ui/textarea";
 import { notify } from "@/shared/lib/toast";
 import type { DocumentTreeNode } from "../types";
 import { useShareDocumentMutation } from "../hooks/use-document-management";
+import { plural } from "../lib/outcomes";
 
 type ShareDocumentDialogProps = {
   open: boolean;
@@ -36,6 +38,7 @@ export function ShareDocumentDialog({
   node,
 }: ShareDocumentDialogProps) {
   const shareMutation = useShareDocumentMutation(repositoryId);
+  const action = useSheetAction();
   const [emailInput, setEmailInput] = useState("");
   const [emails, setEmails] = useState<string[]>([]);
   const [message, setMessage] = useState("");
@@ -68,24 +71,34 @@ export function ShareDocumentDialog({
       notify.error("Add at least one recipient email");
       return;
     }
-    try {
-      const result = await shareMutation.mutateAsync({
-        nodeId: node.id,
-        emails: all,
-        message: message.trim() || undefined,
-      });
-      notify.success(
-        `Shared with ${result.sharedWith.length} recipient${
-          result.sharedWith.length === 1 ? "" : "s"
-        }`
-      );
-      setEmails([]);
-      setEmailInput("");
-      setMessage("");
-      onOpenChange(false);
-    } catch {
-      notify.error("Could not share this document. Please try again.");
-    }
+    await action.run("document.share", {
+      save: () =>
+        shareMutation.mutateAsync({
+          nodeId: node.id,
+          emails: all,
+          message: message.trim() || undefined,
+        }),
+      record: { title: node.name },
+      fromSaved: (result) => ({
+        count: plural(result.sharedWith.length, "recipient"),
+        who: result.sharedWith.length === 1 ? (result.sharedWith[0] ?? "1 person") + " was" : `${result.sharedWith.length} people were`,
+        expires: new Date(result.expiresAt).toLocaleString("en-GB", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      }),
+      subtitle: node.reference,
+      close: () => {
+        setEmails([]);
+        setEmailInput("");
+        setMessage("");
+        onOpenChange(false);
+      },
+      errorMessage: "Could not share this document. Please try again.",
+    });
   }
 
   return (

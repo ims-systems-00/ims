@@ -29,6 +29,8 @@ export const emailJobDataSchema = z.object({
       "customer-communication",
       "bulk",
       "system",
+      /** Batched notifications; already capped, so always delivered. */
+      "digest",
     ])
     .default("transactional"),
   correlationId: z.string().optional(),

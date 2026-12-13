@@ -1,9 +1,10 @@
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { useState } from "react";
 import { AppSheet } from "@/shared/components/app-sheet";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Button } from "@/shared/components/ui/button";
 import { isApiClientError } from "@/shared/lib/http/errors";
-import { notify } from "@/shared/lib/toast";
+import { formatDate } from "@/shared/lib/format-date";
 import { signalSetupEvent } from "@/modules/setup-guide";
 import {
   useCompleteManagementReviewMutation,
@@ -18,6 +19,7 @@ import type {
 } from "../types";
 import { ReviewDetails, ReviewDetailsLoading } from "./review-details";
 import { ReviewForm, ReviewFormActions } from "./review-form";
+import { useCelebrate } from "@/shared/celebrate";
 
 export type ReviewSheetMode = "create" | "view" | "edit";
 
@@ -29,7 +31,6 @@ type ReviewSheetProps = {
   onModeChange: (mode: ReviewSheetMode) => void;
   onCreated?: (count: number) => void;
   onDeleted?: () => void;
-  onActionMessage?: (message: string) => void;
 };
 
 /**
@@ -43,7 +44,6 @@ export function ReviewSheet({
   onModeChange,
   onCreated,
   onDeleted,
-  onActionMessage,
 }: ReviewSheetProps) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
@@ -55,6 +55,8 @@ export function ReviewSheet({
   const updateMutation = useUpdateManagementReviewMutation(reviewId ?? "");
   const deleteMutation = useDeleteManagementReviewMutation();
   const completeMutation = useCompleteManagementReviewMutation();
+  const c = useCelebrate();
+  const action = useSheetAction();
 
   const review = reviewQuery.data;
   const pending =
@@ -73,46 +75,95 @@ export function ReviewSheet({
   async function handleCreate(
     values: CreateManagementReviewInput | UpdateManagementReviewInput
   ) {
-    const result = await createMutation.mutateAsync(
-      values as CreateManagementReviewInput
-    );
+    const result = await action.run("review.schedule", {
+      save: () => createMutation.mutateAsync(values as CreateManagementReviewInput),
+      fromSaved: (saved) => {
+        const first = saved.items[0];
+        const count = saved.items.length;
+        const people = first?.attendees.length ?? 0;
+        return {
+          ref:
+            count > 1
+              ? `${first?.reference ?? ""} and ${count - 1} more`
+              : first?.reference,
+          repeats: count > 1,
+          interval: first?.interval.toLowerCase(),
+          count,
+          attendees: people
+            ? people === 1
+              ? "1 attendee was"
+              : `${people} attendees were`
+            : undefined,
+          date: first ? formatDate(first.date) : undefined,
+        };
+      },
+      subtitle: (saved) => saved.items[0]?.title,
+      close: () => onOpenChange(false),
+      // The "Scheduled" stamp on the new row plays once the popup closes.
+      afterOutcome: (saved) => onCreated?.(saved.items.length),
+      errorMessage: "Unable to schedule management review",
+    });
+    if (result.status !== "saved") return;
     signalSetupEvent("reviews.scheduled");
-    onCreated?.(result.items.length);
-    onOpenChange(false);
   }
 
   async function handleUpdate(
     values: CreateManagementReviewInput | UpdateManagementReviewInput
   ) {
-    await updateMutation.mutateAsync(values as UpdateManagementReviewInput);
-    notify.success("Management review updated successfully");
-    onModeChange("view");
+    await action.run("review.update", {
+      save: () => updateMutation.mutateAsync(values as UpdateManagementReviewInput),
+      close: () => onModeChange("view"),
+      errorMessage: "Unable to update management review",
+      stay: true,
+    });
   }
 
   async function confirmDelete() {
     if (!reviewId) return;
-    try {
-      await deleteMutation.mutateAsync(reviewId);
-      setDeleteOpen(false);
-      onDeleted?.();
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to delete management review");
-    }
+    const result = await action.run("review.delete", {
+      save: () => deleteMutation.mutateAsync(reviewId),
+      confirmed: true,
+      record: { ref: review?.reference },
+      subtitle: review?.title,
+      close: () => {
+        setDeleteOpen(false);
+        onDeleted?.();
+        onOpenChange(false);
+      },
+      errorMessage: "Unable to delete management review",
+      stay: true,
+    });
+    if (result.status === "error") setDeleteOpen(false);
   }
 
   async function confirmComplete() {
     if (!reviewId) return;
-    try {
-      await completeMutation.mutateAsync(reviewId);
-      setCompleteOpen(false);
-      const message = "Management review marked as completed";
-      onActionMessage?.(message);
-      if (!onActionMessage) notify.success(message);
-      onModeChange("view");
-    } catch (error) {
-      notify.fromError(error, "Unable to complete management review");
-    }
+    // The ConfirmDialog has already asked.
+    const result = await action.run("review.complete", {
+      save: () => completeMutation.mutateAsync(reviewId),
+      confirmed: true,
+      fromSaved: (done) => {
+        const files = done.minutes.length;
+        return {
+          ref: done.reference,
+          inputsReady: done.inputs.length ? done.inputs.filter((i) => i.ready).length : undefined,
+          inputsTotal: done.inputs.length || undefined,
+          minutesFiles: files ? (files === 1 ? "1 file" : `${files} files`) : undefined,
+          noMinutes: files === 0,
+        };
+      },
+      subtitle: (done) => done.title,
+      close: () => {
+        setCompleteOpen(false);
+        onOpenChange(false);
+      },
+      // After the popup: the list row glows with a "Completed" stamp and the points fly.
+      afterOutcome: (done) =>
+        c.medium(c.target(done.id), { stamp: "Completed", points: true }),
+      errorMessage: "Unable to complete management review",
+      stay: true,
+    });
+    if (result.status === "error") setCompleteOpen(false);
   }
 
   const title =
@@ -270,7 +321,8 @@ export function ReviewSheet({
         title="Complete this management review?"
         description="This management review will be completed and become read-only."
         confirmLabel="Mark completed"
-        pending={completeMutation.isPending}
+        tone="default"
+        pending={completeMutation.isPending || action.pending}
         onConfirm={() => void confirmComplete()}
       />
     </>

@@ -55,6 +55,8 @@ export type IncidentModuleStats = {
   total: number;
   open: number;
   escalated: number;
+  /** open + escalated (sent by newer APIs). */
+  unresolved?: number;
   resolved: number;
   byPriority: { P1: number; P2: number; P3: number; P4: number };
 };

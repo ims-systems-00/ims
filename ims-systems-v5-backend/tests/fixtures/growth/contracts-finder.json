@@ -1,0 +1,304 @@
+{
+ "releases": [
+  {
+   "ocid": "ocds-b5fd17-c9ee6c79-f977-4e2f-abae-dbb0d5adc1a4",
+   "id": "7e327ed7-0e06-49db-b197-a2a46073f209-922652",
+   "language": "en",
+   "date": "2026-11-27T09:42:43Z",
+   "tag": [
+    "tender"
+   ],
+   "initiationType": "tender",
+   "tender": {
+    "id": "PFRU2-2025-869",
+    "title": "Procurement of Individual First Aid Kits and Pre-Hospital Emergency Medical Supplies",
+    "description": "Partnership Fund for a Resilient Ukraine Phase 2 (PFRU-2) is a multi-year, multi-donor-funded programme managed by the UK's Foreign, Commonwealth and Development Office.\r\nAs part of its project activities, PFRU-2 is seeking an organization to supply the Individual First Aid Kits and Pre-Hospital Emergency Medical Supplies.\r\n\r\nPlease note the following important tender provisions:\r\n\u2022\tthe deadline for submitting proposals is December 11, 2026, at 15:00 Kyiv time;\r\n\u2022\tall questions regarding the tender conditions must be submitted no later than December 04, 2026, at 18:00 Kyiv time;\r\n\u2022\tPrice proposals must be submitted either in Ukrainian or English;\r\n\u2022\tAll tender-related communication must be conducted exclusively in writing via email at [email];\r\n\u2022\tThe PFRU-2 project is exempt from taxes, fees, and VAT in the partner country. Therefore, PFRU-2 will make payments for services excluding VAT;\r\n\u2022\tEmail for submitting proposals: [email];\r\n\u2022\tWhen sending proposals or inquiries via email, it is mandatory to include the tender number PFRU2-2025-869 in the email subject line.\r\n\r\nProposal Submission Instructions:\r\n\r\nITT_PFRU2-2025-869 - review the tender conditions;\r\nVolume 3_Terms of Reference - complete the document \uf0e0 sign the original scan/convert to PDF and sign electronically \uf0e0 submit the completed Excel file and the signed document as part of the proposal.\r\nAnnex 1 - complete either the English or Ukrainian version and sign the original and scan/convert to PDF and sign electronically and include it in the proposal submission.\r\n\r\nRegistration documents that follow the laws of your country must be part of the proposal.",
+    "datePublished": "2026-11-27T09:42:43Z",
+    "status": "active",
+    "classification": {
+     "scheme": "CPV",
+     "id": "33140000",
+     "description": "Medical consumables"
+    },
+    "items": [
+     {
+      "id": "1",
+      "deliveryAddresses": [
+       {
+        "countryName": "Ukraine"
+       }
+      ]
+     }
+    ],
+    "value": {
+     "amount": 1,
+     "currency": "GBP"
+    },
+    "procurementMethod": "open",
+    "procurementMethodDetails": "Open procedure (above threshold)",
+    "tenderPeriod": {
+     "endDate": "2026-12-11T15:00:00Z"
+    },
+    "contractPeriod": {
+     "startDate": "2027-01-10T19:00:00Z",
+     "endDate": "2028-01-11T18:59:59Z"
+    },
+    "suitability": {
+     "sme": true,
+     "vcse": false
+    },
+    "mainProcurementCategory": "goods",
+    "documents": [
+     {
+      "id": "1",
+      "documentType": "tenderNotice",
+      "description": "Opportunity notice on Contracts Finder",
+      "url": "https://www.contractsfinder.service.gov.uk/Notice/7e327ed7-0e06-49db-b197-a2a46073f209",
+      "datePublished": "2026-11-27T09:42:43Z",
+      "format": "text/html",
+      "language": "en"
+     },
+     {
+      "id": "2",
+      "documentType": "eligibilityCriteria",
+      "url": "https://www.contractsfinder.service.gov.uk/Notice/Attachment/07953e66-a290-4887-b50a-4ff8104481ef",
+      "format": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+     },
+     {
+      "id": "3",
+      "documentType": "tenderNotice",
+      "url": "https://www.contractsfinder.service.gov.uk/Notice/Attachment/1dcc3ce7-9a84-4344-87de-1fa797d4a632",
+      "format": "application/pdf"
+     },
+     {
+      "id": "4",
+      "documentType": "procurementPlan",
+      "url": "https://www.contractsfinder.service.gov.uk/Notice/Attachment/0e5129a4-b8f6-4617-8725-8a656c428675",
+      "format": "application/zip"
+     },
+     {
+      "id": "5",
+      "documentType": "biddingDocuments",
+      "url": "https://www.contractsfinder.service.gov.uk/Notice/Attachment/3d3b6b45-0bf8-4b88-89e0-5d59bce1fbf9",
+      "format": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+     }
+    ]
+   },
+   "relatedProcesses": [
+    {
+     "id": "1",
+     "relationship": [
+      "parent"
+     ]
+    }
+   ],
+   "buyer": {
+    "id": "GB-SRS-sid4gov.cabinetoffice.gov.uk/kg2DT6UE",
+    "name": "Chemonics International, Inc."
+   }
+  },
+  {
+   "ocid": "ocds-b5fd17-14fc7414-746c-4304-ac75-56b410a4151c",
+   "id": "a45d9777-4ba5-4315-9a6e-99fb32b5b715-922633",
+   "language": "en",
+   "date": "2026-11-27T09:12:14Z",
+   "tag": [
+    "tender"
+   ],
+   "initiationType": "tender",
+   "tender": {
+    "id": "PFRU2-2025-866",
+    "title": "Procurement of Pipes and Fittings for the Installation and Repair of Water Supply and Firefighting Systems",
+    "description": "Partnership Fund for a Resilient Ukraine Phase 2 (PFRU-2) is a multi-year, multi-donor-funded programme managed by the UK's Foreign, Commonwealth and Development Office.\r\nAs part of its project activities, PFRU-2 is seeking an organization to supply the Pipes and Fittings for the Installation and Repair of Water Supply and Firefighting Systems.\r\n\r\nPlease note the following important tender provisions:\r\n\u2022\tthe deadline for submitting proposals is December 15, 2026, at 15:00 Kyiv time;\r\n\u2022\tall questions regarding the tender conditions must be submitted no later than December 07, 2026, at 18:00 Kyiv time;\r\n\u2022\tPrice proposals must be submitted either in Ukrainian or English;\r\n\u2022\tAll tender-related communication must be conducted exclusively in writing via email at [email];\r\n\u2022\tThe PFRU-2 project is exempt from taxes, fees, and VAT in the partner country. Therefore, PFRU-2 will make payments for services excluding VAT;\r\n\u2022\tEmail for submitting proposals: [email];\r\n\u2022\tWhen sending proposals or inquiries via email, it is mandatory to include the tender number PFRU2-2025-866 in the email subject line.\r\n\r\nProposal Submission Instructions:\r\n\r\nITT_PFRU2-2025-866 - review the tender conditions;\r\nVolume 3_Terms of Reference - complete the document \uf0e0 sign the original scan/convert to PDF and sign electronically \uf0e0 submit the completed Excel file and the signed document as part of the proposal.\r\nAnnex 1 - complete either the English or Ukrainian version and sign the original and scan/convert to PDF and sign electronically and include it in the proposal submission.\r\n\r\nRegistration documents that follow the laws of your country must be part of the proposal.",
+    "datePublished": "2026-11-27T09:12:14Z",
+    "status": "active",
+    "classification": {
+     "scheme": "CPV",
+     "id": "44163000",
+     "description": "Pipes and fittings"
+    },
+    "additionalClassifications": [
+     {
+      "scheme": "CPV",
+      "id": "44482200",
+      "description": "Fire hydrants"
+     }
+    ],
+    "items": [
+     {
+      "id": "1",
+      "deliveryAddresses": [
+       {
+        "countryName": "Ukraine"
+       }
+      ]
+     }
+    ],
+    "value": {
+     "amount": 1,
+     "currency": "GBP"
+    },
+    "procurementMethod": "open",
+    "procurementMethodDetails": "Open procedure (above threshold)",
+    "tenderPeriod": {
+     "endDate": "2026-12-15T15:00:00Z"
+    },
+    "contractPeriod": {
+     "startDate": "2027-01-14T19:00:00Z",
+     "endDate": "2028-01-15T18:59:59Z"
+    },
+    "suitability": {
+     "sme": true,
+     "vcse": false
+    },
+    "mainProcurementCategory": "goods",
+    "documents": [
+     {
+      "id": "1",
+      "documentType": "tenderNotice",
+      "description": "Opportunity notice on Contracts Finder",
+      "url": "https://www.contractsfinder.service.gov.uk/Notice/a45d9777-4ba5-4315-9a6e-99fb32b5b715",
+      "datePublished": "2026-11-27T09:12:14Z",
+      "format": "text/html",
+      "language": "en"
+     },
+     {
+      "id": "2",
+      "documentType": "eligibilityCriteria",
+      "url": "https://www.contractsfinder.service.gov.uk/Notice/Attachment/7f59eeb6-5c58-440f-99f6-84d95812bce1",
+      "format": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+     },
+     {
+      "id": "3",
+      "documentType": "tenderNotice",
+      "url": "https://www.contractsfinder.service.gov.uk/Notice/Attachment/cc06f504-b13f-41e3-819d-b903ae36acce",
+      "format": "application/pdf"
+     },
+     {
+      "id": "4",
+      "documentType": "procurementPlan",
+      "url": "https://www.contractsfinder.service.gov.uk/Notice/Attachment/1d2c71fb-903d-4914-86b1-efbdbc969fd9",
+      "format": "application/zip"
+     },
+     {
+      "id": "5",
+      "documentType": "biddingDocuments",
+      "url": "https://www.contractsfinder.service.gov.uk/Notice/Attachment/0f4f053f-c049-46b5-81ed-42267cd0eb22",
+      "format": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+     }
+    ]
+   },
+   "relatedProcesses": [
+    {
+     "id": "1",
+     "relationship": [
+      "parent"
+     ]
+    }
+   ],
+   "buyer": {
+    "id": "GB-SRS-sid4gov.cabinetoffice.gov.uk/kg2DT6UE",
+    "name": "Chemonics International, Inc."
+   }
+  },
+  {
+   "ocid": "ocds-b5fd17-0bf07cfb-754d-41ad-acd7-5cb09fa3d792",
+   "id": "da4dff76-b800-40aa-bdb4-fef94897cd49-922564",
+   "language": "en",
+   "date": "2026-11-27T11:20:20Z",
+   "tag": [
+    "tenderAmendment"
+   ],
+   "initiationType": "tender",
+   "tender": {
+    "id": "BIP1088390058",
+    "title": "GB-Colchester: 0488-PA - Natural History Museum Tower Repairs and Re-Roof",
+    "description": "NOTE: This notice was updated on 27 November 2026 for the following reason: Details of how to access the tender documents were omitted.  To obtain the tender documents for this opportunity, register or log on to www.delta-esourcing.com and the use the access code: 2QQM95PQ33.(Colchester City Council, acting as Contract Administrator (the Council), wishes to commission a contractor to complete repairs to flint fa\u00e7ade tower and replacement roof coverings to the Natural History Museum, High Street, Colchester, Essex, CO1 1DN, which is a GRADE II listed building.\r\n      \r\n      Site visits will occur by prior agreement only during normal working hours through the Contract Administrator.  No site visits will be available between 7th to 18th December 2026.\r\n      \r\n      Full details of our requirements can be obtained in the associated supporting tender documents.)\r\n\r\nAdditional information: The contracting authority considers that this contract may be suitable for economic operators that are small or medium enterprises (SMEs). However, any selection of tenderers will be based solely on the criteria set out for the procurement.\r\n        \r\n        The contract start date and duration is anticipated and tenderers can confirm actual achievable contract commencement and duration within the Bidder Response document.",
+    "datePublished": "2026-11-27T11:20:16Z",
+    "status": "active",
+    "classification": {
+     "scheme": "CPV",
+     "id": "45261910",
+     "description": "Roof repair"
+    },
+    "additionalClassifications": [
+     {
+      "scheme": "CPV",
+      "id": "45261900",
+      "description": "Roof repair and maintenance work"
+     },
+     {
+      "scheme": "CPV",
+      "id": "45210000",
+      "description": "Building construction work"
+     },
+     {
+      "scheme": "CPV",
+      "id": "92520000",
+      "description": "Museum services and preservation services of historical sites and buildings"
+     },
+     {
+      "scheme": "CPV",
+      "id": "45212350",
+      "description": "Buildings of particular historical or architectural interest"
+     }
+    ],
+    "items": [
+     {
+      "id": "1",
+      "deliveryAddresses": [
+       {
+        "region": "East of England",
+        "countryName": "United Kingdom"
+       }
+      ]
+     }
+    ],
+    "minValue": {
+     "amount": 500000,
+     "currency": "GBP"
+    },
+    "value": {
+     "amount": 1000000,
+     "currency": "GBP"
+    },
+    "procurementMethod": "open",
+    "procurementMethodDetails": "Open procedure",
+    "tenderPeriod": {
+     "endDate": "2027-01-15T12:00:00Z"
+    },
+    "contractPeriod": {
+     "startDate": "2027-03-08T00:00:00Z",
+     "endDate": "2027-06-25T23:59:59+01:00"
+    },
+    "suitability": {
+     "sme": true,
+     "vcse": true
+    },
+    "mainProcurementCategory": "works",
+    "documents": [
+     {
+      "id": "1",
+      "documentType": "tenderNotice",
+      "description": "Opportunity notice on Contracts Finder",
+      "url": "https://www.contractsfinder.service.gov.uk/Notice/da4dff76-b800-40aa-bdb4-fef94897cd49",
+      "datePublished": "2026-11-27T11:20:16Z",
+      "dateModified": "2026-11-27T11:20:20Z",
+      "format": "text/html",
+      "language": "en"
+     },
+     {
+      "id": "3",
+      "documentType": "Link",
+      "description": "Please follow this link to view the notice.",
+      "url": "https://www.delta-esourcing.com/delta/respondToList.html?noticeId=1088390058"
+     }
+    ]
+   },
+   "buyer": {
+    "id": "GB-CFS-232137",
+    "name": "Colchester City Council"
+   }
+  }
+ ]
+}

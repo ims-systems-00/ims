@@ -308,6 +308,13 @@ describe("training-rules", () => {
     expect(readiness(m, now).every((r) => r.ok)).toBe(true);
   });
 
+  it("readiness fails every check until roles and competencies exist", () => {
+    const noRoles = { ...model(), roles: [] };
+    expect(readiness(noRoles, now).some((r) => r.ok)).toBe(false);
+    const noComps = { ...model(), competencies: [] };
+    expect(readiness(noComps, now).some((r) => r.ok)).toBe(false);
+  });
+
   it("remindersDue returns items with a kind", () => {
     const m = model();
     m.records.push(rec("a", "ig", "2025-12-15"));

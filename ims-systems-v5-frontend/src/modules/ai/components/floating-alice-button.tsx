@@ -1,6 +1,8 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import aliceIcon from "@/assets/images/Type=Icon Dark BG.png";
+import { useIsDesktop } from "@/shared/layout/use-is-desktop";
+import { useSheetOpen } from "@/shared/layout/use-sheet-open";
 import { cn } from "@/shared/lib/utils";
 import { signalSetupEvent } from "@/modules/setup-guide";
 import { useAliceChatStore } from "../store/use-alice-chat-store";
@@ -19,7 +21,8 @@ type FloatingAliceButtonProps = {
 const DRAG_THRESHOLD_PX = 6;
 
 /**
- * Draggable FAB that opens the general org-wide Alice chat.
+ * Draggable FAB that opens the general org-wide Alice chat. Mobile only (the
+ * sidebar orb replaces it on desktop) and hidden while any sheet is open.
  */
 export function FloatingAliceButton({ className }: FloatingAliceButtonProps) {
   const surface = useAliceChatStore((s) => s.surface);
@@ -97,7 +100,11 @@ export function FloatingAliceButton({ className }: FloatingAliceButtonProps) {
     }
   }
 
-  if (typeof document === "undefined") return null;
+  const isDesktop = useIsDesktop();
+  const sheetOpen = useSheetOpen();
+
+  // Never show the FAB over an open slide-over sheet; desktop uses the sidebar orb.
+  if (typeof document === "undefined" || isDesktop || sheetOpen) return null;
 
   return createPortal(
     <button
@@ -125,7 +132,7 @@ export function FloatingAliceButton({ className }: FloatingAliceButtonProps) {
         bottom: "auto",
       }}
       data-alice-float="fab"
-      data-tour="alice.fab"
+      data-tour={isDesktop ? undefined : "alice.fab"}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endPointer}

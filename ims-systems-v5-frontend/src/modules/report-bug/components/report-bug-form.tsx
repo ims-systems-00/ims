@@ -91,7 +91,7 @@ export function ReportBugForm({
           className="ims-field"
           value={title}
           disabled={pending}
-          placeholder="Short summary of the issue"
+          placeholder="What is it about?"
           onChange={(event) => setTitle(event.target.value)}
         />
       </FormField>
@@ -101,21 +101,21 @@ export function ReportBugForm({
         htmlFor="report-bug-description"
         required
         error={fieldErrors.description}
-        description="Include steps to reproduce, expected behaviour, and what actually happened."
+        description="Tell us as much as you can. For a problem, include the steps to reproduce it, what you expected, and what actually happened."
       >
         <Textarea
           id="report-bug-description"
           className="min-h-40"
           value={description}
           disabled={pending}
-          placeholder="Describe what happened…"
+          placeholder="How can we help?"
           onChange={(event) => setDescription(event.target.value)}
         />
       </FormField>
 
       <div className="flex justify-end pt-1">
         <Button type="submit" disabled={pending}>
-          {pending ? "Submitting…" : "Submit report"}
+          {pending ? "Sending…" : "Send message"}
         </Button>
       </div>
     </form>

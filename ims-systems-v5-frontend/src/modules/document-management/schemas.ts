@@ -5,6 +5,7 @@ import {
   DOCUMENT_REVIEW_INTERVALS,
   DOCUMENT_APPLICABLE_MODULES,
   DOCUMENT_COMPLIANCE_TOOLS,
+  purposeRequiresApproval,
 } from "./types";
 
 export const createRepositoryFormSchema = z
@@ -63,6 +64,14 @@ export const uploadDocumentFormSchema = z
         code: "custom",
         path: ["complianceTools"],
         message: "Select at least one compliance standard",
+      });
+    }
+    if (purposeRequiresApproval(value.purpose) && !value.requireAuthorisation) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["authoriserId"],
+        message:
+          "Policies, procedures, processes and legal documents need an authoriser before they are published",
       });
     }
     if (value.requireAuthorisation && !value.authoriserId.trim()) {

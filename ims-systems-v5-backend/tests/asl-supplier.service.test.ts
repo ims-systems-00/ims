@@ -12,6 +12,7 @@ import type {
 import type { AslSettingsRepository } from "../src/modules/supplier/repositories/asl-settings.repository";
 import type { AslSupplierRepository } from "../src/modules/supplier/repositories/asl-supplier.repository";
 import { createAslSupplierService } from "../src/modules/supplier/services/asl-supplier.service";
+import { addDays, startOfToday, toIsoDate } from "../src/modules/supplier/lib/asl-rules";
 import { signUploadToken } from "../src/modules/supplier/lib/tokens";
 import {
   DEFAULT_ASL_CRITERIA,
@@ -19,6 +20,13 @@ import {
   type AslSettings,
   type AslSupplier,
 } from "../src/modules/supplier/types";
+
+// No Mongo here: the real lookup would wait 10s per call before falling back.
+vi.mock("../src/modules/organisation/adapters/email-branding.adapter", () => ({
+  createOrganisationEmailBrandingResolver: () => async () => {
+    throw new Error("no database");
+  },
+}));
 
 const TOKEN_SECRET = "test-asl-secret";
 const ORG = DEV_STUB_IDENTITY.organizationId!;
@@ -165,6 +173,41 @@ describe("AslSupplierService", () => {
     });
   });
 
+  it("daily chase emails once per expired document and nothing else", async () => {
+    const iso = (days: number) =>
+      toIsoDate(addDays(startOfToday(), days));
+    const doc = { id: "d", type: "Insurance (PL/EL)", ref: "R", req: true };
+    (suppliers as { listAllLive?: unknown }).listAllLive = async () => [...store.values()];
+    const notifyOrgUsers = vi.fn(async () => undefined);
+    (notifications as { notifyOrgUsers?: unknown }).notifyOrgUsers = notifyOrgUsers;
+    const run = async (exp: string, chased: string | null, over = {}) => {
+      vi.mocked(email.send).mockClear();
+      const row = makeSupplier({ docs: [{ ...doc, exp, chased }], ...over });
+      store.set(row.id, row);
+      await service.runDailyChase(ORG);
+      await service.runDailyChase(ORG);
+      return vi.mocked(email.send).mock.calls;
+    };
+
+    expect(await run(iso(10), null)).toHaveLength(0); // expiring soon
+    expect(await run(iso(400), null, { crit: "Critical", docs: [] })).toHaveLength(0); // missing
+    expect(await run(iso(400), null, { status: "Approved", evalDue: iso(0) })).toHaveLength(0);
+    expect(notifyOrgUsers).toHaveBeenCalledTimes(1); // evaluation due stays in-app
+
+    expect(await run(iso(-60), iso(-40))).toHaveLength(0); // chased since expiry
+    const sent = await run(iso(-3), iso(-20)); // chased only before expiry
+    expect(sent).toHaveLength(1);
+    expect(sent[0]![0]).toMatchObject({ automated: true, to: ["jane@acme.example"] });
+    expect(sent[0]![0].html).not.toContain("not yet received");
+
+    // First day after expiry, in local time: still exactly one email.
+    const y = addDays(startOfToday(), -1);
+    const yesterday = [y.getFullYear(), y.getMonth() + 1, y.getDate()]
+      .map((n) => String(n).padStart(2, "0"))
+      .join("-");
+    expect(await run(yesterday, null)).toHaveLength(1);
+  });
+
   it("creates prospective then approves on strong evaluation", async () => {
     const created = await service.create(DEV_STUB_IDENTITY, {
       name: "Acme Materials",
@@ -190,6 +233,10 @@ describe("AslSupplierService", () => {
     expect(approved.status).toBe("Approved");
     expect(approved.appby).toBeTruthy();
     expect(approved.appon).toBeTruthy();
+    // L10: the next evaluation date is set, not left blank.
+    const evalDate = approved.evals.at(-1)!.date;
+    expect(approved.evalDue).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(approved.evalDue! > evalDate).toBe(true);
     expect(approved.evals[0]?.score).toBe(4);
   });
 

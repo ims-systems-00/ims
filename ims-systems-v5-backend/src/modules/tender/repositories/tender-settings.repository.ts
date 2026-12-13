@@ -34,6 +34,7 @@ function toFacts(raw: unknown): TenderFacts {
 function toDomain(doc: TenderSettingsDocument): TenderSettingsRecord {
   return {
     organizationId: doc.organizationId,
+    v2: Boolean((doc as { v2?: boolean }).v2),
     reviewMonths: doc.reviewMonths ?? DEFAULT_SETTINGS.reviewMonths,
     approvers: [...(doc.approvers ?? [])],
     tone: doc.tone ?? DEFAULT_SETTINGS.tone,
@@ -81,6 +82,7 @@ export function createTenderSettingsRepository() {
         { organizationId },
         {
           $set: {
+            v2: input.v2 ?? current.v2 ?? false,
             reviewMonths: input.reviewMonths ?? current.reviewMonths,
             approvers: input.approvers ?? current.approvers,
             tone: input.tone ?? current.tone,

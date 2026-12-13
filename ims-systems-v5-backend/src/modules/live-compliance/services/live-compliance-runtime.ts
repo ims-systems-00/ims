@@ -19,7 +19,6 @@ import type { LiveComplianceService } from "./live-compliance.service";
 
 export const DEFAULT_DEBOUNCE_MS = 2_000;
 export const DEFAULT_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
-export const DEFAULT_DIGEST_HOUR = 8;
 const FIRST_SWEEP_DELAY_MS = 30_000;
 
 type Logger = {
@@ -33,12 +32,12 @@ export type LiveComplianceRuntimeDeps = {
   repository: LiveComplianceRepository;
   notifier?: LiveComplianceNotifier;
   bus?: EventBus;
+  /** Watched modules whose writes cannot affect clause health. */
+  ignoreModules?: readonly string[];
   /** Organisations with any live standard provisioned. */
   listOrganizationIds: () => Promise<string[]>;
   debounceMs?: number;
   sweepIntervalMs?: number;
-  digestHour?: number;
-  now?: () => Date;
   logger?: Logger;
 };
 
@@ -47,8 +46,6 @@ export type LiveComplianceRuntime = ReturnType<typeof createLiveComplianceRuntim
 export function createLiveComplianceRuntime(deps: LiveComplianceRuntimeDeps) {
   const debounceMs = deps.debounceMs ?? DEFAULT_DEBOUNCE_MS;
   const sweepIntervalMs = deps.sweepIntervalMs ?? DEFAULT_SWEEP_INTERVAL_MS;
-  const digestHour = deps.digestHour ?? DEFAULT_DIGEST_HOUR;
-  const now = deps.now ?? (() => new Date());
   const pending = new Map<string, ReturnType<typeof setTimeout>>();
   let detach: (() => void) | null = null;
   let interval: ReturnType<typeof setInterval> | null = null;
@@ -79,29 +76,12 @@ export function createLiveComplianceRuntime(deps: LiveComplianceRuntimeDeps) {
     );
   }
 
-  async function maybeSendDigest(organizationId: string, at: Date): Promise<void> {
-    if (!deps.notifier || at.getHours() < digestHour) return;
-    const day = isoDay(at);
-    if (!(await deps.repository.claimDigest(organizationId, day))) return;
-    const open = await deps.service.openAdviceForOrganization(organizationId);
-    const { emails } = await deps.notifier.sendDigest({
-      organizationId,
-      day,
-      advice: open.advice,
-      clauseOwners: open.clauseOwners,
-    });
-    if (emails) {
-      deps.logger?.info({ organizationId, emails }, "Live compliance digest sent");
-    }
-  }
-
   async function sweep(): Promise<{ organisations: number; failed: number }> {
     let failed = 0;
     const organizationIds = await deps.listOrganizationIds();
     for (const organizationId of organizationIds) {
       try {
         await deps.service.recalc(organizationId, "schedule");
-        await maybeSendDigest(organizationId, now());
       } catch (err) {
         failed += 1;
         deps.logger?.error({ err, organizationId }, "Live compliance sweep failed");
@@ -114,7 +94,9 @@ export function createLiveComplianceRuntime(deps: LiveComplianceRuntimeDeps) {
     /** Subscribe to record changes (idempotent). */
     attach(): void {
       if (detach || !deps.bus) return;
-      detach = deps.bus.on("record.changed", (event) => schedule(event.organizationId));
+      detach = deps.bus.on("record.changed", (event) => {
+        if (!deps.ignoreModules?.includes(event.module)) schedule(event.organizationId);
+      });
     },
 
     sweep,
@@ -136,7 +118,7 @@ export function createLiveComplianceRuntime(deps: LiveComplianceRuntimeDeps) {
       if (interval) return;
       firstSweep = setTimeout(() => void sweep(), FIRST_SWEEP_DELAY_MS);
       interval = setInterval(() => void sweep(), sweepIntervalMs);
-      deps.logger?.info({ sweepIntervalMs, digestHour }, "Live compliance schedule started");
+      deps.logger?.info({ sweepIntervalMs }, "Live compliance schedule started");
     },
 
     stop(): void {

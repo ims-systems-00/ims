@@ -13,6 +13,11 @@ import {
 } from "../hooks/use-users";
 import type { OrgMembershipView, User } from "../types";
 import { EditProfileSheet } from "./edit-profile-sheet";
+import { ManageAccessPeriodSheet } from "./manage-access-period-sheet";
+import {
+  accessExpiryState,
+  supportsTemporaryAccess,
+} from "@/shared/components/access-period-field";
 import { ManageEmploymentSheet } from "./manage-employment-sheet";
 import { UserAvatar } from "./user-avatar";
 import { UserBusinessUnitsCard } from "./user-business-units-card";
@@ -122,6 +127,13 @@ export function UserDetailsView({
 }) {
   const [editOpen, setEditOpen] = useState(false);
   const [employmentOpen, setEmploymentOpen] = useState(false);
+  const [accessOpen, setAccessOpen] = useState(false);
+  const sessionProfileId = useSessionProfileUserId();
+  const temporaryAccess =
+    membership != null && supportsTemporaryAccess(membership.role);
+  const canManageAccess =
+    temporaryAccess && Boolean(sessionProfileId) && sessionProfileId !== user.id;
+  const accessState = accessExpiryState(membership?.accessExpiresAt);
   const groupIds = membership?.groupIds ?? [];
   const profileImageUrl = useProfileImageUrl(user);
   const profileImageMutation = useUpdateProfileImageMutation(user.id);
@@ -322,6 +334,59 @@ export function UserDetailsView({
           )}
         </ProfileCard>
 
+        {temporaryAccess && membership ? (
+          <ProfileCard
+            title="Organisation access"
+            action={
+              canManageAccess ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setAccessOpen(true)}
+                >
+                  Manage access
+                </Button>
+              ) : null
+            }
+          >
+            <dl className="ims-detail-grid">
+              <DetailItem
+                label="Access type"
+                value={
+                  <StatusBadge
+                    tone={
+                      accessState === "ended"
+                        ? "destructive"
+                        : accessState === "ending-soon"
+                          ? "warning"
+                          : accessState === "permanent"
+                            ? "neutral"
+                            : "info"
+                    }
+                  >
+                    {accessState === "permanent"
+                      ? "Permanent"
+                      : accessState === "ended"
+                        ? "Ended"
+                        : accessState === "ending-soon"
+                          ? "Ending soon"
+                          : "Temporary"}
+                  </StatusBadge>
+                }
+              />
+              <DetailItem
+                label={accessState === "ended" ? "Access ended" : "Access until"}
+                value={
+                  membership.accessExpiresAt
+                    ? formatDateTime(membership.accessExpiresAt)
+                    : "No end date"
+                }
+              />
+            </dl>
+          </ProfileCard>
+        ) : null}
+
         <UserBusinessUnitsCard groupIds={groupIds} />
 
         <ProfileCard title="Account">
@@ -357,6 +422,15 @@ export function UserDetailsView({
           open={editOpen}
           user={user}
           onOpenChange={setEditOpen}
+        />
+      ) : null}
+      {membership && canManageAccess && accessOpen ? (
+        <ManageAccessPeriodSheet
+          open={accessOpen}
+          userId={user.id}
+          userName={user.name}
+          membership={membership}
+          onOpenChange={setAccessOpen}
         />
       ) : null}
       {membership && employmentOpen ? (

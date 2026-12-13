@@ -348,7 +348,7 @@ describe("TasksListPage", () => {
 
 describe("Tasks navigation", () => {
   it("is listed as a top-level workspace item", () => {
-    const tasks = navigationSections[0]!.items.find(
+    const tasks = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "tasks"
     );
     expect(tasks?.href).toBe("/tasks");

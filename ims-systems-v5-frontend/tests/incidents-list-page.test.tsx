@@ -189,7 +189,7 @@ describe("IncidentsListPage", () => {
     expect(screen.getByText(/loading incidents/i)).toBeInTheDocument();
     await waitFor(() => {
       expect(
-        screen.getByText(/no incidents in the register yet/i)
+        screen.getByText(/no incidents logged/i)
       ).toBeInTheDocument();
     });
   });
@@ -244,7 +244,7 @@ describe("IncidentsListPage", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/no incidents in the register yet/i)
+        screen.getByText(/no incidents logged/i)
       ).toBeInTheDocument();
     });
 
@@ -454,7 +454,7 @@ describe("IncidentsListPage", () => {
 
 describe("Incidents navigation", () => {
   it("is listed as a top-level workspace item", () => {
-    const incidents = navigationSections[0]!.items.find(
+    const incidents = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "incidents"
     );
     expect(incidents?.href).toBe("/incidents");

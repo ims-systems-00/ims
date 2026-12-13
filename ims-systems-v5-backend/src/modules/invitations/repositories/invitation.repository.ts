@@ -1,3 +1,4 @@
+import { isOrganisationPaused } from "../../organisation/adapters/organisation-pause";
 import { createHash, randomBytes } from "node:crypto";
 import type { OrganisationRole } from "../../organisation/types";
 import type { Invitation } from "../types";
@@ -24,6 +25,7 @@ function toDomain(doc: InvitationDocument): Invitation {
     inviterName: doc.inviterName ?? "",
     organisationName: doc.organisationName ?? "",
     expiresAt: doc.expiresAt,
+    accessExpiresAt: doc.accessExpiresAt ?? null,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -46,6 +48,7 @@ export function createInvitationRepository() {
       organisationName: string;
       rawToken: string;
       expiresAt: Date;
+      accessExpiresAt?: Date | null;
     }): Promise<Invitation> {
       const doc = await Model.create({
         organizationId: input.organizationId,
@@ -56,6 +59,7 @@ export function createInvitationRepository() {
         organisationName: input.organisationName,
         tokenHash: hashInvitationToken(input.rawToken),
         expiresAt: input.expiresAt,
+        accessExpiresAt: input.accessExpiresAt ?? null,
       });
       return toDomain(doc as InvitationDocument);
     },
@@ -81,7 +85,8 @@ export function createInvitationRepository() {
       const doc = await Model.findOne({
         tokenHash: hashInvitationToken(rawToken),
       }).lean();
-      return doc ? toDomain(doc as InvitationDocument) : null;
+      if (!doc || (await isOrganisationPaused(doc.organizationId))) return null;
+      return toDomain(doc as InvitationDocument);
     },
 
     async listByOrganization(

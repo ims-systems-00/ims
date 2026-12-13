@@ -71,6 +71,8 @@ export type GptCompleteTurnResult = {
   content: string | null;
   toolCalls: GptToolCall[];
   finishReason: string | null;
+  /** Provider token usage for this turn, when reported. */
+  usage?: { promptTokens: number; completionTokens: number } | null;
 };
 
 export type AiReportSection = {

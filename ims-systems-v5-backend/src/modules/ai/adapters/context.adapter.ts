@@ -7,9 +7,15 @@ import { getActivityModel } from "../../activities/repositories/activity.model";
 import { getAuditModel } from "../../audits/repositories/audit.model";
 import { getControlStatusModel } from "../../compliance/repositories/control-status.model";
 import { getDocumentTreeModel } from "../../document-management/repositories/document-tree.model";
+import { listVisibleRepositoryIds } from "../../document-management";
 import { getIncidentModel } from "../../incidents/repositories/incident.model";
 import { getOfiModel } from "../../ofi/repositories/ofi.model";
 import { getRiskModel } from "../../risks/repositories/risk.model";
+import {
+  resolveRegisterScope,
+  withScope,
+  type RegisterScopePort,
+} from "../registers/scope";
 import { getTaskModel } from "../../tasks/repositories/task.model";
 import type { GlobalSearchService } from "../../search/services/search.service";
 import {
@@ -85,7 +91,11 @@ function mapSearchItem(item: {
 export function createAiContextAdapter(deps: {
   authorizer: Authorizer;
   search: GlobalSearchService;
+  /** Risk/incident list scope (functional units); dev stub = all units. */
+  recordScope?: RegisterScopePort;
 }): AiContextPort {
+  const scopeFor = (identity: SecurityIdentity, organizationId: string) =>
+    resolveRegisterScope(deps.recordScope, identity, organizationId);
   return {
     async searchRecords(input) {
       const results = await deps.search.search(
@@ -116,7 +126,7 @@ export function createAiContextAdapter(deps: {
 
       if (module === "risks") {
         const doc = await getRiskModel()
-          .findOne({ _id: id, organizationId, deletedAt: null })
+          .findOne(withScope({ _id: id, organizationId, deletedAt: null }, await scopeFor(identity, organizationId)))
           .lean();
         return enrichAliceCard(
           organizationId,
@@ -125,7 +135,7 @@ export function createAiContextAdapter(deps: {
       }
       if (module === "incidents") {
         const doc = await getIncidentModel()
-          .findOne({ _id: id, organizationId, deletedAt: null })
+          .findOne(withScope({ _id: id, organizationId, deletedAt: null }, await scopeFor(identity, organizationId)))
           .lean();
         return enrichAliceCard(
           organizationId,
@@ -148,6 +158,13 @@ export function createAiContextAdapter(deps: {
             organizationId,
             deletedAt: null,
             type: "document",
+            // Repository privacy: same rule as the repository list.
+            repositoryId: {
+              $in: await listVisibleRepositoryIds(
+                organizationId,
+                identity.subjectId
+              ),
+            },
           })
           .lean();
         if (!doc) return null;
@@ -328,7 +345,10 @@ export function createAiContextAdapter(deps: {
         const sortBy = filters.sortBy ?? "updatedAt";
         let docs: Record<string, unknown>[];
         if (sortBy === "score") {
-          const raw = await getRiskModel().find(filter).limit(200).lean();
+          const raw = await getRiskModel()
+            .find(withScope(filter, await scopeFor(identity, organizationId)))
+            .limit(200)
+            .lean();
           docs = [...raw]
             .map((d) => d as Record<string, unknown>)
             .sort((a, b) => {
@@ -348,7 +368,7 @@ export function createAiContextAdapter(deps: {
         } else {
           const sortField = sortBy === "raisedOn" ? "raisedOn" : "updatedAt";
           docs = (await getRiskModel()
-            .find(filter)
+            .find(withScope(filter, await scopeFor(identity, organizationId)))
             .sort({ [sortField]: sortDir })
             .limit(limit)
             .lean()) as Record<string, unknown>[];
@@ -356,10 +376,11 @@ export function createAiContextAdapter(deps: {
         return await asList(docs.map((d) => riskCard(d)));
       }
       if (module === "incidents") {
+        // Incidents have no status field: open = not resolved.
         const incidentFilter: Record<string, unknown> = {
           organizationId,
           deletedAt: null,
-          status: { $nin: ["Resolved", "Closed"] },
+          "resolved.status": { $ne: true },
         };
         if (filters.priorityHigh) {
           incidentFilter.priority = { $in: ["P1", "Critical", "High"] };
@@ -371,7 +392,7 @@ export function createAiContextAdapter(deps: {
           incidentFilter.businessUnitId = { $in: filters.businessUnitIds };
         }
         const docs = await getIncidentModel()
-          .find(incidentFilter)
+          .find(withScope(incidentFilter, await scopeFor(identity, organizationId)))
           .sort({ updatedAt: -1 })
           .limit(limit)
           .lean();
@@ -417,6 +438,12 @@ export function createAiContextAdapter(deps: {
             deletedAt: null,
             type: "document",
             status: "Published",
+            repositoryId: {
+              $in: await listVisibleRepositoryIds(
+                organizationId,
+                identity.subjectId
+              ),
+            },
           })
           .sort({ updatedAt: -1 })
           .limit(limit)
@@ -466,12 +493,12 @@ export function createAiContextAdapter(deps: {
       }
       const limit = Math.min(25, Math.max(1, input.limit ?? 3));
       const Model = getRiskModel();
+      const riskScope = await scopeFor(input.identity, input.organizationId);
 
       if (input.metric === "counts_by_status") {
-        const all = await Model.find({
-          organizationId: input.organizationId,
-          deletedAt: null,
-        })
+        const all = await Model.find(
+          withScope({ organizationId: input.organizationId, deletedAt: null }, riskScope)
+        )
           .select({
             mitigated: 1,
             accepted: 1,
@@ -505,7 +532,7 @@ export function createAiContextAdapter(deps: {
       let sort: Record<string, 1 | -1> = { raisedOn: 1 };
       if (input.metric === "newest_raised") sort = { raisedOn: -1 };
       if (input.metric === "highest_score") {
-        const raw = await Model.find(filter).limit(200).lean();
+        const raw = await Model.find(withScope(filter, riskScope)).limit(200).lean();
         const ranked = [...raw]
           .map((d) => d as Record<string, unknown>)
           .sort((a, b) => {
@@ -533,7 +560,7 @@ export function createAiContextAdapter(deps: {
         };
       }
 
-      const docs = await Model.find(filter).sort(sort).limit(limit).lean();
+      const docs = await Model.find(withScope(filter, riskScope)).sort(sort).limit(limit).lean();
       return {
         cards: await enrichAliceCards(
           input.organizationId,
@@ -602,14 +629,20 @@ export function createAiContextAdapter(deps: {
       const cards: AiContextCard[] = [];
       const sections: Record<string, number> = {};
 
+      const healthScope = await scopeFor(input.identity, input.organizationId);
       if (await canRead(deps.authorizer, input.identity, "risks")) {
         const risks = await getRiskModel()
-          .find({
-            organizationId: input.organizationId,
-            deletedAt: null,
-            "mitigated.status": { $ne: true },
-            "escalated.status": true,
-          })
+          .find(
+            withScope(
+              {
+                organizationId: input.organizationId,
+                deletedAt: null,
+                "mitigated.status": { $ne: true },
+                "escalated.status": true,
+              },
+              healthScope
+            )
+          )
           .sort({ updatedAt: -1 })
           .limit(limit)
           .lean();
@@ -642,11 +675,11 @@ export function createAiContextAdapter(deps: {
         const incidentFilter: Record<string, unknown> = {
           organizationId: input.organizationId,
           deletedAt: null,
-          status: { $nin: ["Resolved", "Closed"] },
+          "resolved.status": { $ne: true },
           priority: { $in: ["P1", "Critical", "High"] },
         };
         const incidents = await getIncidentModel()
-          .find(incidentFilter)
+          .find(withScope(incidentFilter, healthScope))
           .sort({ updatedAt: -1 })
           .limit(limit)
           .lean();
@@ -748,6 +781,14 @@ export function createAiContextAdapter(deps: {
           organizationId: input.organizationId,
           deletedAt: null,
           type: "document",
+          // Current versions only; privacy as in the repository list.
+          status: "Published",
+          repositoryId: {
+            $in: await listVisibleRepositoryIds(
+              input.organizationId,
+              input.identity.subjectId
+            ),
+          },
           $or: [
             { name: pattern },
             { reference: pattern },

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Eye, Plus, Trash2, Truck } from "lucide-react";
+import { Eye, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
-import { EmptyState } from "@/shared/components/empty-state";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
 import { RowActionsMenu } from "@/shared/components/row-actions-menu";
 import { SearchInput } from "@/shared/components/search-input";
@@ -272,35 +272,12 @@ export function SuppliersListPage() {
       {listQuery.isError ? <ErrorState error={listQuery.error} /> : null}
 
       {listQuery.isSuccess && listQuery.data.total === 0 ? (
-        <EmptyState
-          icon={<Truck />}
-          title={
-            hasFilters
-              ? "No suppliers match your filters"
-              : "No suppliers in the register yet"
-          }
-          description={
-            hasFilters
-              ? "Try clearing filters or adjusting your search."
-              : "Register a supplier to start tracking contracts and compliance evidence."
-          }
-          action={
-            hasFilters ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={clearFilters}
-              >
-                Clear filters
-              </Button>
-            ) : (
-              <Button type="button" size="sm" onClick={openCreate}>
-                <Plus />
-                Register supplier
-              </Button>
-            )
-          }
+        <ModuleEmptyState
+          module="suppliers"
+          state={hasFilters ? "no-results" : "first-use"}
+          query={search || undefined}
+          onPrimary={openCreate}
+          onClearFilters={clearFilters}
         />
       ) : null}
 

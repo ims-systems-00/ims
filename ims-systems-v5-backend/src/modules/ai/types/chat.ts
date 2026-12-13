@@ -35,6 +35,19 @@ export type AiContextCard = {
   raisedBy?: AiResolvedRef | null;
   functionalUnit?: AiResolvedRef | null;
   assignees?: AiResolvedRef[];
+  /** Document citations: where in the file the cited passage is. */
+  cite?: AiCitationLocation | null;
+};
+
+/** Version / section / page of a cited document passage. */
+export type AiCitationLocation = {
+  kind: "document" | "attachment";
+  version?: number | null;
+  section?: string | null;
+  page?: number | null;
+  /** Attachments: the record the file sits on. */
+  parentLabel?: string | null;
+  fileName?: string | null;
 };
 
 export type AiChatPageContext = {
@@ -54,6 +67,7 @@ export type AiChatCitation = {
   reference: string | null;
   title: string;
   href: string;
+  cite?: AiCitationLocation | null;
 };
 
 export type AiChatMessageRole = "user" | "assistant" | "system";
@@ -86,7 +100,12 @@ export type AiChatThreadSummary = {
 
 export type AiChatSurfaceMode = "general" | "page";
 
-export type AiChatProposalAction = "create_task" | "create_ofi";
+export type AiChatProposalAction =
+  | "create_task"
+  | "create_ofi"
+  | "mark_documents_reviewed"
+  /** Risk / incident draft: opens the app's own form prefilled. */
+  | "register_draft";
 
 export type StreamChatInput = {
   message: string;

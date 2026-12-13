@@ -28,7 +28,11 @@ export type LiveStreamEvent =
   | { type: "health.updated"; data: { evaluatedAt: string; source: string } }
   | { type: "advice.updated"; data: { newAdviceIds: string[] } }
   | { type: "activity.created"; data: { count: number } }
-  | { type: "notification.created"; data: { count: number } };
+  | { type: "notification.created"; data: { count: number } }
+  | { type: "module.summary.changed"; data: { modules: string[] } }
+  | { type: "relyable.updated"; data: { at: string } }
+  /** A new Activity Log entry (N1): admins' log views refetch. */
+  | { type: "activity.logged"; data: { seq: number } };
 
 /** Incremental SSE parser: feed text chunks, get complete events. */
 export function createSseParser(onEvent: (event: { type: string; data: unknown }) => void) {
@@ -107,27 +111,50 @@ export async function connectLiveStream(input: {
   }
 }
 
-// ── Connection status store (drives polling fallback) ─────────────────────
-let connected = false;
+// ── Connection status store (drives polling fallback and the Live label) ──
+/**
+ * live:         the server's first event arrived on the open stream
+ * reconnecting: not connected yet, or retrying with back-off
+ * off:          the feature is not available (404): figures refresh by polling
+ */
+export type LiveStreamStatus = "live" | "reconnecting" | "off";
+
+let status: LiveStreamStatus = "reconnecting";
 const listeners = new Set<() => void>();
 
-export function setLiveStreamConnected(next: boolean): void {
-  if (connected === next) return;
-  connected = next;
+export function setLiveStreamStatus(next: LiveStreamStatus): void {
+  if (status === next) return;
+  status = next;
   listeners.forEach((listener) => listener());
 }
 
+/** Back-compat: connected === "live"; disconnected === "reconnecting". */
+export function setLiveStreamConnected(next: boolean): void {
+  setLiveStreamStatus(next ? "live" : "reconnecting");
+}
+
 export function isLiveStreamConnected(): boolean {
-  return connected;
+  return status === "live";
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useLiveStreamStatus(): LiveStreamStatus {
+  return useSyncExternalStore(subscribe, () => status, () => "reconnecting" as const);
 }
 
 export function useLiveStreamConnected(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => connected,
-    () => false
-  );
+  return useLiveStreamStatus() === "live";
+}
+
+/** Label for the Live pill. */
+export function liveStreamLabel(value: LiveStreamStatus): string {
+  if (value === "live") return "Live";
+  if (value === "off") return "Live feed off · figures refresh every minute";
+  return "Reconnecting… figures refresh every minute";
 }

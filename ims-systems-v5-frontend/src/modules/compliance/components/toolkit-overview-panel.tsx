@@ -4,9 +4,12 @@ import {
   ListChecks,
   ShieldCheck,
 } from "lucide-react";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { cn } from "@/shared/lib/utils";
 import type { ComplianceOverview } from "../types";
 import { CompliancePercentBadge } from "./control-badges";
+import { MeasureLabel } from "@/shared/components/measure-label";
+import { COMPLIANCE_MEASURES } from "@/shared/lib/compliance-measures";
 
 type ToolkitOverviewPanelProps = {
   overview: ComplianceOverview;
@@ -47,6 +50,10 @@ export function ToolkitOverviewPanel({
   const implemented = overview.controlsImplemented;
   const remaining = Math.max(0, selected - implemented);
 
+  if (selected === 0) {
+    return <ModuleEmptyState module="compliance" onPrimary={onBrowseControls} />;
+  }
+
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-xl border border-border-subtle bg-gradient-to-br from-primary/[0.07] via-surface to-surface px-5 py-5 sm:px-6 sm:py-6">
@@ -61,7 +68,7 @@ export function ToolkitOverviewPanel({
             </div>
             <div>
               <p className="text-[0.75rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                Overall compliance
+                <MeasureLabel measure="selfAssessed" />
               </p>
               <p className="mt-1 text-4xl font-semibold tracking-tight text-foreground tabular-nums">
                 {pct}%
@@ -85,7 +92,7 @@ export function ToolkitOverviewPanel({
           <div
             className="relative flex size-28 shrink-0 items-center justify-center sm:size-32"
             role="img"
-            aria-label={`Overall compliance ${pct} percent`}
+            aria-label={`${COMPLIANCE_MEASURES.selfAssessed.label} ${pct} percent`}
           >
             <svg viewBox="0 0 120 120" className="size-full -rotate-90">
               <circle
@@ -125,9 +132,9 @@ export function ToolkitOverviewPanel({
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <OverviewStat
           icon={ShieldCheck}
-          label="Compliance"
+          label={COMPLIANCE_MEASURES.selfAssessed.label}
           value={`${pct}%`}
-          hint="Across selected controls"
+          hint="Marked implemented by your team"
           tone="info"
         />
         <OverviewStat

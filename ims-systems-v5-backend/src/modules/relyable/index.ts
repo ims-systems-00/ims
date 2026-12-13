@@ -6,11 +6,20 @@
 export { createRelyableModule } from "./routes/relyable.routes";
 export type { RelyableRouterDeps } from "./routes/relyable.routes";
 export { createRelyableService } from "./services/relyable.service";
+export { createRelyableNightly } from "./services/relyable-nightly";
+export {
+  RELYABLE_SOURCE_MODULES,
+  subscribeRelyableEvidence,
+} from "./services/relyable-events";
+export { dayRangeQuerySchema, forecastQuerySchema } from "./schemas";
 export type { RelyableService } from "./services/relyable.service";
 export {
   createAslEvidenceCollector,
   createInventoryEvidenceCollector,
+  createLiveDocumentMatches,
+  createLiveGapPorts,
   createLiveRelyableCollectors,
+  createLiveRelyableLapses,
   createManagementReviewEvidenceCollector,
   createRelyableOrgAdapter,
   createTrainingEvidenceCollector,
@@ -40,6 +49,9 @@ export type {
   RelyableSettings,
   RelyableEvidenceItem,
   RelyableSnapshot,
+  RelyableHistory,
+  RelyableHistoryPoint,
+  RelyableSnapshotAsOf,
   RelyableSyncResult,
   EmitEvidenceInput,
 } from "./types";

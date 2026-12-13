@@ -1,0 +1,52 @@
+{
+  "id": "score",
+  "title": "Why is my score?",
+  "route": "/",
+  "module": null,
+  "clauses": [],
+  "what": "Your score (0 to 1,000) is a trust rating built only from evidence: certificates, records and public registers. It updates as your records change.",
+  "score": "Points come from six areas: Documents, Training, Inventory, Incidents, Audits & reviews and Public record. Verified evidence counts more than uploaded evidence.",
+  "tabs": {},
+  "statuses": {
+    "Band A to E": "Assured, Strong, Developing, At risk, Unverified.",
+    "Tier 0 to 3": "How much has been checked: public record, connected systems, verified certificates, auditor sealed.",
+    "Limit": "A ceiling your score cannot pass until the cause is fixed."
+  },
+  "tips": [
+    "Fix the items behind a limit first once you get near it.",
+    "\"Optional\" certificates add points once uploaded but are never mandatory."
+  ],
+  "video": "iMS-OS-guide-score.mp4",
+  "start": {
+    "label": "Open Raise it",
+    "target": "score.raise"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "Your score (0 to 1,000) is a trust rating built only from evidence: certificates, records and public registers. It updates as your records change."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": []
+    },
+    {
+      "h": "How it scores",
+      "body": "Points come from six areas: Documents, Training, Inventory, Incidents, Audits & reviews and Public record. Verified evidence counts more than uploaded evidence."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Open Raise it",
+        "target": "score.raise"
+      }
+    }
+  ],
+  "howTo": [
+    "Open the score from the rating in the top bar or the Live Dashboard.",
+    "Read your band: A Assured 850+, B Strong 700+, C Developing 550+, D At risk 400+, E Unverified below 400.",
+    "Check the limits. Missing or expired mandatory evidence stops your score passing 699; less than half your evidence verified stops it passing 749.",
+    "Use \"Raise it\": tick items to see what your score would become, then open the record to fix it.",
+    "See where your points come from: each area shows points earned out of points available, and separately how much of the score it carries."
+  ]
+}

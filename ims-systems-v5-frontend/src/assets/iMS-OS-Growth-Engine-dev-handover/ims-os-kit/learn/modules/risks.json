@@ -1,0 +1,61 @@
+{
+  "id": "risks",
+  "title": "Risks",
+  "route": "/risks",
+  "module": "Risks",
+  "clauses": [
+    "6.1",
+    "6.1.2"
+  ],
+  "what": "Your risk register: raise a risk, score it, give it an owner and treat it. Types: hardware, software, people, premises, organisational and clinical.",
+  "score": "Feeds clause 6.1. Risks without a review date keep the clause \"In progress\".",
+  "tabs": {
+    "Risks": "The register, with filters by status, type, unit and category.",
+    "Categories": "Group risks your way."
+  },
+  "statuses": {
+    "Open": "Raised and being worked on.",
+    "Escalated": "Sent above the owner for a decision; turns the pulse Hazardous.",
+    "Mitigated": "Controls bring it to an acceptable level.",
+    "Accepted": "Leadership has decided to live with it."
+  },
+  "tips": [
+    "Export gives you the register for your auditor."
+  ],
+  "video": "iMS-OS-guide-risks.mp4",
+  "start": {
+    "label": "Set review dates",
+    "target": "risks.reviewDate"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "Your risk register: raise a risk, score it, give it an owner and treat it. Types: hardware, software, people, premises, organisational and clinical."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": [
+        "6.1",
+        "6.1.2"
+      ]
+    },
+    {
+      "h": "How it scores",
+      "body": "Feeds clause 6.1. Risks without a review date keep the clause \"In progress\"."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Set review dates",
+        "target": "risks.reviewDate"
+      }
+    }
+  ],
+  "howTo": [
+    "Open Risks and press Raise risk.",
+    "Describe the risk, choose its type and unit, and score likelihood and impact.",
+    "Give it an owner and a review date.",
+    "Add actions to treat it; escalate if it needs a decision above the owner.",
+    "Mark it mitigated or accepted when you can."
+  ]
+}

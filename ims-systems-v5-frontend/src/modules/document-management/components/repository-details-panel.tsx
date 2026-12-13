@@ -9,6 +9,7 @@ import {
   formatReviewDateDisplay,
 } from "../lib/format";
 import { UserChip } from "./user-chip";
+import { DocumentModifiedBy } from "./document-modified-by";
 
 type RepositoryDetailsPanelProps = {
   repository: DocumentRepository;
@@ -169,17 +170,16 @@ export function RepositoryDetailsPanel({
               <Row label="Folder Review Date">{folderReviewLabel}</Row>
             ) : null}
             <Row label="Document Review Date">
-              {formatReviewDateDisplay(selected.documentData.reviewDate)}
+              {selected.documentData.reviewDate
+                ? formatReviewDateDisplay(selected.documentData.reviewDate)
+                : folderReviewLabel}
             </Row>
             <Row label="Modified By">
-              {selected.updatedBy ? (
-                <UserChip
-                  userId={selected.updatedBy}
-                  label={userNames[selected.updatedBy]}
-                />
-              ) : (
-                "—"
-              )}
+              <DocumentModifiedBy
+                repositoryId={repository.id}
+                node={selected}
+                userNames={userNames}
+              />
             </Row>
             <Row label="Modified Date">
               {formatDocumentDateLong(selected.updatedOn ?? selected.updatedAt)}

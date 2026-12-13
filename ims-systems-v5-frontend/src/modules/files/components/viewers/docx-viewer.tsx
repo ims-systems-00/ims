@@ -10,9 +10,9 @@ type DocxViewerProps = {
 };
 
 /**
- * In-browser DOCX preview via docx-preview.
- * Used when Microsoft Office Online cannot reach the signed URL
- * (localhost / private networks / docker).
+ * In-browser DOCX preview via docx-preview: the fallback when there is no
+ * server-made PDF copy (attachments outside Document Management, or
+ * OnlyOffice not configured). Nothing leaves the browser.
  */
 export function DocxViewer({ url, fileName, fill = false }: DocxViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -56,12 +56,6 @@ export function DocxViewer({ url, fileName, fill = false }: DocxViewerProps) {
     };
   }, [bytesQuery.data]);
 
-  if (bytesQuery.isLoading || rendering) {
-    return (
-      <PageLoader label="Preparing your document…" className="flex-1" />
-    );
-  }
-
   if (bytesQuery.isError || renderError) {
     return (
       <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-muted-foreground">
@@ -73,18 +67,26 @@ export function DocxViewer({ url, fileName, fill = false }: DocxViewerProps) {
     );
   }
 
+  // The render target stays mounted while rendering (the loader sits on
+  // top); unmounting it made docx-preview draw into a detached element.
   return (
     <div
       className={
         fill
-          ? "h-full min-h-0 flex-1 overflow-auto bg-muted/30 p-4"
-          : "min-h-[32rem] flex-1 overflow-auto bg-muted/30 p-4"
+          ? "relative h-full min-h-0 flex-1 overflow-auto bg-muted/30 p-4"
+          : "relative min-h-[32rem] flex-1 overflow-auto bg-muted/30 p-4"
       }
     >
       <div
         ref={containerRef}
         className="mx-auto max-w-[816px] rounded-sm bg-white shadow-sm [&_.ims-docx-preview]:bg-white"
       />
+      {bytesQuery.isLoading || rendering ? (
+        <PageLoader
+          label="Preparing your document…"
+          className="absolute inset-0 bg-muted/30"
+        />
+      ) : null}
     </div>
   );
 }

@@ -3,6 +3,8 @@
  * Spec: docs/module-specifications/audit.md
  */
 
+import type { ScheduleFilter } from "../../../shared/schedule/schedule-state";
+
 export const AUDIT_TYPES = ["Internal", "External"] as const;
 export type AuditType = (typeof AUDIT_TYPES)[number];
 
@@ -204,8 +206,10 @@ export type ListAuditsQuery = {
   search?: string;
   type?: AuditType;
   status?: AuditDisplayStatus;
-  /** When true, only Scheduled audits with startDate >= now. */
+  /** Alias for schedule: "upcoming". */
   upcoming?: boolean;
+  /** Same rule as the stat cards and sidebar (shared/schedule). */
+  schedule?: ScheduleFilter;
   businessUnitIds?: string[];
   auditorIds?: string[];
   scheduleBefore?: Date;
@@ -227,6 +231,9 @@ export type AuditStats = {
   scheduled: number;
   completed: number;
   upcoming: number;
+  overdue: number;
+  /** Not completed and no schedule date (e.g. imported records). */
+  needsDate: number;
   byType: Record<AuditType, number>;
 };
 

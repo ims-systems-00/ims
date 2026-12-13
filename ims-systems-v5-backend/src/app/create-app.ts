@@ -1,3 +1,7 @@
+import {
+  filterEmailRecipients,
+  organisationAccessGuard,
+} from "../modules/organisation/adapters/organisation-pause";
 import express, { type Express, type Router } from "express";
 import "../types/express-augmentation";
 import type { AppConfig } from "../config";
@@ -32,8 +36,11 @@ import { correlationIdMiddleware } from "./middleware/correlation-id";
 import { corsMiddleware } from "./middleware/cors";
 import { requestLoggerMiddleware } from "./middleware/request-logger";
 import { securityContextMiddleware } from "./middleware/security-context";
+import { createDisplayNameResolver } from "../modules/users";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler";
 import { createV1Router } from "./routes/v1";
+import { installActivityDiffPlugin } from "../modules/activity-log";
+import { idempotencyMiddleware } from "./middleware/idempotency";
 
 export type CreateAppOptions = {
   config: AppConfig;
@@ -147,10 +154,17 @@ function composeBillingAndGoLive(deps: {
  */
 export function createApp(options: CreateAppOptions): CreatedApp {
   const { config, logger, mongo } = options;
+  // Activity Log "what changed" (N1): must be registered before any model
+  // is compiled, which happens while the routers are built below.
+  installActivityDiffPlugin();
   const security = options.security ?? createSecurityPorts(config);
   // N-07: always wire EmailSystem so campaigns/report-bug never silently NoOp in boot.
   const email =
-    options.email ?? createEmailSystem({ config, logger });
+    options.email ?? createEmailSystem({
+      config,
+      logger,
+      filterRecipients: filterEmailRecipients,
+    });
   const app = express();
 
   app.disable("x-powered-by");
@@ -185,7 +199,13 @@ export function createApp(options: CreateAppOptions): CreatedApp {
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: true, limit: "1mb" }));
   app.use(requestLoggerMiddleware(logger));
-  app.use(securityContextMiddleware(security));
+  app.use(
+    securityContextMiddleware(security, {
+      resolveDisplayName: createDisplayNameResolver(),
+    })
+  );
+
+  app.use(organisationAccessGuard);
 
   const v1 = createV1Router({
     mongo,
@@ -200,7 +220,8 @@ export function createApp(options: CreateAppOptions): CreatedApp {
   for (const router of options.additionalV1Routers ?? []) {
     v1.router.use(router);
   }
-  app.use("/api/v1", v1.router);
+  // Same save twice within 30 s returns the first result (L7).
+  app.use("/api/v1", idempotencyMiddleware(), v1.router);
 
   app.use(notFoundHandler());
   app.use(errorHandler(logger));

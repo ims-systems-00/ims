@@ -1,4 +1,6 @@
+import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { durableLogoSrc } from "../lib/logo-url";
 import { useAuthClient } from "@/security";
 import { setActiveOrganisationContext } from "@/shared/lib/active-organisation";
 import {
@@ -172,15 +174,16 @@ export function useBillingPortalSessionMutation() {
 }
 
 /**
- * Display URL for an organisation logo: a fresh File Handler view URL
- * when bucket/key are known, otherwise the stored `logoSrc`.
+ * Display URL for an organisation logo: a fresh File Handler view URL when
+ * bucket/key are known, otherwise the stored `logoSrc` (never an expiring
+ * signed one, L32). `refresh` signs a new URL, e.g. after an image error.
  */
-export function useOrganisationLogoUrl(
+export function useOrganisationLogo(
   organisation:
     | Pick<Organisation, "logoSrc" | "logoStorage">
     | null
     | undefined
-): string | null {
+): { url: string | null; refresh: (() => void) | undefined } {
   const storage = organisation?.logoStorage ?? null;
   const view = useFileViewUrlQuery(
     storage
@@ -193,8 +196,23 @@ export function useOrganisationLogoUrl(
       : null,
     Boolean(storage)
   );
-  if (view.data?.url) return view.data.url;
-  return organisation?.logoSrc ?? null;
+  const refetch = view.refetch;
+  const refresh = useCallback(() => {
+    void refetch();
+  }, [refetch]);
+  return {
+    url: view.data?.url ?? durableLogoSrc(organisation?.logoSrc),
+    refresh: storage ? refresh : undefined,
+  };
+}
+
+export function useOrganisationLogoUrl(
+  organisation:
+    | Pick<Organisation, "logoSrc" | "logoStorage">
+    | null
+    | undefined
+): string | null {
+  return useOrganisationLogo(organisation).url;
 }
 
 export function useUpdateOrganisationProfileMutation() {

@@ -74,6 +74,14 @@ export type ListFunctionalUnitsQuery = {
   pageSize: number;
   search?: string;
   accessType?: AccessType;
+  /**
+   * "mine": only units whose records the caller can see (their own units,
+   * or every unit for org-wide roles). Used by forms that file a record into
+   * a unit, so nobody files one they then cannot see.
+   */
+  scope?: "mine";
+  /** Restrict to these ids (set by the service, not the client). */
+  ids?: string[];
 };
 
 export type PaginatedFunctionalUnits = {

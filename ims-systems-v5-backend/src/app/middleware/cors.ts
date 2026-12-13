@@ -17,6 +17,9 @@ const DEFAULT_ALLOWED_HEADERS = [
   "x-file-bucket",
   "x-file-name",
   "x-file-public",
+  "Range",
+  "If-Range",
+  "If-None-Match",
 ].join(", ");
 
 /**
@@ -46,7 +49,12 @@ export function corsMiddleware(
           ? requestedHeaders
           : DEFAULT_ALLOWED_HEADERS
       );
-      res.setHeader("Access-Control-Expose-Headers", "x-correlation-id");
+      // Range/ETag headers: pdf.js streams document content cross-origin
+      // in local dev (frontend and API on different ports).
+      res.setHeader(
+        "Access-Control-Expose-Headers",
+        "x-correlation-id, Content-Range, Accept-Ranges, Content-Length, Content-Disposition, ETag"
+      );
     }
 
     if (req.method === "OPTIONS") {

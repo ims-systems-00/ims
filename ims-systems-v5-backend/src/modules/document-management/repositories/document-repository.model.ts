@@ -39,6 +39,7 @@ const documentRepositorySchema = new Schema(
     updatedBy: { type: String, default: null },
     updatedOn: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
+    deletedBy: { type: String, default: null },
   },
   { timestamps: true }
 );

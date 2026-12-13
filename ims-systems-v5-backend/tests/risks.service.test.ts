@@ -160,9 +160,11 @@ describe("RiskService", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("rejects asset link for Organisational type", async () => {
+  it("related equipment must be in the Inventory register, for any risk type (R7)", async () => {
+    const exists = vi.fn(async (_org: string, id: string) => id === "dddddddddddddddddddddddd");
+    const svc = createRiskService({ repository, authorizer, notifications, tasks, listScope, equipment: { exists } });
     await expect(
-      service().create(DEV_STUB_IDENTITY, {
+      svc.create(DEV_STUB_IDENTITY, {
         title: "Policy gap",
         description: "Missing policy",
         type: "Organisational",
@@ -170,7 +172,28 @@ describe("RiskService", () => {
         likelihood: 2,
         consequence: 2,
       })
-    ).rejects.toBeInstanceOf(ValidationAppError);
+    ).rejects.toThrow(/Inventory register/);
+
+    vi.mocked(repository.create).mockResolvedValue(makeRisk({ type: "Organisational" }));
+    await expect(
+      svc.create(DEV_STUB_IDENTITY, {
+        title: "Policy gap",
+        description: "Missing policy",
+        type: "Organisational",
+        assetId: "dddddddddddddddddddddddd",
+        likelihood: 2,
+        consequence: 2,
+      })
+    ).resolves.toBeTruthy();
+  });
+
+  it("keeps an old register link on edit until it is changed (R7)", async () => {
+    const exists = vi.fn().mockResolvedValue(false);
+    const svc = createRiskService({ repository, authorizer, notifications, tasks, listScope, equipment: { exists } });
+    vi.mocked(repository.findById).mockResolvedValue(makeRisk({ assetId: "eeeeeeeeeeeeeeeeeeeeeeee" }));
+    vi.mocked(repository.update).mockResolvedValue(makeRisk());
+    await expect(svc.update(DEV_STUB_IDENTITY, "aaaaaaaaaaaaaaaaaaaaaaaa", { title: "Renamed" })).resolves.toBeTruthy();
+    expect(exists).not.toHaveBeenCalled();
   });
 
   it("updates current score while preserving initial score", async () => {

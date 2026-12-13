@@ -241,6 +241,11 @@ export type AslOverview = {
     approved: number;
     conditional: number;
     docsExpiring: number;
+    /** Split of docsExpiring, plus required documents not on file. */
+    docsExpired: number;
+    docsSoon: number;
+    docsMissing: number;
+    evaluationsOverdue: number;
     evaluationsDue: number;
     chasedThisMonth: number;
   };

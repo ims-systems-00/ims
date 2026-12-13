@@ -63,18 +63,20 @@ export const inventoryKeys = {
 
 const HUB_REFETCH_MS = 20_000;
 
+// Starts the refetches without waiting (L20): the save resolves as soon as
+// the server confirms, so panels close at once.
 async function invalidateInventory(
   queryClient: ReturnType<typeof useQueryClient>,
   id?: string
 ) {
-  await queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
-  await queryClient.invalidateQueries({ queryKey: inventoryKeys.overview() });
-  await queryClient.invalidateQueries({
+  void queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
+  void queryClient.invalidateQueries({ queryKey: inventoryKeys.overview() });
+  void queryClient.invalidateQueries({
     queryKey: [...inventoryKeys.all, "schedule"],
   });
-  await queryClient.invalidateQueries({ queryKey: inventoryKeys.stock() });
+  void queryClient.invalidateQueries({ queryKey: inventoryKeys.stock() });
   if (id) {
-    await queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: inventoryKeys.detail(id),
     });
   }

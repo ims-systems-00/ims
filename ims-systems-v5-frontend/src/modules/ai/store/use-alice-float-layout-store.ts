@@ -179,3 +179,14 @@ export function defaultPanelPosition(
   const y = fabPos.y - height - 16;
   return clampPanelPosition(x, y, width, height, vw, vh);
 }
+
+/** Opening position: beside the sidebar orb when there is one, else the FAB. */
+export function initialPanelPosition(
+  width: number,
+  height: number,
+  fab: Point | null
+): Point {
+  const orb = document.querySelector("[data-alice-float='orb']")?.getBoundingClientRect();
+  if (!orb) return defaultPanelPosition(width, height, fab);
+  return clampPanelPosition(orb.right + 32, orb.bottom - height, width, height);
+}

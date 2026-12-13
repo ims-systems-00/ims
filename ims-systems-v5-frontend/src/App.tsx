@@ -18,6 +18,24 @@ import {
   PublicRsvpPage,
   TrainingHubPage,
 } from "@/modules/training";
+import {
+  AccountingConnectPage,
+  BidReviewPage,
+  BusinessValuePage,
+  GrowthSetupPage,
+  BuyerQuestionnairesPage,
+  GrowthHome,
+  OpportunitiesPage,
+  PublicPassportPage,
+  PublicProofPage,
+  PublicTrustPage,
+  SharedPassportPage,
+  VerifyPassportPage,
+  PublicValuePage,
+  TendersPage,
+  TrustCentrePage,
+  WonWorkPage,
+} from "@/modules/growth";
 import { TenderHubPage } from "@/modules/tender";
 import {
   ExternalAuditsListPage,
@@ -35,6 +53,7 @@ import { TagsAndCategoriesPage } from "@/modules/tags-and-categories";
 import {
   DocumentDetailPage,
   DocumentModuleSourcePage,
+  CertificatesPage,
   DocumentPurposePage,
   DocumentsPage,
   PublicSignPage,
@@ -86,6 +105,7 @@ import {
 } from "@/modules/partnership";
 import { ReportBugPage } from "@/modules/report-bug";
 import { DataImportPage } from "@/modules/data-import";
+import { ActivityLogPage } from "@/modules/activity-log";
 import { MyProfilePage, UsersListPage } from "@/modules/users";
 import { AcceptInvitationPage } from "@/modules/invitations";
 import { ContactImsPage } from "@/modules/contact-ims";
@@ -116,6 +136,14 @@ export function App() {
       {/* Training public self-service / RSVP (token-gated, no login). */}
       <Route path="training/t/:token" element={<PublicMyTrainingPage />} />
       <Route path="training/r/:token" element={<PublicRsvpPage />} />
+      {/* Growth public pages: trust page, evidence proof, investor view (no login). */}
+      <Route path="trust/:slug" element={<PublicTrustPage />} />
+      <Route path="share/proof/:token" element={<PublicProofPage />} />
+      <Route path="share/value/:token" element={<PublicValuePage />} />
+      {/* Compliance Passport: live page, private links, printed-copy checks. */}
+      <Route path="passport/verify/:token?" element={<VerifyPassportPage />} />
+      <Route path="passport/s/:token" element={<SharedPassportPage />} />
+      <Route path="passport/:slug" element={<PublicPassportPage />} />
       {/* Public marketing surfaces (no login, not in sidebar nav). */}
       <Route path="contact" element={<ContactImsPage />} />
       <Route
@@ -205,6 +233,10 @@ export function App() {
             />
             <Route path="documents" element={<DocumentsPage />} />
             <Route
+              path="documents/certificates"
+              element={<CertificatesPage />}
+            />
+            <Route
               path="documents/modules/:sourceModule"
               element={<DocumentModuleSourcePage />}
             />
@@ -278,9 +310,22 @@ export function App() {
             <Route path="suppliers" element={<AslHubPage />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="data-import" element={<DataImportPage />} />
+            <Route path="activity-log" element={<ActivityLogPage />} />
             <Route path="report-bug" element={<ReportBugPage />} />
             <Route path="inventory" element={<InventoryHubPage />} />
             <Route path="training" element={<TrainingHubPage />} />
+            <Route path="growth" element={<GrowthHome />} />
+            <Route path="growth/won" element={<WonWorkPage />} />
+            <Route path="growth/opportunities" element={<OpportunitiesPage />} />
+            <Route path="growth/tenders" element={<TendersPage />} />
+            <Route path="growth/review" element={<BidReviewPage />} />
+            <Route path="growth/review/:id" element={<BidReviewPage />} />
+            <Route path="growth/questionnaires" element={<BuyerQuestionnairesPage />} />
+            <Route path="growth/trust" element={<TrustCentrePage />} />
+            <Route path="growth/value" element={<BusinessValuePage />} />
+            <Route path="growth/value/connect/:provider" element={<AccountingConnectPage />} />
+            <Route path="growth/setup" element={<GrowthSetupPage />} />
+            {/* Tender Autopilot: Growth › Tenders › Tender Autopilot in the sidebar. */}
             <Route path="tender" element={<TenderHubPage />} />
             {/* Legacy five-category inventory — kept reachable, hidden from nav. */}
             <Route

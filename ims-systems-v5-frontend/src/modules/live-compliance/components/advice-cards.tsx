@@ -1,12 +1,11 @@
+import { SnoozeButton } from "./snooze-button";
 import { useNavigate } from "react-router-dom";
-import { BellOff } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import {
   useAdviceQuery,
   useRunAdviceActionMutation,
-  useSnoozeAdviceMutation,
 } from "../hooks/use-live-compliance";
 import { SEVERITY_DOT_CLASS, SEVERITY_LABELS, formatDay } from "../lib/health";
 import { LIVE_MODULE_NAMES, type AdviceItem, type AliceTaskId, type LiveModule } from "../types";
@@ -55,8 +54,7 @@ export function AdviceCards({
 function AdviceCard({ item, showModule }: { item: AdviceItem; showModule: boolean }) {
   const navigate = useNavigate();
   const runAction = useRunAdviceActionMutation();
-  const snooze = useSnoozeAdviceMutation();
-  const busy = runAction.isPending || snooze.isPending;
+  const busy = runAction.isPending;
 
   function onAction() {
     if (item.action.type === "navigate") {
@@ -83,26 +81,12 @@ function AdviceCard({ item, showModule }: { item: AdviceItem; showModule: boolea
         <span aria-hidden className={cn("size-1.5 rounded-full", SEVERITY_DOT_CLASS[item.severity])} />
         <span className="sr-only">{SEVERITY_LABELS[item.severity]} priority. </span>
         <span>{item.due ? `Due ${formatDay(item.due)}` : SEVERITY_LABELS[item.severity] + " priority"}</span>
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="ghost"
+        <SnoozeButton
+          adviceId={item.id}
+          title={item.title}
           className="-my-1 -mr-1.5 ml-auto size-6 text-muted-foreground opacity-60 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-          aria-label="Snooze"
-          title="Snooze for 7 days"
           disabled={busy}
-          onClick={() =>
-            snooze.mutate(
-              { id: item.id, days: 7 },
-              {
-                onSuccess: () => notify.info("Snoozed for 7 days"),
-                onError: (error) => notify.fromError(error, "Unable to snooze"),
-              }
-            )
-          }
-        >
-          <BellOff className="size-3.5" />
-        </Button>
+        />
       </div>
       <p className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{item.title}</p>
       {item.offer ? (

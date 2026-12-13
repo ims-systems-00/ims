@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iMS OS ALICE Growth</title>
+<!--
+  iMS OS · ALICE Growth (concept prototype v1.0 · 27 Nov 2026)
+  A module that turns compliance into won work:
+    1. Opportunities   morning brief of public tenders the business can win, with fit score and reasons
+    2. Start bid       one click imports the pack into Tender Autopilot and drafts answers from the library
+    3. Questionnaires  supplier / onboarding questionnaires filled from live evidence, approved by a person
+    4. Trust centre    branded public page with live rating, certificates and policies; who viewed it
+    5. Renewal saver   insurance renewal evidence pack for the broker
+  All data on this page is sample data. Developer notes at the bottom.
+-->
+<style>
+:root{--bg:#120E1B;--side:#0E0A17;--panel:#1B1628;--panel2:#221B31;--line:#2E2741;--tx:#EEEAF7;--mu:#A39BB7;--ac:#A68CF6;--ac-ink:#1A1330;--good:#34D399;--good-bg:#10291F;--warn:#F0BE62;--warn-bg:#2E2414;--bad:#F28A85;--bad-bg:#30181B;--font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.shell{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+aside{background:var(--side);border-right:1px solid #1E1730;position:sticky;top:0;height:100vh}
+.brand{height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid #1E1730;font-weight:600;font-size:16px}
+.osm{width:26px;height:26px;border-radius:50%;border:1.6px solid #CFC8E0;display:grid;place-items:center;font-size:8px;font-weight:700}
+.ws{font-size:11px;letter-spacing:.12em;font-weight:600;color:#8F87A3;padding:14px 18px 6px}
+.nav{display:flex;align-items:center;gap:10px;margin:0 8px 4px;padding:9px 10px;border-radius:6px;color:#DCD6EA;font-size:14.5px}
+.nav.on{background:var(--ac);color:#fff}
+.nav .new{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.06em;background:#7FE0B0;color:#06302D;border-radius:4px;padding:2px 5px}
+header{height:56px;display:flex;align-items:center;gap:10px;padding:0 22px;border-bottom:1px solid var(--line);background:#16111F;position:sticky;top:0;z-index:20}
+header .sp{flex:1}
+.av{width:30px;height:30px;border-radius:7px;background:linear-gradient(135deg,#454056,#A9A2BB)}
+main{padding:22px 28px 60px;max-width:1440px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;margin-bottom:16px}
+.hero h1{margin:0;font-size:26px;letter-spacing:-.01em}
+.hero p{margin:4px 0 0;color:var(--mu)}
+.alicebar{display:flex;gap:12px;align-items:center;background:linear-gradient(90deg,#2A2140,#1D1729);border:1px solid #4A3C72;border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.alicebar .a{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#7C5CF0,#4C2DB8);display:grid;place-items:center;font-weight:800;flex:none}
+.alicebar p{margin:0;color:#E6DEFF;font-size:14.5px}
+.alicebar b{color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .k{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--mu)}
+.kpi .v{font-size:26px;font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
+.kpi .m{font-size:12.5px;color:var(--mu)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tab{border:0;background:none;color:var(--mu);padding:10px 14px;font-weight:600;font-size:14px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:#fff;border-bottom-color:var(--ac)}
+.tab .c{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:#2A2140;color:#C4B2FA;font-size:11px;margin-left:6px;padding:0 6px}
+.view{display:none}.view.on{display:block}
+.scan{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mu);margin-bottom:12px}
+.scan .dot{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:pl 1.6s infinite}
+@keyframes pl{70%{box-shadow:0 0 0 9px rgba(52,211,153,0)}}
+.opp{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:12px;display:grid;grid-template-columns:88px minmax(0,1fr) 260px;gap:20px;align-items:start;transition:border-color .3s,opacity .4s,transform .4s}
+.opp.top{border-color:#4A3C72;background:linear-gradient(180deg,#221B33,var(--panel))}
+.fit{position:relative;width:88px;height:88px}
+.fit svg{width:88px;height:88px}
+.fit b{position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:700}
+.fit span{position:absolute;left:0;right:0;bottom:-18px;text-align:center;font-size:11px;color:var(--mu);letter-spacing:.06em}
+.opp .src{font-size:12px;color:var(--mu);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:5px;background:#2A2140;color:#C4B2FA}
+.opp h3{margin:6px 0 2px;font-size:17px;letter-spacing:-.005em}
+.opp .buyer{color:#D6CFEA;font-size:14px}
+.facts{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:13.5px}
+.facts div span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);font-weight:600}
+.reasons{margin-top:12px;display:grid;gap:5px;font-size:13.5px}
+.reasons div{display:flex;gap:8px;align-items:flex-start}
+.reasons i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:800;flex:none;margin-top:1px}
+.ok i{background:var(--good-bg);color:var(--good)}.no i{background:var(--bad-bg);color:var(--bad)}.mid i{background:var(--warn-bg);color:var(--warn)}
+.side{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.btn{height:40px;padding:0 16px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font-weight:600;font-size:14px}
+.btn.p{background:var(--ac);border-color:var(--ac);color:var(--ac-ink)}
+.btn.g{background:transparent}
+.why{font-size:12.5px;color:#C4B2FA;background:#211A33;border:1px solid #3B2F6E;border-radius:10px;padding:10px 12px;line-height:1.45}
+.prog{display:none;margin-top:4px}
+.prog.on{display:block}
+.step{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mu);padding:3px 0}
+.step.done{color:#DCD6EA}
+.step .s{width:16px;height:16px;border-radius:50%;border:2px solid #4A3C72;flex:none}
+.step.done .s{background:var(--good);border-color:var(--good)}
+.step.run .s{border-color:var(--ac);border-right-color:transparent;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.bar{height:7px;border-radius:4px;background:#2B2439;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--ac);border-radius:4px;transition:width .4s}
+.started{display:none;align-items:center;gap:8px;margin-top:6px;color:#7FE0B0;font-weight:600;font-size:13.5px}
+.started.on{display:flex}
+.hidden-note{font-size:13px;color:var(--mu);margin-top:6px}
+/* questionnaires */
+.q2{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.qi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+.qi:first-of-type{border-top:0}
+.qi .n{font-size:12px;color:var(--mu);font-weight:600;min-width:34px}
+.qi .qq{font-weight:600}
+.qi .ans{color:#D6CFEA;font-size:13.5px;margin-top:4px}
+.qi .srcs{font-size:12px;color:var(--mu);margin-top:4px}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.s-ok{background:var(--good-bg);color:#7FE0B0}.s-wa{background:var(--warn-bg);color:var(--warn)}
+/* trust */
+.tr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+.tpage{background:#F7F7F8;color:#111827;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.tpage .th{background:#1A2E6D;color:#fff;padding:20px 22px;display:flex;align-items:center;gap:14px}
+.tpage .tb{padding:18px 22px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px}
+.tpage .row{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #E4E6EE;font-size:13.5px}
+.tpage .row:first-child{border-top:0}
+.pill2{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#ECFDF5;color:#047857}
+.views .vrow{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:13.5px}
+.views .vrow:first-of-type{border-top:0}
+/* renewal */
+.rn{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+.chk{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14px;transition:opacity .3s}
+.chk:first-of-type{border-top:0}
+.chk .c{width:20px;height:20px;border-radius:50%;border:2px solid #4A3C72;flex:none;display:grid;place-items:center}
+.chk.done .c{background:var(--good);border-color:var(--good)}
+.chk.done .c::after{content:"";width:8px;height:4px;border-left:2px solid #06302D;border-bottom:2px solid #06302D;transform:rotate(-45deg) translate(1px,-1px)}
+.chk .v{margin-left:auto;color:var(--mu);font-size:13px}
+.spark{display:block;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#141021;border:1px solid #3A3152;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 12px 30px rgba(0,0,0,.4);z-index:90;display:flex;gap:10px;align-items:center;animation:up .3s ease both}
+.toast i{width:20px;height:20px;border-radius:50%;background:var(--good);display:grid;place-items:center;font-style:normal;color:#06302D;font-weight:800;font-size:12px}
+@keyframes up{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+/* dev */
+.dev{margin-top:36px;border-top:1px solid var(--line);padding-top:10px}
+.dev h2{font-size:19px;margin:22px 0 6px}
+.dev p,.dev li{color:#CFC8E0;max-width:92ch}
+.dev pre{background:#0B0813;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font:12.5px/1.55 "JetBrains Mono",ui-monospace,monospace;color:#E5E1F2;overflow:auto}
+.dev table{width:100%;border-collapse:collapse;font-size:13.5px}
+.dev th{text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:8px 10px;border-bottom:1px solid var(--line)}
+.dev td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;color:#DCD6EA}
+.sample{font-size:12px;color:#8F87A3;margin-left:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:1100px){.opp{grid-template-columns:70px minmax(0,1fr)}.opp .side{grid-column:1/-1}.kpis{grid-template-columns:1fr 1fr}.q2,.tr,.rn{grid-template-columns:minmax(0,1fr)}.shell{grid-template-columns:0 minmax(0,1fr)}aside{display:none}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside>
+  <div class="brand"><div class="osm">OS</div>iMS OS™</div>
+  <div class="ws">WORKSPACE</div>
+  <div class="nav">Live Dashboard</div><div class="nav on">✦ Growth<span class="new">NEW</span></div><div class="nav">Documents</div><div class="nav">Inventory</div><div class="nav">Training</div><div class="nav">Tender</div><div class="nav">Risks</div><div class="nav">Incidents</div><div class="nav">Audits</div><div class="nav">Reviews</div><div class="nav">Compliance</div><div class="nav">Suppliers</div><div class="nav">Tasks</div>
+</aside>
+<div>
+  <header><span>Growth</span><span class="sample">Sample data</span><span class="sp"></span><span style="font-size:13px;color:var(--mu)">Northfield Engineering</span><div class="av"></div></header>
+  <main>
+    <div class="hero"><div><h1>Good morning, Sarah</h1><p>ALICE Growth turns your compliance into won work.</p></div></div>
+    <div class="alicebar" id="brief"><div class="a">A</div><p>Overnight I checked <b id="scanN">0</b> new public notices. <b>3 fit Northfield</b>, and one is a strong match: <b>Severnvale NHS Trust, 92% fit, £1.8m</b>. I've also filled 58 of 64 questions on Halden Construction's onboarding form.</p></div>
+    <div class="kpis">
+      <div class="kpi"><div class="k">Open pipeline</div><div class="v" id="kPipe">£1.06m</div><div class="m">bids in progress</div></div>
+      <div class="kpi"><div class="k">Bids in progress</div><div class="v" id="kBids">2</div><div class="m">1 due this week</div></div>
+      <div class="kpi"><div class="k">Win rate, 12 months</div><div class="v">38%</div><div class="m">8 of 21 bids</div></div>
+      <div class="kpi"><div class="k">Trust centre views</div><div class="v">12</div><div class="m">3 buyers this week</div></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-tab="opp" role="tab">Opportunities<span class="c">3</span></button>
+      <button class="tab" data-tab="q" role="tab">Questionnaires<span class="c">1</span></button>
+      <button class="tab" data-tab="trust" role="tab">Trust centre</button>
+      <button class="tab" data-tab="ren" role="tab">Renewal saver</button>
+    </div>
+
+    <section class="view on" id="v-opp">
+      <div class="scan"><span class="dot"></span>Watching Find a Tender, Contracts Finder and 4 framework portals · last checked 06:00 · <span id="filt">filtered by your certificates, sectors and region</span></div>
+      <div id="opps"></div>
+    </section>
+
+    <section class="view" id="v-q">
+      <div class="q2">
+        <div class="card"><div style="font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--mu)">From Halden Construction</div>
+          <h3 style="margin:6px 0 4px;font-size:18px">Supplier onboarding questionnaire</h3><div style="color:var(--mu);font-size:13.5px">PAS 91 format · 64 questions · received yesterday by email</div>
+          <div style="display:flex;align-items:center;gap:16px;margin-top:16px"><div class="fit"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#2B2439" stroke-width="6"/><circle cx="32" cy="32" r="26" fill="none" stroke="#34D399" stroke-width="6" stroke-linecap="round" pathLength="64" stroke-dasharray="58 64" transform="rotate(-90 32 32)"/></svg><b style="font-size:18px">58/64</b></div>
+            <div style="font-size:13.5px;color:#D6CFEA">Filled by ALICE from your live records.<br><b style="color:var(--warn)">6 need you</b>, mostly turnover and references.</div></div>
+          <div style="display:flex;gap:8px;margin-top:16px"><button class="btn p" id="qSend">Approve and send</button><button class="btn g">Review all</button></div>
+          <div class="hidden-note">Nothing is sent until you approve.</div></div>
+        <div class="card" id="qlist"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-trust">
+      <div class="tr">
+        <div class="tpage"><div class="th"><div class="osm" style="border-color:#fff;color:#fff">OS</div><div><div style="font-weight:700;font-size:18px">Northfield Engineering Ltd</div><div style="font-size:12.5px;color:#C9D2F0">Trust centre · powered by iMS OS</div></div></div>
+          <div class="tb"><div style="text-align:center"><svg viewBox="0 0 64 64" width="140" height="140"><circle cx="32" cy="32" r="26" fill="none" stroke="#EDEFF4" stroke-width="6"/><circle cx="32" cy="32" r="26" fill="none" stroke="#3C9C6E" stroke-width="6" stroke-linecap="round" pathLength="1000" stroke-dasharray="773 1000" transform="rotate(-90 32 32)"/><text x="32" y="35" text-anchor="middle" font-family="Inter" font-weight="700" font-size="13" fill="#111827">773</text><text x="32" y="42" text-anchor="middle" font-family="Inter" font-size="3.6" fill="#6B7280">RELYABLE B</text></svg><div style="font-size:12px;color:#6B7280">Live, updated today</div></div>
+            <div><div class="row"><span>ISO 45001:2018</span><span class="pill2">Valid to Mar 2029</span></div><div class="row"><span>ISO 9001:2015</span><span class="pill2">Valid to Jun 2027</span></div><div class="row"><span>ISO 14001:2015</span><span class="pill2">Valid to Sep 2027</span></div><div class="row"><span>Employers' liability £10m</span><span class="pill2">Valid to Sep 2027</span></div><div class="row"><span>Health & Safety Policy v9</span><span class="pill2">Reviewed Feb 2026</span></div>
+              <button class="btn" style="margin-top:12px;background:#1A2E6D;border-color:#1A2E6D;color:#fff">Request documents</button></div></div></div>
+        <div class="card views"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">Who's looking</b><button class="btn g" id="copyLink" style="height:34px">Copy trust centre link</button></div>
+          <div style="color:var(--mu);font-size:13px;margin:4px 0 8px">Share one link instead of emailing documents. You see who viewed it.</div>
+          <div class="vrow"><span><b>Severnvale NHS Trust</b><br><span style="color:var(--mu);font-size:12.5px">Procurement · viewed certificates</span></span><span class="st s-ok">Today</span></div>
+          <div class="vrow"><span><b>Halden Construction</b><br><span style="color:var(--mu);font-size:12.5px">Supply chain · downloaded H&S policy</span></span><span class="st s-ok">Yesterday</span></div>
+          <div class="vrow"><span><b>Midshire County Council</b><br><span style="color:var(--mu);font-size:12.5px">Category manager · viewed rating</span></span><span class="st s-wa">3 days ago</span></div>
+          <div class="why" style="margin-top:12px">ALICE: Severnvale viewed your certificates this morning, the same day their tender was published. A good moment to start that bid.</div></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-ren">
+      <div class="rn">
+        <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div style="font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--mu)">Insurance renewal in 42 days</div><h3 style="margin:6px 0 0;font-size:18px">Employers' and public liability</h3></div><button class="btn p" id="rBuild">Build evidence pack</button></div>
+          <div style="margin-top:12px" id="rlist">
+            <div class="chk"><span class="c"></span>Incident rate trend, 24 months<span class="v">down 31%</span></div>
+            <div class="chk"><span class="c"></span>Training in date<span class="v">93%</span></div>
+            <div class="chk"><span class="c"></span>Statutory inspections in date (LOLER, PUWER, PSSR)<span class="v">94%</span></div>
+            <div class="chk"><span class="c"></span>Relyable rating history<span class="v">699 → 773</span></div>
+            <div class="chk"><span class="c"></span>Risk controls added this year<span class="v">14</span></div>
+            <div class="chk"><span class="c"></span>Policies and certificates, current versions<span class="v">17 documents</span></div>
+          </div>
+          <div class="started" id="rDone">✓ Evidence pack ready: 9 pages, sent to your broker for review</div></div>
+        <div class="card"><b>Incident rate, last 24 months</b><div style="color:var(--mu);font-size:12.5px">RIDDOR-reportable per 100,000 hours</div>
+          <svg class="spark" viewBox="0 0 300 120" width="100%" height="120"><path d="M0 30 L25 34 L50 28 L75 40 L100 38 L125 52 L150 48 L175 60 L200 66 L225 64 L250 74 L275 80 L300 82" fill="none" stroke="#34D399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 30 L25 34 L50 28 L75 40 L100 38 L125 52 L150 48 L175 60 L200 66 L225 64 L250 74 L275 80 L300 82 V120 H0Z" fill="#34D399" opacity=".12"/></svg>
+          <div class="why" style="margin-top:10px">ALICE: A falling incident rate, a rising rating and inspections in date make a strong case at renewal. Lead with these three in your broker meeting.</div></div>
+      </div>
+    </section>
+
+    <section class="dev">
+      <h2>Developer notes</h2>
+      <p>ALICE Growth reuses what already exists: Tender Autopilot (pack import, drafting, gate, submission), the Relyable rating, the evidence ledger and ALICE. New pieces are the opportunity feed, fit scoring, the questionnaire importer, the trust centre and the renewal pack.</p>
+      <table><thead><tr><th>Part</th><th>How it works</th></tr></thead><tbody>
+        <tr><td><b>Opportunity feed</b></td><td>Nightly import from the UK public tender feeds (Find a Tender and Contracts Finder both publish data in the Open Contracting format), plus framework portals later. Normalise to <code>notice { id, buyer, title, value, deadline, region, cpv[], requirements[], documents[] }</code>.</td></tr>
+        <tr><td><b>Pre-filter</b></td><td>Deterministic: CPV codes and keywords from the business's services, region radius from its sites, value band, deadline far enough to bid. Cuts thousands of notices to a few dozen.</td></tr>
+        <tr><td><b>Fit score</b></td><td>Rules first: each requirement in the notice (certificates, insurance levels, accreditations, sector experience, staff numbers) is matched against live iMS OS records. Score = weighted share of mandatory and desirable requirements met, minus penalties for missing mandatories. Shown with the reasons (✓ / ✗).</td></tr>
+        <tr><td><b>ALICE's role</b></td><td>Extracts requirements from notice text and documents; writes the one-line "why this fits"; suggests what would close a gap. She never sets the score.</td></tr>
+        <tr><td><b>Start bid</b></td><td><code>POST /v1/tender/from-notice/{id}</code> downloads the documents, creates the bid in Tender Autopilot and runs drafting. Same review and approval flow as today.</td></tr>
+        <tr><td><b>Learning</b></td><td>"Not for us" asks why (too small, wrong region, not our work); those reasons tune the pre-filter per business. Wins and losses feed the fit weighting.</td></tr>
+        <tr><td><b>Questionnaires</b></td><td>Import from email (connected mailbox) or upload; reuse the Tender Autopilot parser and library; answers cite live evidence; approval before sending.</td></tr>
+        <tr><td><b>Trust centre</b></td><td>Public page per business: live Relyable rating, chosen certificates and policies, "request documents" gated by email. Views logged and shown to the business.</td></tr>
+        <tr><td><b>Renewal saver</b></td><td>Pack built from the snapshot engine (same as the time machine export): incident trend, training, inspections, rating history, controls, current documents.</td></tr>
+      </tbody></table>
+<pre>ALICE prompt: fit explanation (per notice)
+You are ALICE in iMS OS. Using ONLY the MATCH RESULTS below, write one sentence (max 30 words) telling
+the business why this tender fits or does not, naming the strongest match and the most important gap.
+Then list up to 2 actions that would close gaps. Never change the score. UK English, no hype.
+MATCH RESULTS: { score: 92, met: [...], missing: [...], similarWork: [...], distanceMiles: 38 }
+Return JSON: { "why": "", "actions": [ { "label": "", "route": "" } ] }</pre>
+      <p style="font-size:12.5px;color:#8F87A3">All buyers, values and figures on this page are sample data for demonstration.</p>
+    </section>
+  </main>
+</div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const OPPS = [
+  { id: 'o1', fit: 92, top: true, src: 'Find a Tender', cpv: 'Repair and maintenance of mechanical installations', buyer: 'Severnvale NHS Foundation Trust', title: 'Planned and reactive mechanical maintenance, 3 hospital sites', value: '£1.8m', term: '4 years', deadline: '18 Dec', days: 21, region: 'West Midlands · 38 miles',
+    reasons: [['ok', 'ISO 45001 and ISO 9001 required: you hold both, valid to 2027 and beyond'], ['ok', "£10m employers' liability required: you hold £10m"], ['ok', '2 similar contracts in your case studies (hospital estates)'], ['no', 'Constructionline Gold requested: you hold Silver']],
+    why: 'Strong fit: your hospital estates work and certificates match. Upgrading to Constructionline Gold before 18 Dec would remove the only gap.', q: 42, drafted: 38 },
+  { id: 'o2', fit: 84, src: 'Contracts Finder', cpv: 'Inspection services', buyer: 'Midshire County Council', title: 'Lifting equipment thorough examination framework (LOLER)', value: '£640k', term: '3 years', deadline: '9 Jan', days: 43, region: 'East Midlands · 52 miles',
+    reasons: [['ok', 'LOLER competent persons: 3 in your training matrix'], ['ok', 'SafeContractor accreditation held'], ['mid', 'Social value plan requested: no approved answer in your library yet']],
+    why: 'Good fit on competence and accreditation. ALICE can draft a social value answer from your records to close the gap.', q: 28, drafted: 22 },
+  { id: 'o3', fit: 61, src: 'Find a Tender', cpv: 'Boiler servicing', buyer: 'West Riding Housing Group', title: 'Communal boiler servicing and repairs', value: '£420k', term: '3 years', deadline: '22 Dec', days: 25, region: 'West Yorkshire · 12 miles from Halifax',
+    reasons: [['ok', 'Within 12 miles of your Halifax depot'], ['no', '6 Gas Safe registered engineers required: you have 3'], ['no', 'Social housing experience requested: none in your case studies']],
+    why: 'Weak fit: two mandatory gaps. Worth watching only if you plan to grow your gas team.', q: 34, drafted: 15 },
+];
+const ringCol = f => f >= 85 ? '#34D399' : f >= 70 ? '#F0BE62' : '#F28A85';
+function drawOpps() {
+  $('#opps').innerHTML = OPPS.map(o => `<article class="opp ${o.top ? 'top' : ''}" id="${o.id}">
+    <div class="fit"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#2B2439" stroke-width="6"/><circle class="arc" cx="32" cy="32" r="26" fill="none" stroke="${ringCol(o.fit)}" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" data-fit="${o.fit}" transform="rotate(-90 32 32)" style="transition:stroke-dasharray 1s cubic-bezier(.2,1,.3,1)"/></svg><b>${o.fit}%</b><span>FIT</span></div>
+    <div><div class="src"><span class="tag">${o.src}</span>${o.cpv}${o.top ? '<span class="tag" style="background:#10291F;color:#7FE0B0">Best match today</span>' : ''}</div>
+      <h3>${o.title}</h3><div class="buyer">${o.buyer}</div>
+      <div class="facts"><div><span>Value</span>${o.value} · ${o.term}</div><div><span>Deadline</span>${o.deadline} · ${o.days} days</div><div><span>Location</span>${o.region}</div></div>
+      <div class="reasons">${o.reasons.map(([c, t]) => `<div class="${c}"><i>${c === 'ok' ? '✓' : c === 'no' ? '✕' : '!'}</i><span>${t}</span></div>`).join('')}</div></div>
+    <div class="side"><div class="why">✦ ${o.why}</div>
+      <button class="btn p" data-start="${o.id}">Start bid</button><button class="btn g" data-pass="${o.id}">Not for us</button>
+      <div class="prog" id="p-${o.id}"><div class="step" data-k="0"><span class="s"></span>Downloading tender pack (4 files)</div><div class="step" data-k="1"><span class="s"></span>Extracting requirements and dates</div><div class="step" data-k="2"><span class="s"></span>Drafting ${o.q} answers from your library</div><div class="bar"><i style="width:0"></i></div><div class="hidden-note" id="pn-${o.id}"></div></div>
+      <div class="started" id="s-${o.id}">✓ Bid created in Tender Autopilot</div></div></article>`).join('');
+  requestAnimationFrame(() => setTimeout(() => document.querySelectorAll('.arc').forEach(a => a.setAttribute('stroke-dasharray', `${a.dataset.fit} 100`)), 150));
+}
+drawOpps();
+function count(el, to, ms = 1400) { const t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / ms); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))).toLocaleString('en-GB'); if (k < 1) requestAnimationFrame(f); })(t0); }
+count($('#scanN'), 1248);
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.innerHTML = '<i>✓</i>'; d.append(t); document.body.appendChild(d); setTimeout(() => d.remove(), 3000); }
+let bids = 2, pipe = 1.06;
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) { document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + b.dataset.tab)); }
+  if (b.dataset.start) startBid(b.dataset.start, b);
+  if (b.dataset.pass) { const c = $('#' + b.dataset.pass); c.style.opacity = .35; c.style.transform = 'scale(.99)'; b.textContent = 'Hidden · reason: not our work'; b.disabled = true; toast("Got it. I'll show fewer boiler servicing tenders."); }
+  if (b.id === 'qSend') { b.textContent = 'Sent ✓'; b.disabled = true; toast('Questionnaire sent. 6 answers you completed are saved to your library.'); }
+  if (b.id === 'copyLink') { b.textContent = 'Link copied'; toast('Trust centre link copied'); }
+  if (b.id === 'rBuild') buildPack(b);
+});
+function startBid(id, btn) {
+  const o = OPPS.find(x => x.id === id), p = $('#p-' + id); btn.disabled = true; btn.textContent = 'Starting bid…'; p.classList.add('on'); btn.nextElementSibling.style.display = 'none';
+  const steps = [...p.querySelectorAll('.step')], bar = p.querySelector('.bar i'), note = $('#pn-' + id); let i = 0;
+  const run = () => { steps.forEach((s, k) => { s.classList.toggle('done', k < i); s.classList.toggle('run', k === i); });
+    if (i === 2) { let n = 0; const tick = setInterval(() => { n += 2; const d = Math.min(n, o.drafted); bar.style.width = (d / o.q * 100) + '%'; note.textContent = `${d} of ${o.q} drafted`; if (d >= o.drafted) { clearInterval(tick); steps[2].classList.remove('run'); steps[2].classList.add('done'); note.textContent = `${o.drafted} drafted · ${o.q - o.drafted} need you`; btn.textContent = 'Open in Tender Autopilot'; btn.disabled = false; $('#s-' + id).classList.add('on');
+          bids++; pipe += parseFloat(o.value.replace(/[£km]/g, '')) / (o.value.includes('k') ? 1000 : 1); $('#kBids').textContent = bids; $('#kPipe').textContent = '£' + pipe.toFixed(2) + 'm'; toast(`Bid started: ${o.buyer}. ${o.drafted} of ${o.q} answers drafted.`); } }, 70); return; }
+    i++; setTimeout(run, 900); };
+  setTimeout(run, 300);
+}
+function buildPack(b) { b.disabled = true; b.textContent = 'Building…'; const items = [...document.querySelectorAll('#rlist .chk')]; items.forEach((it, k) => setTimeout(() => { it.classList.add('done'); if (k === items.length - 1) { $('#rDone').classList.add('on'); b.textContent = 'Pack ready'; toast('Renewal evidence pack ready'); } }, 450 * (k + 1))); }
+const qs = [['B1', 'Company registration number', '04871234', 'Company facts', 1], ['C3', 'Do you hold ISO 45001 certification?', 'Yes. BSI certificate GB-HS-10322, valid to 19 March 2029.', 'Certificate register', 1], ['C7', 'Provide your RIDDOR accident frequency rate for the last 3 years', '0.42, 0.39 and 0.31 per 100,000 hours (2024 to 2026).', 'Incident register', 1], ['D2', 'Describe your approach to managing subcontractors', 'Subcontractors are pre-qualified in iMS OS: insurance, accreditations and competence are checked before work and monitored live…', 'Supplier procedure v4 · Suppliers module', 1], ['E1', 'Annual turnover for the last 2 financial years', '', 'Not in your records', 0], ['F4', 'Provide two client references', '', 'Needs you', 0]];
+$('#qlist').innerHTML = qs.map(([n, q, a, s, ok]) => `<div class="qi"><span class="n">${n}</span><div><div class="qq">${q}</div>${a ? `<div class="ans">${a}</div>` : ''}<div class="srcs">${ok ? 'Source: ' : ''}${s}</div></div>${ok ? '<span class="st s-ok">Filled</span>' : '<span class="st s-wa">Needs you</span>'}</div>`).join('');
+</script>
+</body>
+</html>

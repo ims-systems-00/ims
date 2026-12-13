@@ -21,6 +21,7 @@ const stored: Invitation = {
   inviterName: "Admin One",
   organisationName: "Acme Ltd",
   expiresAt: new Date(Date.now() + 60_000),
+  accessExpiresAt: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -215,7 +216,12 @@ describe("createInvitationService", () => {
       alreadyMember: false,
     });
     expect(membershipsCreated).toEqual([
-      { organizationId: ORG_ID, userId: "user-9", role: "Basic User" },
+      {
+        organizationId: ORG_ID,
+        userId: "user-9",
+        role: "Basic User",
+        accessExpiresAt: null,
+      },
     ]);
     expect(projected).toHaveLength(1);
     expect(repository.remove).toHaveBeenCalledWith(stored.id);
@@ -247,6 +253,7 @@ describe("createInvitationService", () => {
         organizationId: ORG_ID,
         userId: "user-su",
         role: "Super Admin",
+        accessExpiresAt: null,
       },
     ]);
   });
@@ -304,5 +311,75 @@ describe("createInvitationService", () => {
     });
     expect(received).toHaveLength(1);
     expect(received[0]?.status).toBe("Pending");
+  });
+
+  describe("temporary access", () => {
+    const future = new Date(Date.now() + 30 * 86_400_000);
+
+    it("stores the access end date for External roles", async () => {
+      const { service, repository } = makeService();
+      await service.create(admin, {
+        email: "auditor@ext.example",
+        role: "External Auditor",
+        accessExpiresAt: future,
+      });
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          role: "External Auditor",
+          accessExpiresAt: future,
+        })
+      );
+    });
+
+    it("ignores an access end date for non-External roles", async () => {
+      const { service, repository } = makeService();
+      await service.create(admin, {
+        email: "staff@acme.example",
+        role: "Basic User",
+        accessExpiresAt: future,
+      });
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ accessExpiresAt: null })
+      );
+    });
+
+    it("copies the access end date onto the membership on accept", async () => {
+      const invite: Invitation = {
+        ...stored,
+        role: "External User",
+        accessExpiresAt: future,
+      };
+      const { service, membershipsCreated } = makeService({
+        repository: fakeRepository(invite),
+        existingUser: { id: "user-9", email: invite.email, name: "Ext" },
+      });
+      await service.accept(
+        { subjectId: "user-9", email: invite.email },
+        "raw-token"
+      );
+      expect(membershipsCreated[0]).toMatchObject({
+        role: "External User",
+        accessExpiresAt: future,
+      });
+    });
+
+    it("rejects accept and resend once the access period has ended", async () => {
+      const invite: Invitation = {
+        ...stored,
+        role: "External User",
+        accessExpiresAt: new Date(Date.now() - 1_000),
+      };
+      const { service, membershipsCreated } = makeService({
+        repository: fakeRepository(invite),
+        existingUser: { id: "user-9", email: invite.email, name: "Ext" },
+      });
+      await expect(
+        service.accept({ subjectId: "user-9", email: invite.email }, "raw")
+      ).rejects.toThrow(/access period/);
+      await expect(service.resend(admin, invite.id)).rejects.toThrow(
+        /access period/
+      );
+      expect(membershipsCreated).toHaveLength(0);
+    });
   });
 });

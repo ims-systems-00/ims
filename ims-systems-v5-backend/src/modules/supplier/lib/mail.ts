@@ -20,6 +20,10 @@ export type AslMailContent = {
   items: string[];
 };
 
+function expiredItem(d: AslSupplier["docs"][number]): string {
+  return `• ${d.type} (${d.ref || "on file"}) – expired ${d.exp}. Please send the renewed document.`;
+}
+
 function collectDocItems(
   supplier: AslSupplier,
   lead: number,
@@ -27,9 +31,7 @@ function collectDocItems(
 ): string[] {
   const items: string[] = [];
   for (const d of expiredDocs(supplier, lead, today)) {
-    items.push(
-      `• ${d.type} (${d.ref || "on file"}) – expired ${d.exp}. Please send the renewed document.`
-    );
+    items.push(expiredItem(d));
   }
   for (const d of soonDocs(supplier, lead, today)) {
     items.push(
@@ -54,11 +56,15 @@ export function buildSupplierMail(input: {
   actorName: string;
   uploadUrl: string;
   today?: Date;
+  /** List only these documents (expiry email) instead of all outstanding. */
+  expiredDocs?: AslSupplier["docs"];
   branding?: EmailBranding;
 }): AslMailContent {
   const today = input.today ?? startOfToday();
   const s = input.supplier;
-  const items = collectDocItems(s, input.settings.lead, today);
+  const items = input.expiredDocs
+    ? input.expiredDocs.map(expiredItem)
+    : collectDocItems(s, input.settings.lead, today);
   const due = toIsoDate(addDays(today, input.settings.follow + 7));
   const holdNote =
     s.crit === "Critical" || s.cat === "Contractor on site"

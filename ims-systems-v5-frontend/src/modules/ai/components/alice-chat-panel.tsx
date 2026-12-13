@@ -44,7 +44,7 @@ import {
   ALICE_FLOAT_Z_INDEX,
   clampPanelPosition,
   clampPanelWidth,
-  defaultPanelPosition,
+  initialPanelPosition,
   useAliceFloatLayoutStore,
 } from "../store/use-alice-float-layout-store";
 import type { AiChatProposal } from "../types-chat";
@@ -153,7 +153,7 @@ export function AliceChatPanel() {
   );
   const resolvedPosition =
     panelPos ??
-    defaultPanelPosition(resolvedWidth, panelHeightCap, fab);
+    initialPanelPosition(resolvedWidth, panelHeightCap, fab);
 
   useEffect(() => {
     if (open) {
@@ -184,7 +184,7 @@ export function AliceChatPanel() {
       setPanelWidth(width);
       const current =
         useAliceFloatLayoutStore.getState().panel ??
-        defaultPanelPosition(
+        initialPanelPosition(
           width,
           height,
           useAliceFloatLayoutStore.getState().fab
@@ -201,7 +201,7 @@ export function AliceChatPanel() {
     const el = panelRef.current;
     const height = el?.offsetHeight ?? panelHeightCap;
     const origin =
-      panelPos ?? defaultPanelPosition(resolvedWidth, height, fab);
+      panelPos ?? initialPanelPosition(resolvedWidth, height, fab);
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -247,7 +247,7 @@ export function AliceChatPanel() {
     const el = panelRef.current;
     const height = el?.offsetHeight ?? panelHeightCap;
     const origin =
-      panelPos ?? defaultPanelPosition(resolvedWidth, height, fab);
+      panelPos ?? initialPanelPosition(resolvedWidth, height, fab);
     resizeRef.current = {
       pointerId: event.pointerId,
       edge,

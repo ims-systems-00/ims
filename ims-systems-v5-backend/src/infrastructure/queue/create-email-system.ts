@@ -6,6 +6,7 @@ import {
   type OutgoingEmail,
   type SendEmailResult,
 } from "../email";
+import type { NotificationOutbox } from "../notification-digest";
 import { prepareOutgoingEmailImages } from "../email/inline-data-uri-images";
 import type { Logger } from "../logging/logger";
 import {
@@ -21,7 +22,9 @@ export type EnqueueEmailInput = Omit<EmailJobData, "kind"> & {
 };
 
 export type EnqueueEmailResult = {
-  mode: "queued" | "direct" | "disabled";
+  /** "suppressed": no recipient may be emailed (paused organisation). */
+  /** "deferred": held for the recipient's daily notification email. */
+  mode: "queued" | "direct" | "disabled" | "deferred" | "suppressed";
   queue?: string;
   jobId?: string;
   result?: SendEmailResult;
@@ -80,6 +83,13 @@ function toOutgoing(data: EmailJobData): OutgoingEmail {
 export function createEmailSystem(options: {
   config: AppConfig;
   logger: Logger;
+  /** Holds category "notification" mail for the once-a-day digest. */
+  notificationOutbox?: NotificationOutbox;
+  /** Returns who may still be emailed; drops paused organisations' users. */
+  filterRecipients?: (input: {
+    organizationId?: string;
+    to: string[];
+  }) => Promise<string[]>;
 }): EmailSystem {
   const { config, logger } = options;
   const transport = createEmailTransport(config, logger);
@@ -140,6 +150,33 @@ export function createEmailSystem(options: {
       kind: "raw",
       ...input,
     });
+    // "system" mail goes to the iMS team, not to customers.
+    if (options.filterRecipients && parsed.category !== "system") {
+      const to = Array.isArray(parsed.to) ? parsed.to : [parsed.to];
+      const allowed = await options.filterRecipients({
+        to,
+        ...(parsed.organizationId
+          ? { organizationId: parsed.organizationId }
+          : {}),
+      });
+      if (!allowed.length) {
+        logger.info(
+          { category: parsed.category, organizationId: parsed.organizationId },
+          "Email suppressed: organisation is paused"
+        );
+        return { mode: "suppressed" };
+      }
+      if (allowed.length < to.length) parsed.to = allowed;
+    }
+    if (
+      parsed.category === "notification" &&
+      config.EMAIL_ENABLED &&
+      options.notificationOutbox
+    ) {
+      await options.notificationOutbox.add(parsed);
+      return { mode: "deferred" };
+    }
+
     // Rewrite data:image logos → cid before queue/direct send so workers
     // and providers both receive inbox-safe inline attachments.
     const prepared = prepareOutgoingEmailImages({

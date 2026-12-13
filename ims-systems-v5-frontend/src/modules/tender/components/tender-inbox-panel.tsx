@@ -6,7 +6,7 @@ import {
   Plus,
   Upload,
 } from "lucide-react";
-import { EmptyState } from "@/shared/components/empty-state";
+import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/lib/utils";
@@ -154,23 +154,11 @@ export function TenderInboxPanel({
       {listQuery.isLoading ? (
         <PageLoader label="Loading questionnaires…" compact className="py-6" />
       ) : items.length === 0 ? (
-        <EmptyState
-          title="No questionnaires yet"
-          description="Create a tender and upload its pack, or import an xlsx, docx, csv or pasted questionnaire."
-          action={
-            canCreate ? (
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button type="button" variant="outline" onClick={onImport}>
-                  <Upload className="size-3.5" />
-                  Import questionnaire
-                </Button>
-                <Button type="button" onClick={onNewTender}>
-                  <Plus className="size-3.5" />
-                  New tender
-                </Button>
-              </div>
-            ) : undefined
-          }
+        <ModuleEmptyState
+          module="tender"
+          onPrimary={canCreate ? onNewTender : undefined}
+          onImport={canCreate ? onImport : false}
+          importLabel="Import questionnaire"
         />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border-subtle bg-card">

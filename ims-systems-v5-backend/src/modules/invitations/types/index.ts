@@ -34,6 +34,8 @@ export type Invitation = {
   /** Organisation display name, snapshotted for the recipient email/preview. */
   organisationName: string;
   expiresAt: Date;
+  /** Temporary organisation access end (External roles); null = permanent. */
+  accessExpiresAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -47,6 +49,8 @@ export type InvitationView = Invitation & {
 export type CreateInvitationInput = {
   email: string;
   role: InvitableOrganisationRole;
+  /** Temporary access end date — External User / External Auditor only. */
+  accessExpiresAt?: Date | null;
 };
 
 export type ListInvitationsQuery = {
@@ -71,6 +75,7 @@ export type InvitationPreview = {
   organisationName: string;
   inviterName: string;
   expiresAt: Date;
+  accessExpiresAt: Date | null;
   hasAccount: boolean;
 };
 

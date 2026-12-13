@@ -7,6 +7,8 @@ import type {
   LiveModule,
   LiveStandard,
   ModuleHealthResponse,
+  TopIssuesResponse,
+  VerifyFixResponse,
 } from "../types";
 
 const BASE = "/live-compliance";
@@ -32,11 +34,35 @@ export function getActionCentre(scope: "mine" | "all" = "mine"): Promise<ActionC
   return apiRequest<ActionCentreResponse>(`${BASE}/action-centre?scope=${scope}`);
 }
 
-export function snoozeAdvice(id: string, days = 7): Promise<{ adviceId: string; snoozedUntil: string }> {
+/** L30: a snooze always has a reason and an end date (YYYY-MM-DD, max 90 days). */
+export function snoozeAdvice(
+  id: string,
+  input: { reason: string; until: string }
+): Promise<{ adviceId: string; snoozedUntil: string; reason: string }> {
   return apiRequest(`${BASE}/advice/${encodeURIComponent(id)}/snooze`, {
     method: "POST",
-    body: { days },
+    body: input,
   });
+}
+
+export function unsnoozeAdvice(id: string): Promise<{ adviceId: string }> {
+  return apiRequest(`${BASE}/advice/${encodeURIComponent(id)}/snooze`, { method: "DELETE" });
+}
+
+export type SnoozedAdvice = {
+  adviceId: string;
+  module: string;
+  clause: string;
+  severity: string;
+  title: string;
+  snoozedUntil: string;
+  snoozedBy: string | null;
+  snoozedAt: string | null;
+  reason: string | null;
+};
+
+export function listSnoozedAdvice(): Promise<{ items: SnoozedAdvice[] }> {
+  return apiRequest(`${BASE}/advice/snoozed`);
 }
 
 export function runAdviceAction(id: string): Promise<{ message: string }> {
@@ -45,4 +71,17 @@ export function runAdviceAction(id: string): Promise<{ message: string }> {
 
 export function listLiveActivity(limit = 6): Promise<LiveActivity[]> {
   return apiRequest<LiveActivity[]>(`${BASE}/activity?limit=${limit}`);
+}
+
+/** Action Centre v2: the top issues, ranked, explained and with a guided fix. */
+export function getTopIssues(): Promise<TopIssuesResponse> {
+  return apiRequest<TopIssuesResponse>(`${BASE}/action-centre/top`);
+}
+
+/** Action Centre v2: re-evaluate now and report what a fix really changed. */
+export function verifyAdviceFix(id: string, clause?: string | null): Promise<VerifyFixResponse> {
+  return apiRequest<VerifyFixResponse>(`${BASE}/advice/${encodeURIComponent(id)}/verify`, {
+    method: "POST",
+    body: { clause: clause || null },
+  });
 }

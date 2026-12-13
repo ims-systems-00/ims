@@ -1,0 +1,12 @@
+export { createActivityLogService, ADMIN_ROLES } from "./services/activity-log.service";
+export type { ActivityLogService, ActivityLogAccessPort } from "./services/activity-log.service";
+export { createActivityLogRouter } from "./routes/activity-log.routes";
+export { createActivityCaptureMiddleware } from "./middleware/capture";
+export type { ActivityLocals } from "./middleware/capture";
+export { installActivityDiffPlugin } from "./lib/capture-context";
+export { createActivityLogStore, createInMemoryActivityLogStore } from "./repositories/activity-log.repository";
+export { describe as describeActivity, toCsv as activityCsv, CSV_COLUMNS } from "./lib/describe";
+export { classify as classifyActivity } from "./lib/classify";
+export { diff as activityDiff } from "./lib/diff";
+export { verifyActivityChain, computeActivityHash, nextActivityEntry } from "./lib/chain";
+export type * from "./types";

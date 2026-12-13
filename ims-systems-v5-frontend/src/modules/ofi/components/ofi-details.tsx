@@ -1,6 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import { FormField } from "@/shared/components/form-field";
-import { Button } from "@/shared/components/ui/button";
+import { useState, type ReactNode } from "react";
 import { notify } from "@/shared/lib/toast";
 import { UserDetailsSheet } from "@/modules/users";
 import { useUserQuery } from "@/modules/users/hooks/use-users";
@@ -9,7 +7,11 @@ import {
   useRemoveOfiAttachmentMutation,
   useUpdateOfiMutation,
 } from "../hooks/use-ofi";
-import { attachmentFormSchema } from "../schemas";
+import {
+  AttachmentUploadButton,
+  RecordAttachmentList,
+  type UploadedAttachment,
+} from "@/modules/files";
 import type { Ofi } from "../types";
 import { OfiStatusBadge } from "./ofi-badges";
 import { formatDate } from "@/shared/lib/format-date";
@@ -61,62 +63,41 @@ type OfiDetailsProps = {
  */
 export function OfiDetails({ ofi }: OfiDetailsProps) {
   const [userSheetId, setUserSheetId] = useState<string | null>(null);
-  const [attachName, setAttachName] = useState("");
-  const [attachUrl, setAttachUrl] = useState("");
-  const [attachError, setAttachError] = useState<string | undefined>();
-  const [removingAttachmentId, setRemovingAttachmentId] = useState<
-    string | null
-  >(null);
 
   const implemented = ofi.implemented.status === "Implemented";
   const updateMutation = useUpdateOfiMutation(ofi.id);
   const removeAttachmentMutation = useRemoveOfiAttachmentMutation(ofi.id);
 
-  async function handleAddAttachment(event: FormEvent) {
-    event.preventDefault();
-    const parsed = attachmentFormSchema.safeParse({
-      fileName: attachName,
-      url: attachUrl || undefined,
-    });
-    if (!parsed.success) {
-      setAttachError(parsed.error.issues[0]?.message ?? "Invalid attachment");
-      return;
-    }
-    setAttachError(undefined);
+  async function handleUploaded(files: UploadedAttachment[]) {
     try {
-      await updateMutation.mutateAsync({
-        attachments: [
-          {
-            fileName: parsed.data.fileName,
-            url: parsed.data.url || undefined,
-          },
-        ],
-      });
-      setAttachName("");
-      setAttachUrl("");
-      notify.success("Attachment added");
+      await updateMutation.mutateAsync({ attachments: files });
+      notify.success(
+        files.length === 1 ? "Attachment added" : `${files.length} attachments added`
+      );
     } catch (error) {
       notify.fromError(error, "Unable to add attachment");
     }
   }
 
   async function handleRemoveAttachment(attachmentId: string) {
-    setRemovingAttachmentId(attachmentId);
     try {
       await removeAttachmentMutation.mutateAsync(attachmentId);
       notify.success("Attachment removed");
     } catch (error) {
       notify.fromError(error, "Unable to remove attachment");
-    } finally {
-      setRemovingAttachmentId(null);
     }
   }
 
   return (
     <div className="space-y-6">
-      <section className="space-y-3">
+      <section
+        className="space-y-3 rounded-md"
+        data-celebrate-id={`ofi-header:${ofi.id}`}
+      >
         <div className="flex flex-wrap items-center gap-2">
-          <OfiStatusBadge status={ofi.displayStatus} />
+          <span data-celebrate-status className="inline-flex">
+            <OfiStatusBadge status={ofi.displayStatus} />
+          </span>
           <span className="ims-text-meta font-mono">{ofi.reference}</span>
         </div>
         <h3 className="text-base font-semibold tracking-tight">{ofi.title}</h3>
@@ -171,82 +152,18 @@ export function OfiDetails({ ofi }: OfiDetailsProps) {
         <h3 className="ims-text-section border-b border-border-subtle pb-2">
           Attachments
         </h3>
-        {ofi.attachments.length === 0 ? (
-          <p className="ims-text-meta">No attachments.</p>
-        ) : (
-          <ul className="space-y-2">
-            {ofi.attachments.map((file) => (
-              <li
-                key={file.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border-subtle px-3 py-2 text-sm"
-              >
-                <div className="min-w-0">
-                  {file.url ? (
-                    <a
-                      href={file.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-medium underline-offset-2 hover:underline"
-                    >
-                      {file.fileName}
-                    </a>
-                  ) : (
-                    <span className="font-medium">{file.fileName}</span>
-                  )}
-                  <p className="ims-text-meta">
-                    Added {formatDate(file.uploadedAt)}
-                  </p>
-                </div>
-                {!implemented ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={removingAttachmentId === file.id}
-                    onClick={() => void handleRemoveAttachment(file.id)}
-                  >
-                    {removingAttachmentId === file.id ? "Removing…" : "Remove"}
-                  </Button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-
+        <RecordAttachmentList
+          attachments={ofi.attachments}
+          onRemove={
+            implemented ? undefined : (file) => handleRemoveAttachment(file.id)
+          }
+        />
         {!implemented ? (
-          <form
-            className="space-y-3 rounded-sm border border-border-subtle p-3"
-            onSubmit={(e) => void handleAddAttachment(e)}
-          >
-            <p className="text-sm font-medium">Add attachment metadata</p>
-            <FormField label="File name" required error={attachError}>
-              <input
-                className="ims-field"
-                value={attachName}
-                disabled={updateMutation.isPending}
-                onChange={(event) => setAttachName(event.target.value)}
-              />
-            </FormField>
-            <FormField label="URL" description="Optional link to the file">
-              <input
-                className="ims-field"
-                value={attachUrl}
-                disabled={updateMutation.isPending}
-                placeholder="https://…"
-                onChange={(event) => setAttachUrl(event.target.value)}
-              />
-            </FormField>
-            <div className="flex justify-end">
-              <Button
-                type="submit"
-                size="sm"
-                variant="outline"
-                disabled={updateMutation.isPending}
-              >
-                {updateMutation.isPending ? "Adding…" : "Add attachment"}
-              </Button>
-            </div>
-          </form>
+          <AttachmentUploadButton
+            path="ofi"
+            disabled={updateMutation.isPending}
+            onUploaded={handleUploaded}
+          />
         ) : null}
       </section>
 

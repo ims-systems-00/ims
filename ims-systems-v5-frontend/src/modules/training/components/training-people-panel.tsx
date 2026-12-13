@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { Plus, UserPlus } from "lucide-react";
 import { EmptyState } from "@/shared/components/empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
@@ -61,6 +62,7 @@ export function TrainingPeoplePanel({
   const rolesQuery = useRolesQuery();
   const settingsQuery = useTrainingSettingsQuery();
   const addExternal = useAddExternalPersonMutation();
+  const action = useSheetAction();
 
   const people = peopleQuery.data ?? [];
   const roles = rolesQuery.data ?? [];
@@ -78,21 +80,27 @@ export function TrainingPeoplePanel({
       notify.error(parsed.error.issues[0]?.message ?? "Invalid form");
       return;
     }
-    try {
-      const person = await addExternal.mutateAsync({
+    await action.run("training.person.external", {
+      save: () =>
+        addExternal.mutateAsync({
+          name: parsed.data.name,
+          email: parsed.data.email,
+          company: parsed.data.company || undefined,
+        }),
+      record: {
         name: parsed.data.name,
-        email: parsed.data.email,
-        company: parsed.data.company || undefined,
-      });
-      notify.success("External person added");
-      setExternalOpen(false);
-      setExtName("");
-      setExtEmail("");
-      setExtCompany("");
-      onOpenPerson(person.id);
-    } catch (error) {
-      notify.fromError(error, "Unable to add external person");
-    }
+        company: parsed.data.company ? ` (${parsed.data.company})` : "",
+      },
+      close: () => {
+        setExternalOpen(false);
+        setExtName("");
+        setExtEmail("");
+        setExtCompany("");
+      },
+      // Open their profile once the popup has said what happened.
+      afterOutcome: (person) => onOpenPerson(person.id),
+      errorMessage: "Unable to add external person",
+    });
   }
 
   return (

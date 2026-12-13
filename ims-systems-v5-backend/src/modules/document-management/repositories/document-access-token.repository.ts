@@ -1,3 +1,4 @@
+import { isOrganisationPaused } from "../../organisation/adapters/organisation-pause";
 import { createHash, randomBytes } from "node:crypto";
 import { getDocumentAccessTokenModel } from "./document-access-token.model";
 
@@ -89,7 +90,8 @@ export function createDocumentAccessTokenStore() {
       const doc = await Model.findOne({
         tokenHash: hashAccessToken(rawToken),
       }).lean();
-      return doc ? toRecord(doc) : null;
+      if (!doc || (await isOrganisationPaused(doc.organizationId))) return null;
+      return toRecord(doc);
     },
 
     async markUsed(id: string): Promise<void> {

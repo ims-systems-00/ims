@@ -1,11 +1,11 @@
+import { SnoozeButton } from "./snooze-button";
 import { useNavigate } from "react-router-dom";
-import { BellOff, CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2, Sparkles } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import {
   useRunAdviceActionMutation,
-  useSnoozeAdviceMutation,
 } from "../hooks/use-live-compliance";
 import { ACTION_BUCKET_LABELS, actionMeta } from "../lib/action-centre";
 import { SEVERITY_DOT_CLASS, SEVERITY_LABELS } from "../lib/health";
@@ -56,9 +56,8 @@ function ActionRow({
 }) {
   const navigate = useNavigate();
   const runAction = useRunAdviceActionMutation();
-  const snooze = useSnoozeAdviceMutation();
   const openAlice = useAliceSheetStore((s) => s.open);
-  const busy = runAction.isPending || snooze.isPending;
+  const busy = runAction.isPending;
 
   function onAction() {
     if (item.action.type === "navigate") {
@@ -111,26 +110,12 @@ function ActionRow({
             <Sparkles className="size-3.5" />
           </Button>
         ) : null}
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="ghost"
+        <SnoozeButton
+          adviceId={item.id}
+          title={item.title}
           className="size-7 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-          aria-label="Snooze"
-          title="Snooze for 7 days"
           disabled={busy}
-          onClick={() =>
-            snooze.mutate(
-              { id: item.id, days: 7 },
-              {
-                onSuccess: () => notify.info("Snoozed for 7 days"),
-                onError: (error) => notify.fromError(error, "Unable to snooze"),
-              }
-            )
-          }
-        >
-          <BellOff className="size-3.5" />
-        </Button>
+        />
         <Button
           type="button"
           size="sm"
@@ -190,7 +175,12 @@ export function ActionCentreList({
         <section key={group.bucket} aria-label={ACTION_BUCKET_LABELS[group.bucket]}>
           <h3 className="mb-1 flex items-center gap-2 px-2 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">
             {ACTION_BUCKET_LABELS[group.bucket]}
-            <span className="tabular-nums">{group.total}</span>
+            {/* "3 of 7" when the list is capped, so the heading matches the rows (L8). */}
+            <span className="tabular-nums">
+              {group.rows.length < group.total
+                ? `${group.rows.length} of ${group.total}`
+                : group.total}
+            </span>
           </h3>
           <ul className="space-y-0.5">
             {group.rows.map((item) => (

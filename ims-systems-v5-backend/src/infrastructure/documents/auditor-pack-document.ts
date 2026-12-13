@@ -467,7 +467,7 @@ export function wrapAuditorPackDocument(
       ${sections}
       <footer class="doc-footer">
         <div>${footerNote}</div>
-        <div><strong>IMS Systems</strong> · ${moduleLabel}</div>
+        <div><strong>iMS OS</strong> · ${moduleLabel}</div>
       </footer>
     </div>
   </article>

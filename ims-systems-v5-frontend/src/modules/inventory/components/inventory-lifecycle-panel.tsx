@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
-import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
+import type { ActionType } from "@/shared/lib/actions/registry";
 import { useMoveInventoryStageMutation } from "../hooks/use-inventory";
 import { moveStageFormSchema } from "../schemas";
 import {
@@ -32,6 +33,7 @@ export function InventoryLifecyclePanel({
   canEdit = true,
 }: InventoryLifecyclePanelProps) {
   const moveMutation = useMoveInventoryStageMutation(asset.id);
+  const action = useSheetAction();
   const stageOptions = ALLOWED[asset.stage] ?? [];
 
   const [stage, setStage] = useState<InventoryStage | "">(
@@ -70,23 +72,54 @@ export function InventoryLifecyclePanel({
       setError(parsed.error.issues[0]?.message ?? "Invalid form");
       return;
     }
-    try {
-      await moveMutation.mutateAsync({
-        stage: parsed.data.stage,
-        reason: parsed.data.reason || "",
-        approvedBy: parsed.data.approvedBy || "",
-        route: parsed.data.route || "",
-        evidence: parsed.data.evidence || "",
-        wipeCert: parsed.data.wipeCert || "",
-      });
-      notify.success(`Moved to ${parsed.data.stage}`);
+    const to = parsed.data.stage;
+    const type: ActionType =
+      to === "In service"
+        ? "inventory.stage.service"
+        : to === "Quarantined"
+          ? "inventory.quarantine"
+          : to === "Retired"
+            ? "inventory.retire"
+            : to === "Disposed"
+              ? "inventory.dispose"
+              : "inventory.stage";
+    const approver = parsed.data.approvedBy?.trim();
+    const kept = [
+      "the reason",
+      approver ? `approval by ${approver}` : "",
+      parsed.data.evidence?.trim() ? "the evidence" : "",
+      parsed.data.wipeCert?.trim() ? "the data-wipe certificate" : "",
+    ].filter(Boolean);
+    const res = await action.run(type, {
+      save: () =>
+        moveMutation.mutateAsync({
+          stage: to,
+          reason: parsed.data.reason || "",
+          approvedBy: parsed.data.approvedBy || "",
+          route: parsed.data.route || "",
+          evidence: parsed.data.evidence || "",
+          wipeCert: parsed.data.wipeCert || "",
+        }),
+      record: {
+        tag: asset.tag,
+        from: asset.stage,
+        stage: to,
+        reason: parsed.data.reason?.trim() ?? "",
+        route: parsed.data.route?.trim() ?? "",
+        kept:
+          kept.length > 1
+            ? `${kept.slice(0, -1).join(", ")} and ${kept[kept.length - 1]}`
+            : kept[0],
+      },
+      subtitle: asset.name,
+      errorMessage: "Unable to move stage",
+    });
+    if (res.status === "saved") {
       setReason("");
       setApprovedBy("");
       setRoute("");
       setEvidence("");
       setWipeCert("");
-    } catch (err) {
-      notify.fromError(err, "Unable to move stage");
     }
   }
 

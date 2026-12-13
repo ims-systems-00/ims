@@ -18,8 +18,23 @@ export type RecordChangedEvent = {
   at: Date;
 };
 
+/** A save in a module that feeds the Relyable rating. */
+export type EvidenceAddedEvent = {
+  organizationId: string;
+  module: string;
+  at: Date;
+};
+
+/** The Relyable rating was recalculated for an organisation. */
+export type RelyableUpdatedEvent = {
+  organizationId: string;
+  at: Date;
+};
+
 export type DomainEventMap = {
   "record.changed": RecordChangedEvent;
+  "evidence.added": EvidenceAddedEvent;
+  "relyable.updated": RelyableUpdatedEvent;
 };
 
 export type DomainEventName = keyof DomainEventMap;

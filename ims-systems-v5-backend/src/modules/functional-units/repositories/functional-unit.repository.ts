@@ -128,6 +128,10 @@ export function createFunctionalUnitRepository(): FunctionalUnitRepository {
         filter.accessType = query.accessType;
       }
 
+      if (query.ids) {
+        filter._id = { $in: query.ids };
+      }
+
       if (query.search && query.search.length > 0) {
         const escaped = query.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const regex = new RegExp(escaped, "i");

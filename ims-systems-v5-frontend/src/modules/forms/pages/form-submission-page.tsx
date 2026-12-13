@@ -18,6 +18,7 @@ import {
   useThemeImageSrc,
 } from "../lib/form-theme";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { celebrate } from "@/shared/celebrate";
 
 /**
  * Org-member fill page for shared form links.
@@ -66,7 +67,7 @@ export function FormSubmissionPage() {
           responseValue: values[el.id] ?? null,
         })),
       });
-      notify.success("Form submitted");
+      celebrate.small(null, { toast: "Form submitted" });
       setSubmitted(true);
     } catch (error) {
       notify.error(

@@ -1,0 +1,95 @@
+openapi: 3.0.3
+info:
+  title: iMS OS Tender v2
+  version: 2.0.0
+  description: >
+    New endpoints only, all under /api/v1/tender/v2. Existing endpoints (tender/overview, tender/health,
+    tender/questionnaires) are not changed. Every endpoint is tenant-scoped by the existing auth middleware.
+servers: [{ url: /api/v1 }]
+security: [{ bearer: [] }]
+components:
+  securitySchemes: { bearer: { type: http, scheme: bearer } }
+  schemas:
+    Snapshot:
+      type: object
+      properties:
+        takenAt: { type: string, format: date-time }
+        facts: { type: object }
+        records: { type: array, items: { $ref: '#/components/schemas/Record' } }
+        missing: { type: array, items: { type: object, properties: { source: { type: string }, error: { type: string } } } }
+    Record:
+      type: object
+      required: [id, kind, source, module, label]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [certificate, policy, insurance, metric, case, record] }
+        source: { type: string }
+        module: { type: string }
+        label: { type: string }
+        statement: { type: string }
+        tags: { type: array, items: { type: string } }
+        validTo: { type: string, format: date }
+        reviewDate: { type: string, format: date }
+        status: { type: string }
+        verified: { type: boolean }
+        version: { type: string }
+        amount: { type: number }
+        insType: { type: string }
+        standard: { type: string }
+        hash: { type: string }
+    Tender:
+      type: object
+      description: Shape produced by ims-tender.js newTender(); stored across tender_v2_* tables.
+      required: [id, title, buyer, deadline, status, matrix, answers, gaps, bid, snapshot]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        buyer: { type: string }
+        deadline: { type: string, format: date-time }
+        clarification: { type: string, format: date-time }
+        contractStart: { type: string, format: date-time }
+        value: { type: number }
+        status: { type: string, enum: [drafting, submitted, won, lost, withdrawn] }
+        matrix: { type: array, items: { type: object } }
+        answers: { type: object, additionalProperties: { type: object } }
+        gaps: { type: array, items: { type: object } }
+        bid: { type: object }
+        signoff: { type: object, nullable: true }
+        snapshot: { type: object, properties: { at: { type: string }, hash: { type: string }, records: { type: integer } } }
+        audit: { type: array, items: { type: object } }
+paths:
+  /tender/v2/flags:
+    get: { summary: 'Feature flags for this org: { tender_v2: bool }', responses: { '200': { description: OK } } }
+  /tender/v2/snapshot:
+    get:
+      summary: Evidence snapshot built server-side from the read-only sources (server/snapshot.js). Cached 15 min per tenant.
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Snapshot' } } } } }
+  /tender/v2/packs:
+    post:
+      summary: Upload a tender pack (PDF, DOCX, XLSX, ZIP; max 50 MB). Stored privately in the UK bucket; returns extracted text.
+      requestBody: { content: { multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary } } } } } }
+      responses: { '200': { description: '{ key, text, pages }' }, '415': { description: Unsupported file } }
+  /tender/v2/tenders:
+    get:
+      parameters: [{ name: status, in: query, schema: { type: string, enum: [active, decided] } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Tender' } } } } } }
+  /tender/v2/tenders/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get: { responses: { '200': { description: OK } , '404': { description: Not found } } }
+    put:
+      summary: Create or update. Server re-validates readiness before accepting status=submitted and refuses export without signoff.
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Tender' } } } }
+      responses: { '200': { description: OK }, '409': { description: Stale version }, '422': { description: Readiness check failed } }
+  /tender/v2/tenders/{id}/export:
+    post:
+      summary: "Create the portal files after sign-off: the buyer's own template completed (docx/xlsx), a Word response document and a PDF (LibreOffice). Returns { files: [{ kind: original|docx|pdf, filename, mime, size, sha256, url }], report: { placed, added, missing } }. 422 unless readiness().canExport."
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: File }, '422': { description: Not ready } }
+  /tender/v2/library:
+    get: { responses: { '200': { description: OK } } }
+    put: { responses: { '200': { description: OK } } }
+  /tender/v2/facts:
+    get: { responses: { '200': { description: OK } } }
+    put: { responses: { '200': { description: OK } } }
+  /tender/v2/audit:
+    post: { summary: Append an audit event (server re-computes the hash chain), responses: { '201': { description: Created } } }

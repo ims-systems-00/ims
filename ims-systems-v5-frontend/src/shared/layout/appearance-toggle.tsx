@@ -11,6 +11,7 @@ export function AppearanceToggle() {
   return (
     <Button
       type="button"
+      data-deck="appearance"
       variant="ghost"
       size="icon-sm"
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}

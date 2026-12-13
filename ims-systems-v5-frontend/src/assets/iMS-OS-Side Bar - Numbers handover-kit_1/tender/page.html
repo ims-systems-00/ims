@@ -1,0 +1,120 @@
+<title>iMS OS Tender Module</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a module preview a developer and a director both open
+   IDEA the real iMS OS screen, with its developer manual one tab away
+   PICTURE the live module itself, opened at its first-run guide
+   COLOUR iMS navy #0a2368 bar, indigo #4f39f6 actions, white working ground
+   TYPE Figtree throughout, as in the product
+   LAYOUT a slim app bar, then either the module full width or the manual in a 920px column */
+:root{--ink:#0e1540;--mute:#5b6290;--line:#dde2f2;--bg:#f6f7fc;--panel:#fff;--ind:#4f39f6;--indS:#efedff;--navy:#0a2368;color-scheme:light}
+:root[data-theme=dark]{--ink:#eef0ff;--mute:#a3a6d6;--line:#262b5e;--bg:#0b0e2a;--panel:#12163d;--indS:#221f63}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--ink:#eef0ff;--mute:#a3a6d6;--line:#262b5e;--bg:#0b0e2a;--panel:#12163d;--indS:#221f63}}
+html,body{height:100%}ims-tender{--ims-tender-offset:64px}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Figtree,system-ui,sans-serif}
+.bar{position:sticky;top:0;z-index:10;background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding:10px max(4vw,16px,env(safe-area-inset-left,0px));flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:-.01em;font-size:17px}.brand span{opacity:.6;font-weight:500}
+.seg{display:flex;background:rgba(255,255,255,.1);border-radius:10px;padding:3px;margin-left:auto}.seg button{border:0;background:none;color:#fff;font:600 14px Figtree,sans-serif;padding:7px 14px;border-radius:8px;cursor:pointer}.seg button[aria-pressed=true]{background:#fff;color:var(--navy)}
+.reset{border:1px solid rgba(255,255,255,.35);background:none;color:#fff;border-radius:8px;padding:6px 12px;font:600 13px Figtree,sans-serif;cursor:pointer}
+.note{font-size:13px;color:var(--mute);text-align:center;padding:10px 16px 0}
+.doc{max-width:920px;margin:0 auto;padding:32px max(5vw,16px,env(safe-area-inset-left,0px)) 80px}
+.doc h1{font-size:40px;line-height:1.08;letter-spacing:-.02em;margin:0 0 10px}.doc h2{font-size:24px;letter-spacing:-.01em;margin:44px 0 12px}.doc h3{font-size:18px;margin:26px 0 8px}
+.lead{font-size:18px;color:var(--mute);margin:0 0 24px;max-width:70ch}
+.doc p,.doc li{max-width:72ch}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:12px}ol.steps>li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+ol.steps>li::before{content:counter(s);width:30px;height:30px;border-radius:50%;background:var(--indS);color:var(--ind);font-weight:700;display:grid;place-items:center}
+code{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--indS);border-radius:5px;padding:1px 5px}
+pre{background:#0e1540;color:#e6e8ff;border-radius:12px;padding:16px;overflow-x:auto;font:13px/1.55 ui-monospace,Menlo,monospace}pre code{background:none;padding:0;color:inherit}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600;font-size:13px}tr:last-child td{border-bottom:0}
+.y{color:#0f8a5f;font-weight:700}.c{color:#a15c00;font-weight:600}
+.never{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.never div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.prompts{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 22px 18px}
+.files{columns:2;font:13px ui-monospace,Menlo,monospace;color:var(--mute)}
+@media (max-width:600px){.bar{position:static}ims-tender{--ims-tender-offset:0px}.doc h1{font-size:30px}.never{grid-template-columns:1fr}.files{columns:1}.seg{margin-left:0}}
+</style>
+<div class="bar"><div class="brand">iMS OS <span>· Tender</span></div>
+  <div class="seg" role="group" aria-label="View"><button id="vm" aria-pressed="true">Module</button><button id="vd" aria-pressed="false">For developers</button></div>
+  <button class="reset" id="reset" title="Start the demo again, with the first-run guide">Restart demo</button></div>
+<main id="module"><p class="note">Sample organisation and sample tender. Every screen, rule and check is the real module code.</p><div id="mount"></div></main>
+<main id="dev" class="doc" hidden></main>
+<script>
+/*__BUNDLE__*/
+const DATA = "__DATA__";
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function md(src) {
+  const out = []; const L = src.split('\n'); let i = 0;
+  const inl = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  while (i < L.length) {
+    const l = L[i];
+    if (l.startsWith('```')) { const b = []; i++; while (i < L.length && !L[i].startsWith('```')) b.push(L[i++]); i++; out.push(`<pre><code>${esc(b.join('\n'))}</code></pre>`); continue; }
+    const h = l.match(/^(#{1,4}) (.*)/); if (h) { const n = Math.min(4, h[1].length + 1); out.push(`<h${n}>${inl(h[2])}</h${n}>`); i++; continue; }
+    if (/^\s*([-*]|\d+\.) /.test(l)) { const ord = /^\s*\d+\./.test(l); const it = []; while (i < L.length && /^\s*([-*]|\d+\.) /.test(L[i])) it.push(L[i++].replace(/^\s*([-*]|\d+\.) /, '')); out.push(`<${ord ? 'ol' : 'ul'}>${it.map(x => `<li>${inl(x)}</li>`).join('')}</${ord ? 'ol' : 'ul'}>`); continue; }
+    if (l.startsWith('|')) { const rows = []; while (i < L.length && L[i].startsWith('|')) rows.push(L[i++]); const cells = r => r.split('|').slice(1, -1).map(c => c.trim()); out.push(`<div class="tw"><table><tr>${cells(rows[0]).map(c => `<th>${inl(c)}</th>`).join('')}</tr>${rows.slice(2).map(r => `<tr>${cells(r).map(c => `<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</table></div>`); continue; }
+    if (!l.trim()) { i++; continue; }
+    const p = []; while (i < L.length && L[i].trim() && !/^(#|```|\||\s*([-*]|\d+\.) )/.test(L[i])) p.push(L[i++]); out.push(`<p>${inl(p.join(' '))}</p>`);
+  }
+  return out.join('');
+}
+const { SOURCES, EXTERNAL } = NS_sources;
+document.getElementById('dev').innerHTML = `
+<h1>Tender module v2: developer handover</h1>
+<p class="lead">A drop-in replacement for the current Tender Hub. It runs at the same address behind a feature flag. It only reads from the other modules, and it keeps the classic hub one click away until you retire it.</p>
+<h2>Replace the Tender Hub without breaking anything</h2>
+<ol class="steps">
+<li><div><b>Add the files.</b> Copy <code>tender/</code> and <code>fixes/documents.js</code>, which supplies the SHA-256 used for the audit chain. They are plain ES modules with no dependencies and no build step. <code>&lt;ims-tender&gt;</code> works inside React, Vue or plain HTML.</div></li>
+<li><div><b>Run <code>server/migration.sql</code>.</b> It only creates new <code>tender_v2_*</code> tables. It does not alter or drop anything, so the classic hub's data is untouched.</div></li>
+<li><div><b>Add the <code>/api/v1/tender/v2/*</code> endpoints</b> in <code>server/openapi.yaml</code>. The snapshot comes from <code>server/snapshot.js</code>. Check the mappers marked <code>CONFIRM</code> against the real responses; the table below shows which source paths are already confirmed.</div></li>
+<li><div><b>Register the ALICE tasks</b> <code>tender_read_pack</code>, <code>tender_draft</code> and the rest on the existing runner (<code>live-compliance/alice/tasks/{task}/run</code>). Use <code>alice/PROMPTS.md</code> and validate against <code>alice/schemas.json</code>. If ALICE is down, the module falls back to its rules engine automatically.</div></li>
+<li><div><b>Route <code>/tender</code></b> through <code>resolveTenderRoute()</code>. Flag on renders <code>&lt;ims-tender&gt;</code>; flag off renders the existing hub. <code>/tender?classic=1</code> always opens the classic hub.</div></li>
+<li><div><b>Roll out in stages:</b> your own organisation first (<code>tender_v2: ['ims-org-id']</code>), then the pilot customers, then everyone (<code>true</code>). <code>tender_v2_kill: true</code> sends everyone back to the classic hub instantly.</div></li>
+<li><div><b>Run the tests.</b> <code>node --test tests/*.test.js</code>. Then capture one real <code>tender/questionnaires</code> response into the legacy fixture and re-run test T15, so old bids are proven to show correctly.</div></li>
+<li><div><b>Rollback = flag off.</b> Nothing else to undo. The new data stays in its own tables for when you switch back on.</div></li>
+</ol>
+<pre><code>// Router (pseudo-code for the existing app)
+import { resolveTenderRoute } from './tender/engine.js';
+import { LiveProvider } from './tender/provider.js';
+import './tender/ims-tender.js';
+
+route('/tender', async ({ org, query }) =&gt; {
+  const flags = await api.get('/tender/v2/flags');
+  if (resolveTenderRoute({ flags, orgId: org.id, query }) === 'classic') return renderClassicTenderHub();
+  const el = document.createElement('ims-tender');
+  el.provider = new LiveProvider({ getToken: auth.getToken, user: currentUser });
+  el.addEventListener('ims-tender:navigate', e =&gt; router.push(e.detail.path));   // gap fix routes open Carbon OS, Documents...
+  return el;
+});</code></pre>
+<h2>Submitting: files for the tender portal</h2>
+<p>After the director signs off, <b>Submit → Create submission files</b> produces what the user uploads to the portal. It's locked until every readiness check is green, and editing any answer after sign-off clears the sign-off.</p>
+<div class="tw"><table><tr><th>File</th><th>What it is</th><th>How it's made</th></tr>
+<tr><td><b>Completed buyer template</b><br><code>&lt;pack name&gt; - completed.docx|xlsx</code></td><td>The buyer's own file, unchanged except that every box is filled: yes/no responses and evidence for pass/fail items, each answer in its answer box, and the declaration (name, position, date, signed).</td><td><code>export/docx.js fillDocx</code>, <code>export/xlsx.js fillXlsx</code>. Each answer takes the style of its box (the grey or italic placeholder style is dropped). If a question has no box, the answer goes under the question and the user is told.</td></tr>
+<tr><td><b>Word response document</b><br><code>&lt;reference&gt; - &lt;supplier&gt; - Tender response.docx</code></td><td>Every answer in the buyer's numbering and order, with the pass/fail table, an evidence list and the declaration. Made for every pack, including PDF packs.</td><td><code>export/docx.js buildDocx</code></td></tr>
+<tr><td><b>PDF</b><br><code>... - Tender response.pdf</code></td><td>For portals that want PDF uploads.</td><td>Server: LibreOffice converts the completed Word file, so the PDF matches the Word file exactly (<code>server/export.js</code>). Browser and fallback: <code>export/pdf.js</code>.</td></tr></table></div>
+<p>Source numbers such as [1] are stripped from the exported text, because they are for reviewers in iMS OS, not the buyer. Every file created and downloaded is written to the audit trail with its SHA-256 hash. PDF packs can't be edited in place, so the Word response document is the file to upload for them. If a portal needs a fillable PDF form completed, add form filling with a PDF library on the server (phase 2). Test it with <code>samples/WMCA-ITT-2026-118.docx</code>, the sample buyer template the demo uses.</p>
+<h2>What it never touches</h2>
+<div class="never"><div><b>No writes to other modules.</b> It reads Documents, Training, Audits and the rest through the snapshot. Gaps are fixed by the user in those modules.</div>
+<div><b>No changes to existing endpoints.</b> <code>tender/overview</code>, <code>tender/health</code> and <code>tender/questionnaires</code> stay as they are.</div>
+<div><b>No changes to classic bids.</b> They show read-only; "Copy into Tender" makes a copy and leaves the original alone.</div>
+<div><b>No cross-tenant data.</b> ALICE only ever sees this organisation's own records and past answers.</div></div>
+<h2>First-run guide</h2>
+<p>The first time someone opens Tender, a step-by-step guide highlights each part of the screen. There is one guide for the home page (4 steps) and one for the bid workspace (6 steps). The <b>?</b> button replays it. With no bids yet, the home page shows the three steps to a first bid. The seven-step bar in each bid (Read, Match, Draft, Fix gaps, Review, Submit, Learn) shows where the user is. Whether a user has seen a guide is kept per user (<code>isSeen</code> / <code>markSeen</code> on the provider). Point those at your user preferences API to make it follow users across devices.</p>
+<h2>Where the answers come from</h2>
+<p>Every source is read only. <span class="y">Confirmed</span> = path seen in the live system. <span class="c">Confirm</span> = the module exists, but check the path and fields in <code>server/snapshot.js</code>.</p>
+<div class="tw"><table><tr><th>iMS OS module</th><th>What it supplies</th><th>Path (/api/v1)</th><th>Used only if</th><th>Answers</th></tr>
+${SOURCES.map(s => `<tr><td><b>${esc(s.module)}</b></td><td>${esc(s.label)}</td><td><code>${esc(s.endpoint)}</code><br><span class="${s.confirmed ? 'y' : 'c'}">${s.confirmed ? 'Confirmed' : 'Confirm'}</span></td><td>${{ expiry: 'Valid on the deadline and at contract start', review: 'Review date not passed', period: 'Covers the last 12 months', current: 'Current approved version' }[s.freshness]}</td><td>${s.tags.filter(t => t !== '*').map(t => t.replace(/_/g, ' ')).join(', ')}${s.tags.includes('*') ? ', any (style examples)' : ''}</td></tr>`).join('')}</table></div>
+<h3>Outside iMS OS (phase 2 opportunity finder and company checks)</h3>
+<div class="tw"><table><tr><th>Source</th><th>Use</th><th>Interface</th></tr>${EXTERNAL.map(x => `<tr><td><b>${esc(x.label)}</b></td><td>${esc(x.use)}</td><td>${esc(x.api)}</td></tr>`).join('')}</table></div>
+<h2>ALICE prompts</h2><div class="prompts">${md(DATA.prompts)}</div>
+<h2>Tests: ${DATA.tests.filter(t => t[0]).length} of ${DATA.tests.length} pass</h2>
+<div class="tw"><table>${DATA.tests.map(t => `<tr><td class="${t[0] ? 'y' : 'c'}">${t[0] ? '✓' : '✗'}</td><td>${esc(t[1])}</td></tr>`).join('')}</table></div>
+<p class="small" style="color:var(--mute)">The rest of the handover kit adds 26 more tests (score, training, records, evidence and documents), all passing.</p>
+<h2>Files</h2><div class="files">${DATA.files.map(f => `<div>${esc(f)}</div>`).join('')}</div>`;
+
+let el;
+function mount() { const m = document.getElementById('mount'); m.innerHTML = ''; el = document.createElement('ims-tender'); el.setAttribute('now', '2026-12-03T10:00:00Z'); el.provider = new NS_provider.DemoProvider(); m.append(el); }
+mount();
+const vm = document.getElementById('vm'), vd = document.getElementById('vd');
+function view(dev) { document.getElementById('module').hidden = dev; document.getElementById('dev').hidden = !dev; vm.setAttribute('aria-pressed', !dev); vd.setAttribute('aria-pressed', dev); if (location.hash !== (dev ? '#developers' : '')) history.replaceState(null, '', dev ? '#developers' : location.pathname + location.search); scrollTo(0, 0); }
+vm.onclick = () => view(false); vd.onclick = () => view(true); document.getElementById('reset').onclick = () => { view(false); mount(); };
+if (location.hash === '#developers') view(true);
+addEventListener('hashchange', () => view(location.hash === '#developers'));
+</script>

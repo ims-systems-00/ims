@@ -15,6 +15,9 @@ import type {
 } from "../types";
 import { addMonthsIso, daysUntil, formatDay, plural } from "./dates";
 
+/** An open OFI untouched this long has stalled (L31; same as the OFI module). */
+export const OFI_STALE_DAYS = 60;
+
 /** Something falling due within this many days is "At risk". */
 export const SOON_DAYS = 30;
 /** Audit findings due within this many days without evidence are at risk. */
@@ -105,6 +108,25 @@ export function overdueInvestigations(s: ComplianceSnapshot) {
 }
 
 /** Clauses in the audit programme not yet audited or planned (per standard). */
+/**
+ * Booked internal audits (L1): the next one still to happen, and the latest
+ * one whose date passed without it being completed.
+ */
+export function internalAuditBookings(s: ComplianceSnapshot): {
+  next: { id: string; reference: string; date: string } | null;
+  missed: { id: string; reference: string; date: string } | null;
+} {
+  const booked = s.audits.booked ?? [];
+  const next = booked.find((b) => daysUntil(b.date, s.today) >= 0) ?? null;
+  // A stale booking superseded by a later completed audit is not "missed".
+  const last = s.audits.lastCompletedOn;
+  const missed =
+    [...booked]
+      .reverse()
+      .find((b) => daysUntil(b.date, s.today) < 0 && (!last || b.date > last)) ?? null;
+  return { next, missed };
+}
+
 export function unauditedClauses(s: ComplianceSnapshot): string[] {
   const programme = s.audits.programme;
   if (!programme) return [];
@@ -174,12 +196,35 @@ export const CLAUSE_RULES: ClauseRule[] = [
     module: "inventory",
     evaluate(s) {
       if (!s.inventory.tracked) return notTracked("Inventory");
-      const checks = s.inventory.checks.filter(
-        (c) => c.measuring && c.stage !== "Retired" && c.nextDue
+      const calibration = s.inventory.checks.filter(
+        (c) => c.measuring && c.stage !== "Retired" && c.stage !== "Disposed"
       );
-      if (!checks.length) {
+      if (!calibration.length) {
         return { status: "not", detail: "No measuring equipment with calibration schedules" };
       }
+      // Same rule as the inventory module (L11): never calibrated or
+      // quarantined is not "calibrated".
+      const overdueOrNever = calibration.filter(
+        (c) => !c.nextDue || daysUntil(c.nextDue, s.today) < 0
+      );
+      if (overdueOrNever.length) {
+        const c = overdueOrNever[0]!;
+        return {
+          status: "lapsed",
+          detail: c.nextDue
+            ? `${c.name}: ${c.checkName.toLowerCase()} overdue since ${formatDay(c.nextDue)}`
+            : `${c.name}: never calibrated`,
+          due: c.nextDue,
+        };
+      }
+      const quarantined = [...new Set(calibration.filter((c) => c.stage === "Quarantined").map((c) => c.tag))];
+      if (quarantined.length) {
+        return {
+          status: "risk",
+          detail: `${plural(quarantined.length, "instrument")} quarantined, not in calibration: ${quarantined.join(", ")}`,
+        };
+      }
+      const checks = calibration.filter((c) => c.nextDue);
       const worst = earliest(checks, (c) => c.nextDue)!;
       return byDueDate(worst.nextDue!, s.today, {
         over: `${worst.name}: ${worst.checkName.toLowerCase()} overdue since ${formatDay(worst.nextDue!)}`,
@@ -258,12 +303,36 @@ export const CLAUSE_RULES: ClauseRule[] = [
           due: programme.cycleEnd,
         };
       }
+      // L1: a booking changes the clause at once (still at risk until the
+      // audit is completed); a booking whose date passes is a lapse itself.
+      const { next, missed } = internalAuditBookings(s);
+      if (missed && !next) {
+        return {
+          status: "lapsed",
+          detail: `Internal audit ${missed.reference} was booked for ${formatDay(missed.date)} and not completed`,
+          due: missed.date,
+        };
+      }
       if (!s.audits.lastCompletedOn) {
+        if (next) {
+          return {
+            status: "prog",
+            detail: `First internal audit booked for ${formatDay(next.date)}`,
+            due: next.date,
+          };
+        }
         return s.audits.auditCount
           ? { status: "prog", detail: "Audits scheduled, none completed yet" }
           : { status: "not", detail: "No internal audits recorded" };
       }
       const due = addMonthsIso(s.audits.lastCompletedOn, AUDIT_FALLBACK_MONTHS);
+      if (next && daysUntil(due, s.today) <= SOON_DAYS) {
+        return {
+          status: "risk",
+          detail: `Internal audit booked for ${formatDay(next.date)}. Last completed ${formatDay(s.audits.lastCompletedOn)}`,
+          due: next.date,
+        };
+      }
       return byDueDate(due, s.today, {
         over: `No internal audit completed since ${formatDay(s.audits.lastCompletedOn)}`,
         soon: `Next internal audit due by ${formatDay(due)}`,
@@ -320,19 +389,29 @@ export const CLAUSE_RULES: ClauseRule[] = [
       const t = s.training;
       if (!t.tracked) return notTracked("Training");
       if (!t.peopleCount) return { status: "not", detail: "No people in the training matrix" };
-      const expired = t.gaps.filter((g) => g.state === "over" && !g.booked);
+      if (!t.setUp) return { status: "not", detail: "No roles or competencies defined" };
+      // L4: booking a refresher does not make anyone competent. An expired
+      // competence stays lapsed until a Pass is recorded; a booking whose
+      // date has passed counts as no booking.
+      const isBooked = (g: (typeof t.gaps)[number]) =>
+        g.booked && !(g.bookedFor && daysUntil(g.bookedFor, s.today) < 0);
+      const expired = t.gaps.filter((g) => g.state === "over");
       if (expired.length) {
-        const g = earliest(expired, (x) => x.next) ?? expired[0]!;
+        const unbooked = expired.filter((g) => !isBooked(g));
+        const g = earliest(unbooked.length ? unbooked : expired, (x) => x.next) ?? expired[0]!;
+        const booking = isBooked(g)
+          ? `, refresher booked${g.bookedFor ? ` for ${formatDay(g.bookedFor)}` : ""}`
+          : "";
         return {
           status: "lapsed",
-          detail: `${g.personName}: ${g.competencyName} expired${g.next ? ` ${formatDay(g.next)}` : ""}`,
+          detail: `${g.personName}: ${g.competencyName} expired${g.next ? ` ${formatDay(g.next)}` : ""}${booking}`,
           due: g.next,
         };
       }
       const expiringSoon = t.gaps.filter(
         (g) =>
           (g.state === "soon" || g.state === "over") &&
-          !g.booked &&
+          !isBooked(g) &&
           g.next &&
           daysUntil(g.next, s.today) <= SOON_DAYS
       );
@@ -342,14 +421,6 @@ export const CLAUSE_RULES: ClauseRule[] = [
           status: "risk",
           detail: `${plural(expiringSoon.length, "competency", "competencies")} expire within ${SOON_DAYS} days`,
           due: g.next,
-        };
-      }
-      const bookedExpired = t.gaps.filter((g) => g.state === "over" && g.booked);
-      if (bookedExpired.length) {
-        const g = bookedExpired[0]!;
-        return {
-          status: "risk",
-          detail: `${g.personName}: ${g.competencyName} expired, refresher booked`,
         };
       }
       if (t.rolesWithoutRequirements.length) {
@@ -493,6 +564,15 @@ export const CLAUSE_RULES: ClauseRule[] = [
           : { status: "not", detail: "No management review held yet" };
       }
       const due = addMonthsIso(r.lastHeld, r.intervalMonths ?? 12);
+      // L22 (kit clause93): scheduled reviews left overdue are not "Sustained".
+      const overdue = r.overdue ?? [];
+      if (overdue.length && daysUntil(due, s.today) >= 0) {
+        return {
+          status: "risk",
+          detail: `${plural(overdue.length, "scheduled review")} overdue, earliest ${formatDay(overdue[0]!.date)} · last held ${formatDay(r.lastHeld)}`,
+          due: overdue[0]!.date,
+        };
+      }
       return byDueDate(due, s.today, {
         over: `Review overdue since ${formatDay(due)}${scheduled}`,
         soon: `Review due ${formatDay(due)}${inputs}${scheduled}`,
@@ -521,7 +601,37 @@ export const CLAUSE_RULES: ClauseRule[] = [
     module: "reviews",
     evaluate(s) {
       const r = s.reviews;
-      if (!r.tracked) return notTracked("Management reviews");
+      // L31: open OFIs with no owner, or left untouched, are improvement
+      // that is not happening.
+      const ofi = s.ofi?.tracked ? s.ofi.items : [];
+      const unowned = ofi.filter((o) => !o.ownerId);
+      if (unowned.length) {
+        return {
+          status: "risk",
+          detail: `${plural(unowned.length, "improvement")} without an owner: ${unowned[0]!.reference || unowned[0]!.title}`,
+        };
+      }
+      const stale = ofi.filter(
+        (o) => o.lastUpdated && daysUntil(o.lastUpdated, s.today) < -OFI_STALE_DAYS
+      );
+      if (!r.tracked) {
+        if (stale.length) {
+          return {
+            status: "risk",
+            detail: `${plural(stale.length, "improvement")} untouched for ${OFI_STALE_DAYS}+ days`,
+          };
+        }
+        if (s.ofi?.tracked && ofi.length) {
+          return { status: "sus", detail: `${plural(ofi.length, "improvement")} open, all owned` };
+        }
+        return notTracked("Management reviews");
+      }
+      if (stale.length) {
+        return {
+          status: "risk",
+          detail: `${plural(stale.length, "improvement")} untouched for ${OFI_STALE_DAYS}+ days`,
+        };
+      }
       const overdue = r.actions.filter(
         (a) => a.open && a.due && daysUntil(a.due, s.today) < 0
       );

@@ -81,7 +81,6 @@ const people: Record<string, LiveComplianceContact> = {
 function notifierHarness() {
   const inApp: LiveComplianceInAppNotification[] = [];
   const alerts: Array<Parameters<LiveComplianceEmailPort["sendAlert"]>[0]> = [];
-  const digests: Array<Parameters<LiveComplianceEmailPort["sendDigest"]>[0]> = [];
   const notifier = createLiveComplianceNotifier({
     appUrl: "https://app.example.com",
     notifications: {
@@ -98,12 +97,9 @@ function notifierHarness() {
       sendAlert: async (input) => {
         alerts.push(input);
       },
-      sendDigest: async (input) => {
-        digests.push(input);
-      },
     },
   });
-  return { notifier, inApp, alerts, digests };
+  return { notifier, inApp, alerts };
 }
 
 describe("event bus + record change middleware", () => {
@@ -181,9 +177,9 @@ describe("live stream hub", () => {
     const a: LiveStreamEvent[] = [];
     const b: LiveStreamEvent[] = [];
     const other: LiveStreamEvent[] = [];
-    hub.subscribe("org-1", { userId: "a", send: (e) => a.push(e) });
-    const offB = hub.subscribe("org-1", { userId: "b", send: (e) => b.push(e) });
-    hub.subscribe("org-2", { userId: "c", send: (e) => other.push(e) });
+    hub.subscribe("org-1", { userId: "a", canReadCompliance: true, send: (e) => a.push(e) });
+    const offB = hub.subscribe("org-1", { userId: "b", canReadCompliance: true, send: (e) => b.push(e) });
+    hub.subscribe("org-2", { userId: "c", canReadCompliance: true, send: (e) => other.push(e) });
 
     hub.publishRecalc(
       result({ transitions: [transition()], newAdviceIds: ["adv-1"] })
@@ -207,7 +203,7 @@ describe("live stream hub", () => {
   it("stays quiet when a recalculation changed nothing", () => {
     const hub = createLiveStreamHub();
     const send = vi.fn();
-    hub.subscribe("org-1", { userId: "a", send });
+    hub.subscribe("org-1", { userId: "a", canReadCompliance: true, send });
     hub.publishRecalc(result({ changed: false }));
     expect(send).not.toHaveBeenCalled();
   });
@@ -290,36 +286,11 @@ describe("live compliance notifier", () => {
       "AUD-3 NC-1 overdue",
       "Sam Patel: CSCS expires 1 Dec 2026",
     ]);
-    // Lapsed clause + high advice emailed; medium in-app only; low → digest.
+    // Only the lapsed clause is emailed; advice stays in-app.
     expect(alerts.map((a) => a.data.headline)).toEqual([
       "ISO 7.1.5 Monitoring and measuring resources is now Lapsed",
-      "AUD-3 NC-1 overdue",
     ]);
-    expect(alerts[1]!.data.url).toBe("https://app.example.com/training?createSession=1");
     expect(inApp[2]!.message.length).toBeLessThanOrEqual(150);
-  });
-
-  it("sends one digest per recipient with only their medium / low items", async () => {
-    const { notifier, digests } = notifierHarness();
-    const { emails } = await notifier.sendDigest({
-      organizationId: "org-1",
-      day: "2026-11-26",
-      advice: [
-        advice({ id: "a", clause: "7.2", severity: "med" }),
-        advice({ id: "b", clause: "9.3", severity: "low", due: null, title: "Management review inputs" }),
-        advice({ id: "c", clause: "7.2", severity: "high" }),
-      ],
-      clauseOwners: { "7.2": ["u-owner"] },
-    });
-    expect(emails).toBe(2);
-    const byTo = Object.fromEntries(digests.map((d) => [d.to, d]));
-    expect(byTo["olivia@example.com"]!.data.items.map((i) => i.severity)).toEqual(["Medium"]);
-    expect(byTo["adam@example.com"]!.data.items[0]).toEqual({
-      title: "Management review inputs",
-      clause: "9.3",
-      severity: "Low",
-    });
-    expect(byTo["adam@example.com"]!.dedupeKey).toBe("lc:org-1:digest:2026-11-26:u-admin");
   });
 
   it("renders the alert and digest emails", () => {
@@ -412,41 +383,19 @@ describe("live compliance runtime", () => {
     runtime.stop();
   });
 
-  it("sweeps every organisation and sends the digest once a day after the digest hour", async () => {
+  it("sweeps every organisation without emailing a digest", async () => {
     const { service, recalc, openAdvice } = fakeService();
-    const claimed = new Set<string>();
-    const repository = {
-      claimDigest: vi.fn(async (org: string, day: string) => {
-        const key = `${org}|${day}`;
-        if (claimed.has(key)) return false;
-        claimed.add(key);
-        return true;
-      }),
-    } as unknown as LiveComplianceRepository;
-    const { notifier, digests } = notifierHarness();
-    let clock = new Date(2026, 10, 26, 7, 0); // 07:00 local
+    const { notifier, alerts } = notifierHarness();
     const runtime = createLiveComplianceRuntime({
       service,
-      repository,
+      repository: {} as LiveComplianceRepository,
       notifier,
       listOrganizationIds: async () => ["org-1", "org-2"],
-      digestHour: 8,
-      now: () => clock,
     });
-
     expect(await runtime.sweep()).toEqual({ organisations: 2, failed: 0 });
     expect(recalc).toHaveBeenCalledWith("org-1", "schedule");
     expect(openAdvice).not.toHaveBeenCalled();
-
-    clock = new Date(2026, 10, 26, 9, 0);
-    await runtime.sweep();
-    await runtime.sweep();
-    expect(openAdvice).toHaveBeenCalledTimes(2); // once per org, not per sweep
-    expect(digests).toHaveLength(2); // admins of each org
-
-    clock = new Date(2026, 10, 27, 8, 30);
-    await runtime.sweep();
-    expect(digests).toHaveLength(4);
+    expect(alerts).toEqual([]);
   });
 
   it("keeps sweeping when one organisation fails", async () => {

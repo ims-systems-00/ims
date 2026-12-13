@@ -1,9 +1,9 @@
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { useEffect, useState } from "react";
 import { AppSheet } from "@/shared/components/app-sheet";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Button } from "@/shared/components/ui/button";
 import { isApiClientError } from "@/shared/lib/http/errors";
-import { notify } from "@/shared/lib/toast";
 import {
   ActivityTimeline,
   SheetPanelTabs,
@@ -22,6 +22,7 @@ import { OfiForm, OfiFormActions } from "./ofi-form";
 import { OfiLifecyclePanel } from "./ofi-lifecycle-panel";
 import { OfiLinkedControls } from "./ofi-linked-controls";
 import { OfiRelatedTasks } from "./ofi-related-tasks";
+import { useCelebrate } from "@/shared/celebrate";
 
 export type OfiSheetMode = "create" | "view" | "edit";
 
@@ -33,7 +34,6 @@ type OfiSheetProps = {
   onModeChange: (mode: OfiSheetMode) => void;
   onCreated?: () => void;
   onDeleted?: () => void;
-  onActionMessage?: (message: string) => void;
 };
 
 /**
@@ -47,7 +47,6 @@ export function OfiSheet({
   onModeChange,
   onCreated,
   onDeleted,
-  onActionMessage,
 }: OfiSheetProps) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [implementOpen, setImplementOpen] = useState(false);
@@ -62,6 +61,8 @@ export function OfiSheet({
   const updateMutation = useUpdateOfiMutation(ofiId ?? "");
   const deleteMutation = useDeleteOfiMutation();
   const implementMutation = useImplementOfiMutation();
+  const c = useCelebrate();
+  const action = useSheetAction();
   const nudgeMutation = useNudgeOfiMutation();
 
   const ofi = ofiQuery.data;
@@ -81,53 +82,74 @@ export function OfiSheet({
   );
 
   async function handleCreate(values: CreateOfiInput | UpdateOfiInput) {
-    await createMutation.mutateAsync(values as CreateOfiInput);
-    onCreated?.();
-    onOpenChange(false);
+    const result = await action.run("ofi.raise", {
+      save: () => createMutation.mutateAsync(values as CreateOfiInput),
+      fromSaved: (saved) => ({ ref: saved.reference }),
+      subtitle: (saved) => saved.title,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to raise OFI",
+    });
+    if (result.status === "saved") onCreated?.();
   }
 
   async function handleUpdate(values: CreateOfiInput | UpdateOfiInput) {
-    await updateMutation.mutateAsync(values as UpdateOfiInput);
-    notify.success("OFI updated successfully");
-    onModeChange("view");
+    await action.run("ofi.update", {
+      save: () => updateMutation.mutateAsync(values as UpdateOfiInput),
+      record: { ref: ofi?.reference },
+      close: () => onModeChange("view"),
+      errorMessage: "Unable to update OFI",
+      stay: true,
+    });
   }
 
   async function confirmDelete() {
     if (!ofiId) return;
-    try {
-      await deleteMutation.mutateAsync(ofiId);
-      setDeleteOpen(false);
-      onDeleted?.();
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to delete OFI");
-    }
+    const result = await action.run("ofi.delete", {
+      save: () => deleteMutation.mutateAsync(ofiId),
+      confirmed: true,
+      record: { ref: ofi?.reference },
+      subtitle: ofi?.title,
+      close: () => {
+        setDeleteOpen(false);
+        onDeleted?.();
+        onOpenChange(false);
+      },
+      errorMessage: "Unable to delete OFI",
+      stay: true,
+    });
+    if (result.status === "error") setDeleteOpen(false);
   }
 
   async function confirmImplement() {
     if (!ofiId) return;
-    try {
-      await implementMutation.mutateAsync(ofiId);
-      setImplementOpen(false);
-      const message = "OFI marked as implemented";
-      onActionMessage?.(message);
-      if (!onActionMessage) notify.success(message);
-      onModeChange("view");
-    } catch (error) {
-      notify.fromError(error, "Unable to implement OFI");
-    }
+    // The ConfirmDialog has already asked.
+    const result = await action.run("ofi.implement", {
+      save: () => implementMutation.mutateAsync(ofiId),
+      record: { ref: ofi?.reference, fromAudit: lockContent },
+      subtitle: ofi?.title,
+      confirmed: true,
+      close: () => {
+        setImplementOpen(false);
+        onOpenChange(false);
+      },
+      // After the popup: the list row glows with an "Implemented" stamp and the points fly.
+      afterOutcome: (saved) =>
+        c.medium(c.target(saved.id), { stamp: "Implemented", points: true }),
+      errorMessage: "Unable to implement OFI",
+      stay: true,
+    });
+    if (result.status === "error") setImplementOpen(false);
   }
 
   async function handleNudge() {
     if (!ofiId) return;
-    try {
-      await nudgeMutation.mutateAsync(ofiId);
-      const message = "Owner nudged";
-      onActionMessage?.(message);
-      if (!onActionMessage) notify.success(message);
-    } catch (error) {
-      notify.fromError(error, "Unable to nudge owner");
-    }
+    await action.run("ofi.nudge", {
+      save: () => nudgeMutation.mutateAsync(ofiId),
+      record: { ref: ofi?.reference },
+      subtitle: ofi?.title,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to nudge owner",
+    });
   }
 
   const title =
@@ -336,7 +358,8 @@ export function OfiSheet({
         title="Mark this OFI as implemented?"
         description="Implementation is final. The OFI will become read-only and cannot be deleted."
         confirmLabel="Mark implemented"
-        pending={implementMutation.isPending}
+        tone="default"
+        pending={implementMutation.isPending || action.pending}
         onConfirm={() => void confirmImplement()}
       />
     </>

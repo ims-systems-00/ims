@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { notify } from "@/shared/lib/toast";
@@ -8,7 +8,14 @@ import {
   useLiveComplianceStream,
 } from "@/modules/live-compliance/hooks/use-live-compliance-stream";
 
+const ORG_ID = "6650a1b2c3d4e5f6a7b8c9d0";
+
+beforeEach(() => {
+  window.localStorage.setItem("ims-v5-active-org-id", ORG_ID);
+});
+
 afterEach(() => {
+  window.localStorage.removeItem("ims-v5-active-org-id");
   cleanup();
   vi.restoreAllMocks();
   stream.setLiveStreamConnected(false);
@@ -106,16 +113,59 @@ describe("useLiveComplianceStream", () => {
     expect(stream.isLiveStreamConnected()).toBe(false);
   });
 
-  it("gives up without retrying when the stream is forbidden", async () => {
+  it("keeps retrying with backoff when the stream is forbidden (L5: token or org still settling)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const connect = vi
       .spyOn(stream, "connectLiveStream")
       .mockRejectedValue(new stream.LiveStreamHttpError(403));
     renderHarness(new QueryClient());
     await waitFor(() => expect(connect).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(connect).toHaveBeenCalledTimes(2);
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("stops and reports the feed off when the stream is not deployed (404)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const connect = vi
+      .spyOn(stream, "connectLiveStream")
+      .mockRejectedValue(new stream.LiveStreamHttpError(404));
+    renderHarness(new QueryClient());
+    await waitFor(() => expect(connect).toHaveBeenCalledTimes(1));
     await vi.advanceTimersByTimeAsync(10_000);
     expect(connect).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+
+  it("waits for an active organisation before connecting", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.localStorage.removeItem("ims-v5-active-org-id");
+    const connect = vi.spyOn(stream, "connectLiveStream").mockResolvedValue(undefined);
+    renderHarness(new QueryClient());
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(connect).not.toHaveBeenCalled();
+    window.localStorage.setItem("ims-v5-active-org-id", ORG_ID);
+    await vi.advanceTimersByTimeAsync(4_100);
+    expect(connect).toHaveBeenCalled();
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("refreshes the rating and dashboard when the rating is recalculated", async () => {
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    vi.spyOn(stream, "connectLiveStream").mockImplementation(async ({ onEvent, signal }) => {
+      onEvent({ type: "ready", data: { at: "now" } });
+      onEvent({ type: "relyable.updated", data: { at: "now" } });
+      await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));
+    });
+    renderHarness(client);
+    await waitFor(() => {
+      const keys = invalidate.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey));
+      expect(keys).toContain(JSON.stringify(["relyable"]));
+      expect(keys).toContain(JSON.stringify(["dashboard"]));
+    });
   });
 
   it("reconnects with backoff after the connection drops", async () => {

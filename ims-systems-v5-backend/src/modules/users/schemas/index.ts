@@ -34,6 +34,12 @@ export const updateUserProfileBodySchema = z
   .object({
     firstName: z.string().trim().min(1).optional(),
     lastName: z.string().trim().min(1).optional(),
+    phone: z
+      .string()
+      .trim()
+      .max(32, "Phone number is too long")
+      .regex(/^[+\d\s().-]*$/, "Phone number contains invalid characters")
+      .optional(),
   })
   .refine(
     (value) => Object.keys(value).length > 0,
@@ -65,6 +71,11 @@ export const preferencesBodySchema = z
     (value) => Object.keys(value).length > 0,
     "At least one preference must be provided"
   );
+
+/** Temporary org access end date; null makes access permanent. */
+export const accessPeriodBodySchema = z.object({
+  accessExpiresAt: z.coerce.date().nullable(),
+});
 
 export const systemAccessBodySchema = z.object({
   status: z.enum(["Active", "Blocked"]),

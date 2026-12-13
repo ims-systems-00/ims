@@ -157,6 +157,16 @@ ${JSON.stringify(input, null, 2)}
 Return JSON: { "ok": boolean, "issues": [{ "sev": "bad"|"warn", "text": string }], "suggestions": string[] }`;
 }
 
+/** v2 (N4): explain the rules' bid/no-bid verdict in plain English. */
+export function buildExplainUserPrompt(input: Record<string, unknown>): string {
+  return `TASK: explain-bid-decision
+The GATE verdict is fixed by rules: "bid", "review" or "no-bid-risk" (say "no-bid" for the last). Explain it; never change it.
+INPUT:
+${JSON.stringify(input, null, 2)}
+
+Return JSON: { "verdict": "bid"|"review"|"no-bid", "headline": string (one short clause, without repeating the verdict), "reasons": string[] (at most 6, most important first) }`;
+}
+
 export function parseAliceJson(
   raw: string
 ): Record<string, unknown> | null {

@@ -100,7 +100,7 @@ function renderPage(initial = "/business-premises") {
 
 describe("Business Premises list page", () => {
   it("is nested under Organisation navigation", () => {
-    const organisation = navigationSections[0]!.items.find(
+    const organisation = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "organisation"
     )!;
     const premises = organisation.children?.find(

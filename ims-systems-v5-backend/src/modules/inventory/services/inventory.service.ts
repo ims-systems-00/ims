@@ -2,6 +2,7 @@
  * Inventory & Assets application service (phase 2).
  */
 import type { Authorizer, SecurityIdentity } from "../../../security";
+import type { ActivityNotifier } from "../../../shared/notify/activity-notifier";
 import {
   ForbiddenError,
   NotFoundError,
@@ -95,8 +96,9 @@ function requireOrgIdentity(identity: SecurityIdentity | null | undefined): {
   };
 }
 
+/** Who did it, as people read it: the user's name, never their email (L17). */
 function actorName(identity: SecurityIdentity): string {
-  return identity.email?.trim() || identity.subjectId || "System";
+  return identity.displayName?.trim() || (identity.subjectId ? "A team member" : "System");
 }
 
 function rulesFrom(settings: InventorySettings): InventoryRulesContext {
@@ -135,6 +137,8 @@ export type InventoryServiceDeps = {
   documents: DocumentModuleLibraryPort;
   clientUrl: string;
   orgNameResolver?: (organizationId: string) => Promise<string | null>;
+  /** Notifications for completed actions (L26). */
+  activity?: ActivityNotifier;
 };
 
 export type InventoryService = ReturnType<typeof createInventoryService>;
@@ -368,6 +372,26 @@ export function createInventoryService(deps: InventoryServiceDeps) {
         throw new ValidationAppError("leadDays must be 1–365");
       }
       return deps.settings.update(organizationId, input, subjectId);
+    },
+
+    /** Counts for the sidebar. */
+    async navFacts(identity: SecurityIdentity | null | undefined) {
+      const { identity: actor, organizationId } = requireOrgIdentity(identity);
+      await assertAllowed(actor, "read");
+      const ctx = rulesFrom(await settingsFor(organizationId));
+      const active = await deps.assets.listAll(organizationId, {
+        includeDisposed: false,
+      });
+      const codes = active.map((asset) => issues(asset, ctx).map((i) => i.code));
+      const tally = (code: string) =>
+        codes.reduce((sum, list) => sum + list.filter((c) => c === code).length, 0);
+      return {
+        active: active.length,
+        withOverdue: codes.filter((list) => list.includes("overdue")).length,
+        overdueChecks: tally("overdue"),
+        dueSoon: tally("soon"),
+        quarantined: active.filter((asset) => asset.stage === "Quarantined").length,
+      };
     },
 
     async overview(
@@ -706,6 +730,20 @@ export function createInventoryService(deps: InventoryServiceDeps) {
             createdBy: subjectId,
           });
         }
+        // L26: a custodian is free text, so the organisation's admins hear.
+        await deps.activity?.notify({
+          organizationId,
+          actorId: subjectId,
+          to: "admins",
+          title: `${saved.tag} ${saved.name}: ${input.checkName} recorded (${input.result})`.trim(),
+          message:
+            input.result === "Fail"
+              ? "Failed: the asset is quarantined and an NCR was raised."
+              : `Checked ${input.date} by ${input.by || actorName(actor)}.`,
+          href: `/inventory?asset=${saved.id}&tab=checks&check=${encodeURIComponent(input.checkName)}`,
+          referenceType: "assets",
+          referenceModuleId: saved.id,
+        });
         return { ...saved, incidentId };
       } catch (e) {
         throw new ValidationAppError(

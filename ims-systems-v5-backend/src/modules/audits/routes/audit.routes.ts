@@ -1,3 +1,4 @@
+import type { ActivityNotifier } from "../../../shared/notify/activity-notifier";
 import { Router } from "express";
 import type { Authorizer } from "../../../security";
 import {
@@ -19,6 +20,13 @@ import {
   type AuditTaskPort,
 } from "../ports";
 import { createAuditRepository } from "../repositories/audit.repository";
+import { getAuditModel } from "../repositories/audit.model";
+import { createReferenceSequence } from "../../../shared/sequence/next-reference";
+import {
+  createFunctionalUnitRepository,
+  isComplianceAccessType,
+  type AccessType,
+} from "../../functional-units";
 import {
   createAuditService,
   type AuditService,
@@ -26,6 +34,8 @@ import {
 import { createAuditController } from "../controllers/audit.controller";
 
 export type AuditRouterDeps = {
+  /** Notifications for completed actions (L26). */
+  activity?: ActivityNotifier;
   authorizer: Authorizer;
   notifications?: AuditNotificationPort;
   calendar?: AuditCalendarPort;
@@ -45,8 +55,21 @@ export function createAuditModule(deps: AuditRouterDeps): {
   router: Router;
 } {
   const repository = createAuditRepository();
+  const unitRepository = createFunctionalUnitRepository();
   const service = createAuditService({
+    ...(deps.activity ? { activity: deps.activity } : {}),
     repository,
+    unitKinds: {
+      async kindOf(organizationId, unitId) {
+        const unit = await unitRepository.findById(organizationId, unitId);
+        if (!unit) return null;
+        return isComplianceAccessType(unit.accessType as AccessType) ? "compliance" : "business";
+      },
+    },
+    references: createReferenceSequence({
+      prefix: "AUD",
+      model: () => getAuditModel() as never,
+    }),
     authorizer: deps.authorizer,
     notifications: deps.notifications ?? new NoOpAuditNotificationAdapter(),
     calendar: deps.calendar ?? new NoOpAuditCalendarAdapter(),

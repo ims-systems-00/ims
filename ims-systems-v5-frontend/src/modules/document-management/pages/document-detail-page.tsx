@@ -9,12 +9,16 @@ import { signalSetupEvent } from "@/modules/setup-guide";
 import { useUsersQuery } from "@/modules/users/hooks/use-users";
 import { DocumentGoBackButton } from "../components/document-go-back-button";
 import { DocumentInfoPanel } from "../components/document-info-panel";
+import { DocumentApprovalBanner } from "../components/document-approval-banner";
 import { DocumentPreviewPanel } from "../components/document-preview-panel";
+import { useDocumentFileSource } from "../hooks/use-document-file-source";
 import { DocumentVersionsPanel } from "../components/document-versions-panel";
 import { DocumentAuditTrailPanel } from "../components/document-audit-trail-panel";
 import { ActivityTimeline } from "@/modules/activities";
 import { DocumentUpdateDialog } from "../components/document-update-dialog";
 import { NewVersionSheet } from "../components/new-version-sheet";
+import { ReviewDocumentSheet } from "../components/review-document-sheet";
+import { effectiveReviewDate } from "../lib/review-state";
 import { RequestSignatureDialog } from "../components/request-signature-dialog";
 import { ShareDocumentDialog } from "../components/share-document-dialog";
 import { DocumentSignaturesPanel } from "../components/document-signatures-panel";
@@ -22,13 +26,17 @@ import { SignedDocumentPanel } from "../components/signed-document-panel";
 import { DocumentComplianceSettingsPanel } from "../components/document-compliance-settings-panel";
 import {
   useDocumentRepositoryQuery,
+  useNodeVersionsQuery,
   useRepoNodeQuery,
   useSignaturesQuery,
 } from "../hooks/use-document-management";
 import { PageLoader } from "@/shared/components/ims-loader";
+// Deep import: the AI module imports document-management hooks too.
+import { AskAliceAboutDocument } from "@/modules/ai/components/ask-alice-document";
 
 type DocumentTabId =
   | "overview"
+  | "review"
   | "new-version"
   | "request-signature"
   | "signed"
@@ -40,6 +48,7 @@ type DocumentTabId =
 
 const TABS: Array<{ id: DocumentTabId; label: string }> = [
   { id: "overview", label: "Overview" },
+  { id: "review", label: "Review" },
   { id: "new-version", label: "Add new version" },
   { id: "request-signature", label: "Request signature" },
   { id: "signed", label: "Signed document" },
@@ -66,8 +75,14 @@ export function DocumentDetailPage() {
   const [tab, setTab] = useState<DocumentTabId>("overview");
   const [updateOpen, setUpdateOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [signatureOpen, setSignatureOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+
+  // R8: the brief's "Review document" link opens the review directly.
+  useEffect(() => {
+    if (searchParams.get("action") === "review") setReviewOpen(true);
+  }, [searchParams]);
 
   useEffect(() => {
     const next = searchParams.get("tab");
@@ -85,6 +100,12 @@ export function DocumentDetailPage() {
   const parentQuery = useRepoNodeQuery(repositoryId, parentId);
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
   const signaturesQuery = useSignaturesQuery(repositoryId, nodeId);
+  const versionsQuery = useNodeVersionsQuery(repositoryId, nodeId);
+  // Office files preview (and sign) as their server-made PDF copy.
+  const fileSource = useDocumentFileSource(
+    repositoryId,
+    nodeQuery.data?.type === "document" ? nodeQuery.data : null
+  );
   const signatureCount = signaturesQuery.data?.length ?? 0;
   const signedCopyCount = (signaturesQuery.data ?? []).filter(
     (row) => row.status === "Signed" && row.signedCopy
@@ -102,6 +123,11 @@ export function DocumentDetailPage() {
   }, [usersQuery.data?.items]);
 
   function handleTabChange(next: DocumentTabId) {
+    if (next === "review") {
+      setReviewOpen(true);
+      setTab("overview");
+      return;
+    }
     if (next === "new-version") {
       setVersionOpen(true);
       setTab("overview");
@@ -185,6 +211,19 @@ export function DocumentDetailPage() {
   const parentFolder =
     parentQuery.data?.type === "folder" ? parentQuery.data : null;
   const canAddVersion = node.status === "Published";
+  // Highest version in the family; when it isn't this node, we're viewing an
+  // older version (opened from the Versions tab).
+  const latestVersion = (versionsQuery.data ?? []).reduce<
+    typeof node | null
+  >(
+    (best, v) =>
+      !best || (v.documentData?.dvID ?? 0) > (best.documentData?.dvID ?? 0)
+        ? v
+        : best,
+    null
+  );
+  const olderVersionOf =
+    latestVersion && latestVersion.id !== node.id ? latestVersion : null;
 
   return (
     <div className="space-y-5" data-tour="docs.document.page">
@@ -194,20 +233,42 @@ export function DocumentDetailPage() {
           title={node.name}
           description={`${node.reference} · ${repoQuery.data.name}`}
           actions={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setShareOpen(true)}
-            >
-              <Share2 className="size-3.5" />
-              Share
-            </Button>
+            <div className="flex items-center gap-2">
+              {node.type === "document" ? (
+                <AskAliceAboutDocument
+                  nodeId={node.id}
+                  reference={node.reference}
+                  name={node.name}
+                  href={`/documents/repositories/${repositoryId}/nodes/${node.id}`}
+                />
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShareOpen(true)}
+              >
+                <Share2 className="size-3.5" />
+                Share
+              </Button>
+            </div>
           }
         />
         <DocumentGoBackButton
           fallbackTo={`/documents/repositories/${repositoryId}`}
         />
+        {olderVersionOf ? (
+          <p className="rounded-md border border-border-subtle bg-muted/40 px-3 py-2 text-[0.8125rem] text-muted-foreground">
+            You are viewing version v{node.documentData?.dvID}.{" "}
+            <Link
+              to={`/documents/repositories/${repositoryId}/nodes/${olderVersionOf.id}?tab=overview`}
+              className="font-medium text-primary hover:underline"
+            >
+              Go to latest version (v{olderVersionOf.documentData?.dvID})
+            </Link>
+          </p>
+        ) : null}
+        <DocumentApprovalBanner repositoryId={repositoryId} node={node} />
       </div>
 
       <div
@@ -218,7 +279,7 @@ export function DocumentDetailPage() {
         {TABS.map((item) => {
           const selected = tab === item.id;
           const disabled =
-            item.id === "new-version" && !canAddVersion;
+            (item.id === "new-version" || item.id === "review") && !canAddVersion;
           return (
             <button
               key={item.id}
@@ -233,7 +294,9 @@ export function DocumentDetailPage() {
               }
               title={
                 disabled
-                  ? "New version is only available for published documents"
+                  ? item.id === "review"
+                    ? "Only the published version is reviewed"
+                    : "New version is only available for published documents"
                   : undefined
               }
               className={cn(
@@ -272,7 +335,7 @@ export function DocumentDetailPage() {
       {tab === "overview" || tab === "request-signature" ? (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <DocumentPreviewPanel
-            storageInfo={node.documentData?.storageInfo}
+            file={fileSource}
             title={node.name}
             repositoryId={repositoryId}
             nodeId={nodeId}
@@ -306,7 +369,7 @@ export function DocumentDetailPage() {
       ) : null}
 
       {tab === "audit-trail" ? (
-        <DocumentAuditTrailPanel nodeId={nodeId} userNames={userNames} />
+        <DocumentAuditTrailPanel repositoryId={repositoryId} nodeId={nodeId} />
       ) : null}
 
       {tab === "request-signature" ? (
@@ -329,6 +392,17 @@ export function DocumentDetailPage() {
         />
       ) : null}
 
+      {canAddVersion ? (
+        <ReviewDocumentSheet
+          open={reviewOpen}
+          onOpenChange={setReviewOpen}
+          repositoryId={repositoryId}
+          node={node}
+          reviewInterval={repoQuery.data.reviewInterval}
+          currentReviewDate={effectiveReviewDate(node, parentFolder).date}
+          onNeedsNewVersion={() => setVersionOpen(true)}
+        />
+      ) : null}
       <NewVersionSheet
         open={versionOpen}
         onOpenChange={setVersionOpen}

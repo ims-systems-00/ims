@@ -1,3 +1,4 @@
+import { organisationParamGuard } from "../adapters/organisation-pause";
 import { Router } from "express";
 import type { Authorizer } from "../../../security";
 import type { MembershipProjection } from "../../../security/openfga/membership-projection";
@@ -13,6 +14,7 @@ import { createOrganisationRepository } from "../repositories/organisation.repos
 import {
   createOrganisationService,
   type OrganisationService,
+  type OrganisationServiceDeps,
 } from "../services/organisation.service";
 
 export type OrganisationRouterDeps = {
@@ -25,6 +27,7 @@ export type OrganisationRouterDeps = {
   /** Optional — enables Compose Mail for org members. */
   composeMailEmail?: OrganisationComposeMailEmailPort;
   usersLookup?: OrganisationUsersLookupPort;
+  resolveEmailBranding?: OrganisationServiceDeps["resolveEmailBranding"];
 };
 
 /**
@@ -48,9 +51,12 @@ export function createOrganisationModule(deps: OrganisationRouterDeps): {
       deps.allowStubOrganisationAutoProvision === true,
     composeMailEmail: deps.composeMailEmail,
     usersLookup: deps.usersLookup,
+    resolveEmailBranding: deps.resolveEmailBranding,
   });
   const controller = createOrganisationController(service);
   const router = Router();
+
+  router.param("id", organisationParamGuard);
 
   router.post("/", controller.create);
   router.get("/", controller.listMine);

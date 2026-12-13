@@ -1,5 +1,5 @@
 /**
- * Email brand context: default iMS Systems, or organisation-customised.
+ * Email brand context: default iMS OS, or organisation-customised.
  */
 
 import { DEFAULT_IMS_EMAIL_LOGO_DATA_URI } from "./default-logo";
@@ -39,12 +39,12 @@ export const DEFAULT_IMS_BRAND_COLORS: EmailBrandColors = {
 };
 
 export const DEFAULT_IMS_EMAIL_BRANDING: EmailBranding = {
-  brandName: "iMS Systems",
+  brandName: "iMS OS",
   ...DEFAULT_IMS_BRAND_COLORS,
   /** Embedded PNG so Mailtrap / offline previews show a logo without a public CDN. */
   logoUrl: DEFAULT_IMS_EMAIL_LOGO_DATA_URI,
   footerNote:
-    "iMS Systems. This message was sent automatically. Please do not reply unless instructed.",
+    "iMS OS. This message was sent automatically. Please do not reply unless instructed.",
 };
 
 const HEX_RE = /^#([0-9a-fA-F]{6})$/;
@@ -113,7 +113,7 @@ export function normalizeOrganisationEmailBranding(
 
 /**
  * Resolve render-time branding from an organisation record.
- * Disabled / missing settings → iMS Systems defaults.
+ * Disabled / missing settings → iMS OS defaults.
  * When enabled, org name + logo + saved colours are used (Customise email).
  */
 export function resolveOrganisationEmailBranding(org: {
@@ -133,7 +133,7 @@ export function resolveOrganisationEmailBranding(org: {
     brandName: name,
     ...settings.colors,
     logoUrl,
-    footerNote: `${name}. This message was sent via iMS Systems. Please do not reply unless instructed.`,
+    footerNote: `${name}. This message was sent via iMS OS. Please do not reply unless instructed.`,
   };
 }
 

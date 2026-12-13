@@ -13,6 +13,7 @@ import { cn } from "@/shared/lib/utils";
 import { ModuleComplianceStrip } from "@/modules/live-compliance";
 import { useLegalRegisterMutations, useLegalRegisterQuery } from "../hooks/use-legal-register";
 import type { LegalDuty, LegalRegister } from "../types";
+import { useCelebrate } from "@/shared/celebrate";
 
 /**
  * Legal register at `/compliance/legal-register` (ISO 14001 / 45001):
@@ -83,6 +84,7 @@ export function LegalRegisterPage() {
 
 function ReviewPanel({ register }: { register: LegalRegister }) {
   const { markReviewed, updateSettings } = useLegalRegisterMutations();
+  const c = useCelebrate();
   const { lastReviewedOn, reviewIntervalMonths } = register.settings;
   const overdue =
     register.nextReviewDue !== null &&
@@ -92,6 +94,7 @@ function ReviewPanel({ register }: { register: LegalRegister }) {
   return (
     <section
       aria-label="Register review"
+      data-celebrate-id="legal-register-review"
       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-card px-4 py-3"
     >
       <div className="space-y-0.5 text-[0.8125rem]">
@@ -134,7 +137,12 @@ function ReviewPanel({ register }: { register: LegalRegister }) {
           disabled={markReviewed.isPending || !register.duties.length}
           onClick={() =>
             markReviewed.mutate(undefined, {
-              onSuccess: () => notify.success("Legal register marked reviewed"),
+              onSuccess: () =>
+                void c.mediumAt("legal-register-review", {
+                  stamp: "Reviewed",
+                  points: true,
+                  toast: "Legal register marked reviewed",
+                }),
               onError: (e) => notify.fromError(e, "Unable to mark reviewed"),
             })
           }

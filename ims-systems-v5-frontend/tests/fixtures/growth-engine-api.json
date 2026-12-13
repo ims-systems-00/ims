@@ -1,0 +1,2182 @@
+{
+ "tenderId": "tq-d0f04a1e6ed3",
+ "trust": {
+  "readiness": {
+   "score": 16,
+   "have": [
+    "publicLiability",
+    "iso9001",
+    "healthSafetyPolicy"
+   ],
+   "missing": [
+    {
+     "key": "employersLiability",
+     "label": "Employers' liability insurance",
+     "pack": "core",
+     "hint": "A legal requirement if you employ staff; £5m minimum by law"
+    },
+    {
+     "key": "carbonReductionPlan",
+     "label": "Carbon reduction plan (PPN 06/21)",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "modernSlavery",
+     "label": "Modern slavery statement",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "equalityPolicy",
+     "label": "Equality, diversity and inclusion policy",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "gdpr",
+     "label": "Data protection (GDPR) policy",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "incorporation",
+     "label": "Certificate of incorporation",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "accounts",
+     "label": "Financial accounts (last 2 years)",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "references",
+     "label": "Client references and case studies",
+     "pack": "core",
+     "hint": null
+    },
+    {
+     "key": "professionalIndemnity",
+     "label": "Professional indemnity insurance",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "productLiability",
+     "label": "Product liability insurance",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "iso14001",
+     "label": "ISO 14001 certificate",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "iso45001",
+     "label": "ISO 45001 certificate",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "iso27001",
+     "label": "ISO 27001 certificate",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "ssip",
+     "label": "SSIP accreditation (CHAS, Constructionline, SafeContractor, SMAS)",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "qualityPolicy",
+     "label": "Quality policy",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "environmentalPolicy",
+     "label": "Environmental policy",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "antiBribery",
+     "label": "Anti-bribery and corruption policy",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "businessContinuity",
+     "label": "Business continuity plan",
+     "pack": "recommended",
+     "hint": null
+    },
+    {
+     "key": "socialValue",
+     "label": "Social value statement",
+     "pack": "recommended",
+     "hint": null
+    }
+   ],
+   "attention": [
+    {
+     "key": "iso9001",
+     "label": "ISO 9001 certificate",
+     "status": "expiring",
+     "docId": "f1bb01ca-0b05-4a89-afd1-ac5984f69cc2"
+    },
+    {
+     "key": "cyberEssentials",
+     "label": "Cyber Essentials certificate",
+     "status": "expired",
+     "docId": "b9468077-2930-4b47-8873-f83fa6046704"
+    }
+   ]
+  },
+  "documents": [
+   {
+    "organizationId": "000000000000000000000001",
+    "id": "f1124b4d-a22c-42ab-9982-086621564b6e",
+    "type": "healthSafetyPolicy",
+    "fileName": "doc.pdf",
+    "fileMeta": {
+     "Name": "doc.pdf",
+     "Key": "doc.pdf-key",
+     "Bucket": "ims-v5-000000000000000000000001"
+    },
+    "issuer": null,
+    "amount": null,
+    "scope": null,
+    "validFrom": null,
+    "validTo": null,
+    "reviewedAt": "2026-11-07",
+    "uploadedAt": "2026-12-07T00:59:31.969Z",
+    "uploadedBy": "dev-stub@example.local",
+    "verifiedAt": null,
+    "verifiedBy": null,
+    "archived": false,
+    "archivedAt": null,
+    "createdAt": "2026-12-07T00:59:31.972Z",
+    "updatedAt": "2026-12-07T00:59:31.972Z",
+    "label": "Health and safety policy",
+    "group": "policy",
+    "status": "valid",
+    "daysLeft": null
+   },
+   {
+    "organizationId": "000000000000000000000001",
+    "id": "b9468077-2930-4b47-8873-f83fa6046704",
+    "type": "cyberEssentials",
+    "fileName": "doc.pdf",
+    "fileMeta": {
+     "Name": "doc.pdf",
+     "Key": "doc.pdf-key",
+     "Bucket": "ims-v5-000000000000000000000001"
+    },
+    "issuer": "IASME",
+    "amount": null,
+    "scope": null,
+    "validFrom": null,
+    "validTo": "2026-12-02",
+    "reviewedAt": null,
+    "uploadedAt": "2026-12-07T00:59:31.958Z",
+    "uploadedBy": "dev-stub@example.local",
+    "verifiedAt": null,
+    "verifiedBy": null,
+    "archived": false,
+    "archivedAt": null,
+    "createdAt": "2026-12-07T00:59:31.961Z",
+    "updatedAt": "2026-12-07T00:59:31.961Z",
+    "label": "Cyber Essentials certificate",
+    "group": "certification",
+    "status": "expired",
+    "daysLeft": -5
+   },
+   {
+    "organizationId": "000000000000000000000001",
+    "id": "f1bb01ca-0b05-4a89-afd1-ac5984f69cc2",
+    "type": "iso9001",
+    "fileName": "BSI 9001.pdf",
+    "fileMeta": {
+     "Name": "doc.pdf",
+     "Key": "doc.pdf-key",
+     "Bucket": "ims-v5-000000000000000000000001"
+    },
+    "issuer": "BSI",
+    "amount": null,
+    "scope": null,
+    "validFrom": null,
+    "validTo": "2027-01-16",
+    "reviewedAt": null,
+    "uploadedAt": "2026-12-07T00:59:31.939Z",
+    "uploadedBy": "dev-stub@example.local",
+    "verifiedAt": null,
+    "verifiedBy": null,
+    "archived": false,
+    "archivedAt": null,
+    "createdAt": "2026-12-07T00:59:31.949Z",
+    "updatedAt": "2026-12-07T00:59:31.949Z",
+    "label": "ISO 9001 certificate",
+    "group": "certification",
+    "status": "expiring",
+    "daysLeft": 40
+   },
+   {
+    "organizationId": "000000000000000000000001",
+    "id": "1f9e97ba-fafd-439d-9e93-be1a4a461dcb",
+    "type": "publicLiability",
+    "fileName": "Aviva PL.pdf",
+    "fileMeta": {
+     "Name": "doc.pdf",
+     "Key": "doc.pdf-key",
+     "Bucket": "ims-v5-000000000000000000000001"
+    },
+    "issuer": "Aviva",
+    "amount": 10000000,
+    "scope": null,
+    "validFrom": null,
+    "validTo": "2027-06-25",
+    "reviewedAt": null,
+    "uploadedAt": "2026-12-07T00:59:30.662Z",
+    "uploadedBy": "dev-stub@example.local",
+    "verifiedAt": null,
+    "verifiedBy": null,
+    "archived": false,
+    "archivedAt": null,
+    "createdAt": "2026-12-07T00:59:31.182Z",
+    "updatedAt": "2026-12-07T00:59:31.182Z",
+    "label": "Public liability insurance",
+    "group": "insurance",
+    "status": "valid",
+    "daysLeft": 200
+   }
+  ],
+  "settings": {
+   "organizationId": "000000000000000000000001",
+   "createdAt": "2026-12-07T00:59:31.985Z",
+   "downloads": {},
+   "enabled": true,
+   "requestAccess": true,
+   "share": {},
+   "showRating": true,
+   "slug": "acme",
+   "updatedAt": "2026-12-07T00:59:31.985Z"
+  },
+  "types": [
+   {
+    "key": "publicLiability",
+    "label": "Public liability insurance",
+    "group": "insurance",
+    "expires": true,
+    "amount": true,
+    "pack": "core",
+    "share": true,
+    "typicalMin": 5000000,
+    "hint": "Most public contracts ask for £5m–£10m"
+   },
+   {
+    "key": "employersLiability",
+    "label": "Employers' liability insurance",
+    "group": "insurance",
+    "expires": true,
+    "amount": true,
+    "pack": "core",
+    "share": true,
+    "typicalMin": 5000000,
+    "hint": "A legal requirement if you employ staff; £5m minimum by law"
+   },
+   {
+    "key": "professionalIndemnity",
+    "label": "Professional indemnity insurance",
+    "group": "insurance",
+    "expires": true,
+    "amount": true,
+    "pack": "recommended",
+    "share": true,
+    "typicalMin": 1000000
+   },
+   {
+    "key": "productLiability",
+    "label": "Product liability insurance",
+    "group": "insurance",
+    "expires": true,
+    "amount": true,
+    "pack": "recommended",
+    "share": true
+   },
+   {
+    "key": "iso9001",
+    "label": "ISO 9001 certificate",
+    "group": "certification",
+    "expires": true,
+    "amount": false,
+    "pack": "recommended",
+    "share": true,
+    "issuer": true
+   },
+   {
+    "key": "iso14001",
+    "label": "ISO 14001 certificate",
+    "group": "certification",
+    "expires": true,
+    "amount": false,
+    "pack": "recommended",
+    "share": true,
+    "issuer": true
+   },
+   {
+    "key": "iso45001",
+    "label": "ISO 45001 certificate",
+    "group": "certification",
+    "expires": true,
+    "amount": false,
+    "pack": "recommended",
+    "share": true,
+    "issuer": true
+   },
+   {
+    "key": "iso27001",
+    "label": "ISO 27001 certificate",
+    "group": "certification",
+    "expires": true,
+    "amount": false,
+    "pack": "recommended",
+    "share": true,
+    "issuer": true
+   },
+   {
+    "key": "cyberEssentials",
+    "label": "Cyber Essentials certificate",
+    "group": "certification",
+    "expires": true,
+    "amount": false,
+    "pack": "recommended",
+    "share": true,
+    "issuer": true
+   },
+   {
+    "key": "cyberEssentialsPlus",
+    "label": "Cyber Essentials Plus certificate",
+    "group": "certification",
+    "expires": true,
+    "amount": false,
+    "pack": null,
+    "share": true,
+    "issuer": true
+   },
+   {
+    "key": "ssip",
+    "label": "SSIP accreditation (CHAS, Constructionline, SafeContractor, SMAS)",
+    "group": "certification",
+    "expires": true,
+    "amount": false,
+    "pack": "recommended",
+    "share": true,
+    "issuer": true
+   },
+   {
+    "key": "gasSafe",
+    "label": "Gas Safe registration",
+    "group": "certification",
+    "expires": true,
+    "amount": false,
+    "pack": null,
+    "share": true,
+    "issuer": true
+   },
+   {
+    "key": "niceic",
+    "label": "NICEIC or NAPIT registration",
+    "group": "certification",
+    "expires": true,
+    "amount": false,
+    "pack": null,
+    "share": true,
+    "issuer": true
+   },
+   {
+    "key": "healthSafetyPolicy",
+    "label": "Health and safety policy",
+    "group": "policy",
+    "expires": false,
+    "amount": false,
+    "pack": "core",
+    "share": true,
+    "review": 12
+   },
+   {
+    "key": "qualityPolicy",
+    "label": "Quality policy",
+    "group": "policy",
+    "expires": false,
+    "amount": false,
+    "pack": "recommended",
+    "share": true,
+    "review": 12
+   },
+   {
+    "key": "environmentalPolicy",
+    "label": "Environmental policy",
+    "group": "policy",
+    "expires": false,
+    "amount": false,
+    "pack": "recommended",
+    "share": true,
+    "review": 12
+   },
+   {
+    "key": "carbonReductionPlan",
+    "label": "Carbon reduction plan (PPN 06/21)",
+    "group": "policy",
+    "expires": false,
+    "amount": false,
+    "pack": "core",
+    "share": true,
+    "review": 12
+   },
+   {
+    "key": "modernSlavery",
+    "label": "Modern slavery statement",
+    "group": "policy",
+    "expires": false,
+    "amount": false,
+    "pack": "core",
+    "share": true,
+    "review": 12
+   },
+   {
+    "key": "equalityPolicy",
+    "label": "Equality, diversity and inclusion policy",
+    "group": "policy",
+    "expires": false,
+    "amount": false,
+    "pack": "core",
+    "share": true,
+    "review": 12
+   },
+   {
+    "key": "gdpr",
+    "label": "Data protection (GDPR) policy",
+    "group": "policy",
+    "expires": false,
+    "amount": false,
+    "pack": "core",
+    "share": true,
+    "review": 12
+   },
+   {
+    "key": "antiBribery",
+    "label": "Anti-bribery and corruption policy",
+    "group": "policy",
+    "expires": false,
+    "amount": false,
+    "pack": "recommended",
+    "share": true,
+    "review": 12
+   },
+   {
+    "key": "safeguarding",
+    "label": "Safeguarding policy",
+    "group": "policy",
+    "expires": false,
+    "amount": false,
+    "pack": null,
+    "share": true,
+    "review": 12
+   },
+   {
+    "key": "businessContinuity",
+    "label": "Business continuity plan",
+    "group": "policy",
+    "expires": false,
+    "amount": false,
+    "pack": "recommended",
+    "share": true,
+    "review": 12
+   },
+   {
+    "key": "socialValue",
+    "label": "Social value statement",
+    "group": "policy",
+    "expires": false,
+    "amount": false,
+    "pack": "recommended",
+    "share": true,
+    "review": 12
+   },
+   {
+    "key": "dbs",
+    "label": "DBS checks policy",
+    "group": "policy",
+    "expires": false,
+    "amount": false,
+    "pack": null,
+    "share": true,
+    "review": 12
+   },
+   {
+    "key": "incorporation",
+    "label": "Certificate of incorporation",
+    "group": "company",
+    "expires": false,
+    "amount": false,
+    "pack": "core",
+    "share": true
+   },
+   {
+    "key": "accounts",
+    "label": "Financial accounts (last 2 years)",
+    "group": "company",
+    "expires": false,
+    "amount": false,
+    "pack": "core",
+    "share": false,
+    "review": 12
+   },
+   {
+    "key": "vat",
+    "label": "VAT registration",
+    "group": "company",
+    "expires": false,
+    "amount": false,
+    "pack": null,
+    "share": true
+   },
+   {
+    "key": "bankReference",
+    "label": "Bank reference",
+    "group": "company",
+    "expires": false,
+    "amount": false,
+    "pack": null,
+    "share": false
+   },
+   {
+    "key": "references",
+    "label": "Client references and case studies",
+    "group": "capability",
+    "expires": false,
+    "amount": false,
+    "pack": "core",
+    "share": true
+   },
+   {
+    "key": "loler",
+    "label": "LOLER inspection records",
+    "group": "capability",
+    "expires": false,
+    "amount": false,
+    "pack": null,
+    "share": true,
+    "review": 6
+   },
+   {
+    "key": "methodStatements",
+    "label": "Method statements",
+    "group": "capability",
+    "expires": false,
+    "amount": false,
+    "pack": null,
+    "share": true
+   },
+   {
+    "key": "orgChart",
+    "label": "Organisation chart",
+    "group": "capability",
+    "expires": false,
+    "amount": false,
+    "pack": null,
+    "share": true
+   }
+  ],
+  "groups": {
+   "insurance": "Insurance",
+   "certification": "Certifications and schemes",
+   "policy": "Policies and statements",
+   "company": "Company and finance",
+   "capability": "Capability and track record"
+  }
+ },
+ "activity": {
+  "viewers": [],
+  "total": 0,
+  "requests": []
+ },
+ "won": {
+  "summary": {
+   "thisYear": {
+    "count": 1,
+    "totalValue": 1560000,
+    "viaIMS": 0,
+    "added": 1
+   },
+   "live": {
+    "count": 1,
+    "annualValue": 813913
+   },
+   "wonIt": [
+    {
+     "key": "iso9001",
+     "label": "ISO 9001 certificate",
+     "contracts": 1,
+     "totalValue": 1560000,
+     "annualValue": 813913
+    },
+    {
+     "key": "publicLiability",
+     "label": "Public liability insurance",
+     "contracts": 1,
+     "totalValue": 1560000,
+     "annualValue": 813913
+    },
+    {
+     "key": "cyberEssentials",
+     "label": "Cyber Essentials certificate",
+     "contracts": 1,
+     "totalValue": 1560000,
+     "annualValue": 813913
+    }
+   ],
+   "renewals": [],
+   "noRequirements": []
+  },
+  "contracts": [
+   {
+    "organizationId": "000000000000000000000001",
+    "id": "c-0d6191e8",
+    "buyer": "Greenway Housing",
+    "title": "Planned maintenance",
+    "how": "direct",
+    "source": "manual",
+    "start": "2026-08-29",
+    "end": "2028-07-29",
+    "wonOn": "2026-08-29",
+    "totalValue": 1560000,
+    "annualValue": 813913,
+    "requires": [
+     "iso9001",
+     "publicLiability",
+     "cyberEssentials"
+    ],
+    "otherRequirements": [
+     "DBS checks"
+    ],
+    "sector": null,
+    "reference": null,
+    "tenderId": null,
+    "addedAt": "2026-12-07T00:59:32.132Z",
+    "archived": false,
+    "createdAt": "2026-12-07T00:59:32.138Z",
+    "updatedAt": "2026-12-07T00:59:32.138Z"
+   }
+  ],
+  "how": {
+   "tender": "Public tender",
+   "framework": "Framework call-off",
+   "direct": "Direct award",
+   "renewal": "Renewal or extension",
+   "questionnaire": "Supplier questionnaire",
+   "private": "Private tender"
+  },
+  "bids": {
+   "total": 1,
+   "won": 0,
+   "lost": 0,
+   "inPlay": 1,
+   "inPlayValue": 0,
+   "winRate": null
+  },
+  "open": [
+   {
+    "id": "tq-d0f04a1e6ed3",
+    "buyer": "Severn Trent",
+    "title": "Lifting 2027",
+    "due": "2026-12-17",
+    "value": null,
+    "total": 3,
+    "approved": 0,
+    "needs": 1,
+    "pct": 0
+   }
+  ],
+  "questionnaires": {
+   "answeredThisYear": 0,
+   "waiting": 0
+  },
+  "unregistered": []
+ },
+ "value": {
+  "assessment": {
+   "quality": {
+    "ttm": 6400000,
+    "ebitda": 960000,
+    "margin": 15,
+    "growthPct": 10.3,
+    "years": [
+     {
+      "year": "2024/25",
+      "revenue": 5800000,
+      "ebitda": 820000
+     },
+     {
+      "year": "2025/26",
+      "revenue": 6400000,
+      "ebitda": 960000
+     }
+    ],
+    "recurringPct": 61,
+    "contractedPct": 13,
+    "backlog": {
+     "m12": 813980,
+     "m24": 1336931,
+     "m36": 1336931,
+     "total": 1336931
+    },
+    "topCustomer": {
+     "name": "A",
+     "pct": 61
+    },
+    "top5Pct": 100,
+    "customers": 2,
+    "depends": [
+     {
+      "key": "iso9001",
+      "label": "ISO 9001 certificate",
+      "annualValue": 813913,
+      "contracts": [
+       "c-0d6191e8"
+      ],
+      "lapses": [
+       {
+        "contract": "c-0d6191e8",
+        "on": "2027-01-16",
+        "why": "Expires in 40 days, no renewal booked"
+       }
+      ]
+     },
+     {
+      "key": "publicLiability",
+      "label": "Public liability insurance · £10m cover",
+      "annualValue": 813913,
+      "contracts": [
+       "c-0d6191e8"
+      ],
+      "lapses": []
+     },
+     {
+      "key": "cyberEssentials",
+      "label": "Cyber Essentials certificate",
+      "annualValue": 813913,
+      "contracts": [
+       "c-0d6191e8"
+      ],
+      "lapses": [
+       {
+        "contract": "c-0d6191e8",
+        "on": "2026-12-02",
+        "why": "Expired"
+       }
+      ]
+     }
+    ],
+    "atRisk": [
+     {
+      "key": "iso9001",
+      "label": "ISO 9001 certificate",
+      "annualValue": 813913,
+      "contracts": [
+       "c-0d6191e8"
+      ],
+      "lapses": [
+       {
+        "contract": "c-0d6191e8",
+        "on": "2027-01-16",
+        "why": "Expires in 40 days, no renewal booked"
+       }
+      ],
+      "why": "Expires in 40 days, no renewal booked",
+      "renewBy": "2027-01-16"
+     },
+     {
+      "key": "cyberEssentials",
+      "label": "Cyber Essentials certificate",
+      "annualValue": 813913,
+      "contracts": [
+       "c-0d6191e8"
+      ],
+      "lapses": [
+       {
+        "contract": "c-0d6191e8",
+        "on": "2026-12-02",
+        "why": "Expired"
+       }
+      ],
+      "why": "Expired",
+      "renewBy": "2026-12-02"
+     }
+    ],
+    "atRiskValue": 1627826,
+    "fromGrowthEngine": {
+     "contracts": 0,
+     "annualValue": 0
+    }
+   },
+   "dd": {
+    "readiness": 35,
+    "areas": [
+     {
+      "key": "corporate",
+      "label": "Corporate and ownership",
+      "items": [
+       {
+        "key": "incorporation",
+        "label": "Certificate of incorporation and constitution",
+        "deal": "fix",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre"
+       },
+       {
+        "key": "orgChart",
+        "label": "Organisation chart and key people",
+        "deal": "fix",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre"
+       }
+      ],
+      "readiness": 0
+     },
+     {
+      "key": "financial",
+      "label": "Financial",
+      "items": [
+       {
+        "key": "accounts",
+        "label": "Filed accounts, last two years",
+        "deal": "price",
+        "weight": 2,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre"
+       },
+       {
+        "key": "financials",
+        "label": "Revenue and EBITDA by year",
+        "deal": "price",
+        "weight": 2,
+        "optional": false,
+        "status": "self",
+        "note": "Self-declared, not verified",
+        "record": {
+         "id": "growth:financials",
+         "label": "Revenue and EBITDA by year",
+         "module": "Growth › Business value",
+         "validTo": null,
+         "verified": false,
+         "rev": "30e92b6f"
+        },
+        "fixIn": "Growth › Business value"
+       },
+       {
+        "key": "vat",
+        "label": "VAT registration",
+        "deal": "fix",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre"
+       }
+      ],
+      "readiness": 24
+     },
+     {
+      "key": "commercial",
+      "label": "Customers and contracts",
+      "items": [
+       {
+        "key": "contracts",
+        "label": "Contract register with values and end dates",
+        "deal": "price",
+        "weight": 2,
+        "optional": false,
+        "status": "ready",
+        "note": "Current",
+        "record": {
+         "id": "growth:contracts",
+         "label": "Contract register · 1 contracts",
+         "module": "Growth › Won work",
+         "validTo": null,
+         "verified": true,
+         "rev": "18622abf"
+        },
+        "fixIn": "Growth › Won work"
+       },
+       {
+        "key": "references",
+        "label": "Client references and case studies",
+        "deal": "fix",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre"
+       }
+      ],
+      "readiness": 67
+     },
+     {
+      "key": "people",
+      "label": "People",
+      "items": [
+       {
+        "key": "training",
+        "label": "Training and competence records",
+        "deal": "indemnity",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Training (Org Matrix)"
+       },
+       {
+        "key": "equalityPolicy",
+        "label": "Equality, diversity and inclusion policy",
+        "deal": "fix",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre or Documents"
+       }
+      ],
+      "readiness": 0
+     },
+     {
+      "key": "safety",
+      "label": "Health and safety",
+      "items": [
+       {
+        "key": "healthSafetyPolicy",
+        "label": "Health and safety policy",
+        "deal": "indemnity",
+        "weight": 2,
+        "optional": false,
+        "status": "ready",
+        "note": "Current",
+        "record": {
+         "id": "trust:f1124b4d-a22c-42ab-9982-086621564b6e",
+         "label": "Health and safety policy",
+         "module": "Trust Centre",
+         "validTo": null,
+         "verified": true,
+         "rev": "cf1759ee"
+        },
+        "fixIn": "Trust Centre or Documents"
+       },
+       {
+        "key": "incidents",
+        "label": "Incident and RIDDOR history",
+        "deal": "indemnity",
+        "weight": 2,
+        "optional": false,
+        "status": "ready",
+        "note": "Current",
+        "record": {
+         "id": "module:incidents",
+         "label": "Incident log · 0 in the last year",
+         "module": "Incidents",
+         "validTo": null,
+         "verified": true,
+         "rev": "bc82dc1f"
+        },
+        "fixIn": "Incidents"
+       },
+       {
+        "key": "risks",
+        "label": "Risk assessments in date",
+        "deal": "indemnity",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Risk Register"
+       }
+      ],
+      "readiness": 80
+     },
+     {
+      "key": "insurance",
+      "label": "Insurance",
+      "items": [
+       {
+        "key": "employersLiability",
+        "label": "Employers' liability insurance",
+        "deal": "condition",
+        "weight": 2,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre or Documents"
+       },
+       {
+        "key": "publicLiability",
+        "label": "Public liability insurance",
+        "deal": "condition",
+        "weight": 2,
+        "optional": false,
+        "status": "ready",
+        "note": "Current",
+        "record": {
+         "id": "trust:1f9e97ba-fafd-439d-9e93-be1a4a461dcb",
+         "label": "Public liability insurance · £10m cover",
+         "module": "Trust Centre",
+         "validTo": "2027-06-25",
+         "verified": true,
+         "rev": "77dde942"
+        },
+        "fixIn": "Trust Centre or Documents"
+       }
+      ],
+      "readiness": 50
+     },
+     {
+      "key": "data",
+      "label": "Data protection and cyber",
+      "items": [
+       {
+        "key": "gdpr",
+        "label": "Data protection (UK GDPR) policy",
+        "deal": "indemnity",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre or Documents"
+       },
+       {
+        "key": "cyberEssentials",
+        "label": "Cyber Essentials (or ISO 27001)",
+        "deal": "indemnity",
+        "weight": 1,
+        "optional": false,
+        "alt": [
+         "cyberEssentialsPlus",
+         "iso27001"
+        ],
+        "status": "stale",
+        "note": "Expired 2 Dec 2026",
+        "record": {
+         "id": "trust:b9468077-2930-4b47-8873-f83fa6046704",
+         "label": "Cyber Essentials certificate",
+         "module": "Trust Centre",
+         "validTo": "2026-12-02",
+         "verified": true,
+         "rev": "351cffcd"
+        },
+        "fixIn": "Trust Centre or Documents"
+       }
+      ],
+      "readiness": 0
+     },
+     {
+      "key": "environment",
+      "label": "Environment and carbon",
+      "items": [
+       {
+        "key": "environmentalPolicy",
+        "label": "Environmental policy",
+        "deal": "fix",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre or Documents"
+       },
+       {
+        "key": "carbonReductionPlan",
+        "label": "Carbon reduction plan",
+        "deal": "fix",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre or Documents"
+       }
+      ],
+      "readiness": 0
+     },
+     {
+      "key": "quality",
+      "label": "Quality and accreditations",
+      "items": [
+       {
+        "key": "iso9001",
+        "label": "ISO 9001 certificate",
+        "deal": "fix",
+        "weight": 1,
+        "optional": false,
+        "status": "ready",
+        "note": "Current",
+        "record": {
+         "id": "trust:f1bb01ca-0b05-4a89-afd1-ac5984f69cc2",
+         "label": "ISO 9001 certificate",
+         "module": "Trust Centre",
+         "validTo": "2027-01-16",
+         "verified": true,
+         "rev": "3636b4c2"
+        },
+        "fixIn": "Trust Centre or Documents"
+       }
+      ],
+      "readiness": 100
+     },
+     {
+      "key": "governance",
+      "label": "Governance and ethics",
+      "items": [
+       {
+        "key": "antiBribery",
+        "label": "Anti-bribery and corruption policy",
+        "deal": "indemnity",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre or Documents"
+       },
+       {
+        "key": "modernSlavery",
+        "label": "Modern slavery statement",
+        "deal": "fix",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre or Documents"
+       },
+       {
+        "key": "businessContinuity",
+        "label": "Business continuity plan",
+        "deal": "fix",
+        "weight": 1,
+        "optional": false,
+        "status": "gap",
+        "note": "Not in iMS OS",
+        "record": null,
+        "fixIn": "Trust Centre or Documents"
+       }
+      ],
+      "readiness": 0
+     }
+    ],
+    "findings": [
+     {
+      "key": "employersLiability",
+      "area": "Insurance",
+      "label": "Employers' liability insurance",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "condition",
+      "treatment": "Condition to completion",
+      "fixIn": "Trust Centre or Documents",
+      "weight": 2
+     },
+     {
+      "key": "accounts",
+      "area": "Financial",
+      "label": "Filed accounts, last two years",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "price",
+      "treatment": "Price reduction",
+      "fixIn": "Trust Centre",
+      "weight": 2
+     },
+     {
+      "key": "training",
+      "area": "People",
+      "label": "Training and competence records",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "indemnity",
+      "treatment": "Specific indemnity",
+      "fixIn": "Training (Org Matrix)",
+      "weight": 1
+     },
+     {
+      "key": "risks",
+      "area": "Health and safety",
+      "label": "Risk assessments in date",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "indemnity",
+      "treatment": "Specific indemnity",
+      "fixIn": "Risk Register",
+      "weight": 1
+     },
+     {
+      "key": "gdpr",
+      "area": "Data protection and cyber",
+      "label": "Data protection (UK GDPR) policy",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "indemnity",
+      "treatment": "Specific indemnity",
+      "fixIn": "Trust Centre or Documents",
+      "weight": 1
+     },
+     {
+      "key": "cyberEssentials",
+      "area": "Data protection and cyber",
+      "label": "Cyber Essentials (or ISO 27001)",
+      "status": "stale",
+      "note": "Expired 2 Dec 2026",
+      "deal": "indemnity",
+      "treatment": "Specific indemnity",
+      "fixIn": "Trust Centre or Documents",
+      "weight": 1
+     },
+     {
+      "key": "antiBribery",
+      "area": "Governance and ethics",
+      "label": "Anti-bribery and corruption policy",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "indemnity",
+      "treatment": "Specific indemnity",
+      "fixIn": "Trust Centre or Documents",
+      "weight": 1
+     },
+     {
+      "key": "financials",
+      "area": "Financial",
+      "label": "Revenue and EBITDA by year",
+      "status": "self",
+      "note": "Self-declared, not verified",
+      "deal": "fix",
+      "treatment": "Fix before completion",
+      "fixIn": "Growth › Business value",
+      "weight": 2
+     },
+     {
+      "key": "incorporation",
+      "area": "Corporate and ownership",
+      "label": "Certificate of incorporation and constitution",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "fix",
+      "treatment": "Fix before completion",
+      "fixIn": "Trust Centre",
+      "weight": 1
+     },
+     {
+      "key": "orgChart",
+      "area": "Corporate and ownership",
+      "label": "Organisation chart and key people",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "fix",
+      "treatment": "Fix before completion",
+      "fixIn": "Trust Centre",
+      "weight": 1
+     },
+     {
+      "key": "vat",
+      "area": "Financial",
+      "label": "VAT registration",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "fix",
+      "treatment": "Fix before completion",
+      "fixIn": "Trust Centre",
+      "weight": 1
+     },
+     {
+      "key": "references",
+      "area": "Customers and contracts",
+      "label": "Client references and case studies",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "fix",
+      "treatment": "Fix before completion",
+      "fixIn": "Trust Centre",
+      "weight": 1
+     },
+     {
+      "key": "equalityPolicy",
+      "area": "People",
+      "label": "Equality, diversity and inclusion policy",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "fix",
+      "treatment": "Fix before completion",
+      "fixIn": "Trust Centre or Documents",
+      "weight": 1
+     },
+     {
+      "key": "environmentalPolicy",
+      "area": "Environment and carbon",
+      "label": "Environmental policy",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "fix",
+      "treatment": "Fix before completion",
+      "fixIn": "Trust Centre or Documents",
+      "weight": 1
+     },
+     {
+      "key": "carbonReductionPlan",
+      "area": "Environment and carbon",
+      "label": "Carbon reduction plan",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "fix",
+      "treatment": "Fix before completion",
+      "fixIn": "Trust Centre or Documents",
+      "weight": 1
+     },
+     {
+      "key": "modernSlavery",
+      "area": "Governance and ethics",
+      "label": "Modern slavery statement",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "fix",
+      "treatment": "Fix before completion",
+      "fixIn": "Trust Centre or Documents",
+      "weight": 1
+     },
+     {
+      "key": "businessContinuity",
+      "area": "Governance and ethics",
+      "label": "Business continuity plan",
+      "status": "gap",
+      "note": "Not in iMS OS",
+      "deal": "fix",
+      "treatment": "Fix before completion",
+      "fixIn": "Trust Centre or Documents",
+      "weight": 1
+     }
+    ],
+    "dataroom": [
+     {
+      "folder": "1 Corporate and ownership",
+      "items": [
+       {
+        "ref": "1.1",
+        "key": "incorporation",
+        "label": "Certificate of incorporation and constitution",
+        "status": "gap",
+        "record": null
+       },
+       {
+        "ref": "1.2",
+        "key": "orgChart",
+        "label": "Organisation chart and key people",
+        "status": "gap",
+        "record": null
+       }
+      ]
+     },
+     {
+      "folder": "2 Financial",
+      "items": [
+       {
+        "ref": "2.1",
+        "key": "accounts",
+        "label": "Filed accounts, last two years",
+        "status": "gap",
+        "record": null
+       },
+       {
+        "ref": "2.2",
+        "key": "financials",
+        "label": "Revenue and EBITDA by year",
+        "status": "self",
+        "record": {
+         "id": "growth:financials",
+         "label": "Revenue and EBITDA by year",
+         "module": "Growth › Business value",
+         "validTo": null,
+         "verified": false,
+         "rev": "30e92b6f"
+        }
+       },
+       {
+        "ref": "2.3",
+        "key": "vat",
+        "label": "VAT registration",
+        "status": "gap",
+        "record": null
+       }
+      ]
+     },
+     {
+      "folder": "3 Customers and contracts",
+      "items": [
+       {
+        "ref": "3.1",
+        "key": "contracts",
+        "label": "Contract register with values and end dates",
+        "status": "ready",
+        "record": {
+         "id": "growth:contracts",
+         "label": "Contract register · 1 contracts",
+         "module": "Growth › Won work",
+         "validTo": null,
+         "verified": true,
+         "rev": "18622abf"
+        }
+       },
+       {
+        "ref": "3.2",
+        "key": "references",
+        "label": "Client references and case studies",
+        "status": "gap",
+        "record": null
+       }
+      ]
+     },
+     {
+      "folder": "4 People",
+      "items": [
+       {
+        "ref": "4.1",
+        "key": "training",
+        "label": "Training and competence records",
+        "status": "gap",
+        "record": null
+       },
+       {
+        "ref": "4.2",
+        "key": "equalityPolicy",
+        "label": "Equality, diversity and inclusion policy",
+        "status": "gap",
+        "record": null
+       }
+      ]
+     },
+     {
+      "folder": "5 Health and safety",
+      "items": [
+       {
+        "ref": "5.1",
+        "key": "healthSafetyPolicy",
+        "label": "Health and safety policy",
+        "status": "ready",
+        "record": {
+         "id": "trust:f1124b4d-a22c-42ab-9982-086621564b6e",
+         "label": "Health and safety policy",
+         "module": "Trust Centre",
+         "validTo": null,
+         "verified": true,
+         "rev": "cf1759ee"
+        }
+       },
+       {
+        "ref": "5.2",
+        "key": "incidents",
+        "label": "Incident and RIDDOR history",
+        "status": "ready",
+        "record": {
+         "id": "module:incidents",
+         "label": "Incident log · 0 in the last year",
+         "module": "Incidents",
+         "validTo": null,
+         "verified": true,
+         "rev": "bc82dc1f"
+        }
+       },
+       {
+        "ref": "5.3",
+        "key": "risks",
+        "label": "Risk assessments in date",
+        "status": "gap",
+        "record": null
+       }
+      ]
+     },
+     {
+      "folder": "6 Insurance",
+      "items": [
+       {
+        "ref": "6.1",
+        "key": "employersLiability",
+        "label": "Employers' liability insurance",
+        "status": "gap",
+        "record": null
+       },
+       {
+        "ref": "6.2",
+        "key": "publicLiability",
+        "label": "Public liability insurance",
+        "status": "ready",
+        "record": {
+         "id": "trust:1f9e97ba-fafd-439d-9e93-be1a4a461dcb",
+         "label": "Public liability insurance · £10m cover",
+         "module": "Trust Centre",
+         "validTo": "2027-06-25",
+         "verified": true,
+         "rev": "77dde942"
+        }
+       }
+      ]
+     },
+     {
+      "folder": "7 Data protection and cyber",
+      "items": [
+       {
+        "ref": "7.1",
+        "key": "gdpr",
+        "label": "Data protection (UK GDPR) policy",
+        "status": "gap",
+        "record": null
+       },
+       {
+        "ref": "7.2",
+        "key": "cyberEssentials",
+        "label": "Cyber Essentials (or ISO 27001)",
+        "status": "stale",
+        "record": {
+         "id": "trust:b9468077-2930-4b47-8873-f83fa6046704",
+         "label": "Cyber Essentials certificate",
+         "module": "Trust Centre",
+         "validTo": "2026-12-02",
+         "verified": true,
+         "rev": "351cffcd"
+        }
+       }
+      ]
+     },
+     {
+      "folder": "8 Environment and carbon",
+      "items": [
+       {
+        "ref": "8.1",
+        "key": "environmentalPolicy",
+        "label": "Environmental policy",
+        "status": "gap",
+        "record": null
+       },
+       {
+        "ref": "8.2",
+        "key": "carbonReductionPlan",
+        "label": "Carbon reduction plan",
+        "status": "gap",
+        "record": null
+       }
+      ]
+     },
+     {
+      "folder": "9 Quality and accreditations",
+      "items": [
+       {
+        "ref": "9.1",
+        "key": "iso9001",
+        "label": "ISO 9001 certificate",
+        "status": "ready",
+        "record": {
+         "id": "trust:f1bb01ca-0b05-4a89-afd1-ac5984f69cc2",
+         "label": "ISO 9001 certificate",
+         "module": "Trust Centre",
+         "validTo": "2027-01-16",
+         "verified": true,
+         "rev": "3636b4c2"
+        }
+       }
+      ]
+     },
+     {
+      "folder": "10 Governance and ethics",
+      "items": [
+       {
+        "ref": "10.1",
+        "key": "antiBribery",
+        "label": "Anti-bribery and corruption policy",
+        "status": "gap",
+        "record": null
+       },
+       {
+        "ref": "10.2",
+        "key": "modernSlavery",
+        "label": "Modern slavery statement",
+        "status": "gap",
+        "record": null
+       },
+       {
+        "ref": "10.3",
+        "key": "businessContinuity",
+        "label": "Business continuity plan",
+        "status": "gap",
+        "record": null
+       }
+      ]
+     }
+    ],
+    "counts": {
+     "items": 22,
+     "ready": 5,
+     "open": 17
+    }
+   },
+   "profile": {
+    "level": "Elevated",
+    "position": 0.05,
+    "factors": [
+     {
+      "key": "diligence",
+      "label": "Due diligence readiness",
+      "value": "35%",
+      "effect": -0.15,
+      "note": "5 of 22 items ready"
+     },
+     {
+      "key": "findings",
+      "label": "Open findings a buyer would price or protect against",
+      "value": "7",
+      "effect": -0.2,
+      "note": "Employers' liability insurance, Filed accounts, last two years, Training and competence records"
+     },
+     {
+      "key": "concentration",
+      "label": "Largest customer",
+      "value": "61% of revenue",
+      "effect": -0.2,
+      "note": "Buyers usually discount or ask for an earn-out above 20%"
+     },
+     {
+      "key": "contracted",
+      "label": "Contracted revenue, next 12 months",
+      "value": "13% of revenue",
+      "effect": -0.05,
+      "note": "£814k already under contract"
+     },
+     {
+      "key": "recurring",
+      "label": "Recurring revenue",
+      "value": "61%",
+      "effect": 0.04,
+      "note": ""
+     },
+     {
+      "key": "growth",
+      "label": "Revenue growth",
+      "value": "+10.3%",
+      "effect": 0.04,
+      "note": ""
+     },
+     {
+      "key": "dependency",
+      "label": "Contracted revenue resting on expired or lapsing evidence",
+      "value": "£1.63m a year",
+      "effect": -0.08,
+      "note": "ISO 9001 certificate (expires in 40 days, no renewal booked); Cyber Essentials certificate (expired)"
+     }
+    ],
+    "model": "iMS OS business value model v0.1 (illustrative)",
+    "disclaimer": "An indicative readiness view for discussion with your advisers. Not a valuation, a credit rating or investment advice."
+   },
+   "range": {
+    "ready": true,
+    "ebitda": 960000,
+    "multiple": {
+     "low": 4.5,
+     "high": 6.5,
+     "source": "Set by your adviser"
+    },
+    "low": 4320000,
+    "high": 6240000,
+    "indicative": 4416000,
+    "impliedMultiple": 4.6,
+    "position": 0.05,
+    "disclaimer": "An indicative readiness view for discussion with your advisers. Not a valuation, a credit rating or investment advice."
+   },
+   "model": "iMS OS business value model v0.1 (illustrative)",
+   "disclaimer": "An indicative readiness view for discussion with your advisers. Not a valuation, a credit rating or investment advice.",
+   "at": "2026-12-07T00:59:32.585Z"
+  },
+  "levers": [],
+  "financials": {
+   "years": [
+    {
+     "year": "2024/25",
+     "revenue": 5800000,
+     "ebitda": 820000
+    },
+    {
+     "year": "2025/26",
+     "revenue": 6400000,
+     "ebitda": 960000
+    }
+   ],
+   "customers": [
+    {
+     "name": "A",
+     "revenue": 1400000,
+     "recurring": true
+    },
+    {
+     "name": "B",
+     "revenue": 900000
+    }
+   ],
+   "multiple": {
+    "low": 4.5,
+    "high": 6.5,
+    "source": "Set by your adviser"
+   },
+   "applies": []
+  },
+  "optionalKeys": [
+   "bankReference",
+   "dbs",
+   "iso45001",
+   "loler",
+   "professionalIndemnity",
+   "productLiability",
+   "iso14001",
+   "ssip"
+  ],
+  "areas": [
+   {
+    "key": "corporate",
+    "label": "Corporate and ownership"
+   },
+   {
+    "key": "financial",
+    "label": "Financial"
+   },
+   {
+    "key": "commercial",
+    "label": "Customers and contracts"
+   },
+   {
+    "key": "people",
+    "label": "People"
+   },
+   {
+    "key": "safety",
+    "label": "Health and safety"
+   },
+   {
+    "key": "insurance",
+    "label": "Insurance"
+   },
+   {
+    "key": "data",
+    "label": "Data protection and cyber"
+   },
+   {
+    "key": "environment",
+    "label": "Environment and carbon"
+   },
+   {
+    "key": "quality",
+    "label": "Quality and accreditations"
+   },
+   {
+    "key": "governance",
+    "label": "Governance and ethics"
+   }
+  ],
+  "deal": {
+   "price": "Price reduction",
+   "retention": "Retention or escrow",
+   "indemnity": "Specific indemnity",
+   "condition": "Condition to completion",
+   "fix": "Fix before completion"
+  },
+  "model": "iMS OS business value model v0.1 (illustrative)",
+  "disclaimer": "An indicative readiness view for discussion with your advisers. Not a valuation, a credit rating or investment advice.",
+  "hasFigures": true
+ },
+ "bids": [
+  {
+   "id": "tq-d0f04a1e6ed3",
+   "buyer": "Severn Trent",
+   "title": "Lifting 2027",
+   "due": "2026-12-17",
+   "status": "drafting",
+   "outcome": null,
+   "contractValue": null,
+   "progress": {
+    "total": 3,
+    "approved": 0,
+    "needsYou": 2,
+    "toReview": 1,
+    "words": 10
+   },
+   "signedOff": false,
+   "requirements": {
+    "total": 0,
+    "met": 0,
+    "failing": 0,
+    "unassessed": 0
+   },
+   "verdict": "review"
+  }
+ ],
+ "review": {
+  "bid": {
+   "id": "tq-d0f04a1e6ed3",
+   "kind": "tender",
+   "buyer": "Severn Trent",
+   "title": "Lifting 2027",
+   "reference": "",
+   "due": "2026-12-17",
+   "status": "drafting",
+   "outcome": null,
+   "contractValue": null,
+   "portalUrl": "",
+   "documents": 0,
+   "requirements": []
+  },
+  "model": {
+   "tenderId": "tq-d0f04a1e6ed3",
+   "title": "Lifting 2027",
+   "buyer": "Severn Trent",
+   "deadline": "2026-12-17",
+   "daysLeft": 10,
+   "sections": [
+    {
+     "key": "Selection",
+     "title": "Selection",
+     "items": [
+      {
+       "ref": "1.1",
+       "section": {
+        "key": "Selection",
+        "title": "Selection"
+       },
+       "question": "Confirm you hold ISO 9001.",
+       "type": "pass_fail",
+       "weight": null,
+       "mandatory": true,
+       "text": "Yes, we hold ISO 9001.",
+       "words": 5,
+       "limit": {
+        "state": "none"
+       },
+       "status": "edited",
+       "why": "",
+       "approvedBy": null,
+       "approvedAt": null,
+       "editedBy": "dev-stub@example.local",
+       "editedAt": "2026-12-07T00:59:32.509Z",
+       "citations": [],
+       "issues": [],
+       "coverage": {
+        "claims": 0,
+        "cited": 0,
+        "pct": 100,
+        "sources": 0,
+        "verified": 0,
+        "verifiedPct": 0
+       },
+       "engine": "alice"
+      }
+     ],
+     "approved": 0,
+     "total": 1,
+     "needsYou": 0
+    },
+    {
+     "key": "Quality",
+     "title": "Quality",
+     "items": [
+      {
+       "ref": "2.1",
+       "section": {
+        "key": "Quality",
+        "title": "Quality"
+       },
+       "question": "Describe your approach.",
+       "type": "scored",
+       "weight": null,
+       "mandatory": false,
+       "text": "We start on [confirm date].",
+       "words": 5,
+       "limit": {
+        "used": 5,
+        "max": 20,
+        "kind": "words",
+        "state": "ok"
+       },
+       "status": "needs-you",
+       "why": "Fill in [confirm date]",
+       "approvedBy": null,
+       "approvedAt": null,
+       "editedBy": "dev-stub@example.local",
+       "editedAt": "2026-12-07T00:59:32.529Z",
+       "citations": [],
+       "issues": [],
+       "coverage": {
+        "claims": 0,
+        "cited": 0,
+        "pct": 100,
+        "sources": 0,
+        "verified": 0,
+        "verifiedPct": 0
+       },
+       "engine": "alice"
+      },
+      {
+       "ref": "2.2",
+       "section": {
+        "key": "Quality",
+        "title": "Quality"
+       },
+       "question": "Mobilisation plan.",
+       "type": "scored",
+       "weight": null,
+       "mandatory": false,
+       "text": "",
+       "words": 0,
+       "limit": {
+        "state": "none"
+       },
+       "status": "needs-you",
+       "why": "Nothing in your records or library answers this",
+       "approvedBy": null,
+       "approvedAt": null,
+       "editedBy": null,
+       "editedAt": null,
+       "citations": [],
+       "issues": [],
+       "coverage": null,
+       "engine": null
+      }
+     ],
+     "approved": 0,
+     "total": 2,
+     "needsYou": 2
+    }
+   ],
+   "items": [
+    {
+     "ref": "1.1",
+     "section": {
+      "key": "Selection",
+      "title": "Selection"
+     },
+     "question": "Confirm you hold ISO 9001.",
+     "type": "pass_fail",
+     "weight": null,
+     "mandatory": true,
+     "text": "Yes, we hold ISO 9001.",
+     "words": 5,
+     "limit": {
+      "state": "none"
+     },
+     "status": "edited",
+     "why": "",
+     "approvedBy": null,
+     "approvedAt": null,
+     "editedBy": "dev-stub@example.local",
+     "editedAt": "2026-12-07T00:59:32.509Z",
+     "citations": [],
+     "issues": [],
+     "coverage": {
+      "claims": 0,
+      "cited": 0,
+      "pct": 100,
+      "sources": 0,
+      "verified": 0,
+      "verifiedPct": 0
+     },
+     "engine": "alice"
+    },
+    {
+     "ref": "2.1",
+     "section": {
+      "key": "Quality",
+      "title": "Quality"
+     },
+     "question": "Describe your approach.",
+     "type": "scored",
+     "weight": null,
+     "mandatory": false,
+     "text": "We start on [confirm date].",
+     "words": 5,
+     "limit": {
+      "used": 5,
+      "max": 20,
+      "kind": "words",
+      "state": "ok"
+     },
+     "status": "needs-you",
+     "why": "Fill in [confirm date]",
+     "approvedBy": null,
+     "approvedAt": null,
+     "editedBy": "dev-stub@example.local",
+     "editedAt": "2026-12-07T00:59:32.529Z",
+     "citations": [],
+     "issues": [],
+     "coverage": {
+      "claims": 0,
+      "cited": 0,
+      "pct": 100,
+      "sources": 0,
+      "verified": 0,
+      "verifiedPct": 0
+     },
+     "engine": "alice"
+    },
+    {
+     "ref": "2.2",
+     "section": {
+      "key": "Quality",
+      "title": "Quality"
+     },
+     "question": "Mobilisation plan.",
+     "type": "scored",
+     "weight": null,
+     "mandatory": false,
+     "text": "",
+     "words": 0,
+     "limit": {
+      "state": "none"
+     },
+     "status": "needs-you",
+     "why": "Nothing in your records or library answers this",
+     "approvedBy": null,
+     "approvedAt": null,
+     "editedBy": null,
+     "editedAt": null,
+     "citations": [],
+     "issues": [],
+     "coverage": null,
+     "engine": null
+    }
+   ],
+   "progress": {
+    "total": 3,
+    "approved": 0,
+    "needsYou": 2,
+    "toReview": 1,
+    "words": 10
+   },
+   "blockers": [
+    {
+     "ref": "2.1",
+     "kind": "answer",
+     "message": "2.1: Fill in [confirm date]"
+    },
+    {
+     "ref": "2.2",
+     "kind": "answer",
+     "message": "2.2: Nothing in your records or library answers this"
+    },
+    {
+     "ref": "1.1",
+     "kind": "approve",
+     "message": "1.1: not approved yet"
+    }
+   ],
+   "canSignOff": false,
+   "signoff": null,
+   "contentHash": "290df825",
+   "status": "in-review"
+  },
+  "appendix": [],
+  "coverage": {
+   "claims": 0,
+   "cited": 0,
+   "pct": 100,
+   "sources": 0
+  }
+ },
+ "nav": {
+  "won": {
+   "totalValue": 1560000,
+   "count": 1
+  },
+  "tenders": {
+   "open": 1,
+   "next": {
+    "buyer": "Severn Trent",
+    "due": "2026-12-17"
+   }
+  },
+  "questionnaires": {
+   "waiting": 0
+  },
+  "trust": {
+   "score": 16,
+   "attention": 2
+  }
+ },
+ "shares": [],
+ "publicTrust": {
+  "name": "Organisation",
+  "slug": "acme",
+  "rating": null,
+  "updatedAt": "2026-12-07T00:59:32.698Z",
+  "items": [
+   {
+    "type": "publicLiability",
+    "label": "Public liability insurance",
+    "group": "Insurance",
+    "issuer": "Aviva",
+    "validTo": "2027-06-25",
+    "cover": "£10m",
+    "verified": false,
+    "verifiedBy": null,
+    "downloadable": false,
+    "status": "valid"
+   },
+   {
+    "type": "iso9001",
+    "label": "ISO 9001 certificate",
+    "group": "Certifications and schemes",
+    "issuer": "BSI",
+    "validTo": "2027-01-16",
+    "cover": null,
+    "verified": false,
+    "verifiedBy": null,
+    "downloadable": false,
+    "status": "renewal due"
+   },
+   {
+    "type": "healthSafetyPolicy",
+    "label": "Health and safety policy",
+    "group": "Policies and statements",
+    "issuer": null,
+    "validTo": null,
+    "cover": null,
+    "verified": false,
+    "verifiedBy": null,
+    "downloadable": false,
+    "status": "valid"
+   }
+  ],
+  "requestAccess": true
+ }
+}

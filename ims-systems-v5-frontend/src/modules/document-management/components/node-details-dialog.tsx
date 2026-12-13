@@ -18,6 +18,9 @@ import {
   formatReviewDateDisplay,
 } from "../lib/format";
 import { UserChip } from "./user-chip";
+import { DocumentModifiedBy } from "./document-modified-by";
+import { ReviewStateBadge } from "./review-state-badge";
+import { effectiveReviewDate } from "../lib/review-state";
 
 type NodeDetailsDialogProps = {
   open: boolean;
@@ -168,17 +171,27 @@ export function NodeDetailsDialog({
               <Row label="Repo Review Date">{repoReviewLabel}</Row>
               <Row label="Folder Review Date">{folderReviewLabel}</Row>
               <Row label="Document Review Date">
-                {formatReviewDateDisplay(node.documentData.reviewDate)}
+                {node.documentData.reviewDate
+                  ? formatReviewDateDisplay(node.documentData.reviewDate)
+                  : folderReviewLabel}
+                {node.status === "Published" ? (
+                  <ReviewStateBadge
+                    className="ml-2"
+                    reviewDate={
+                      effectiveReviewDate(
+                        node,
+                        visitingFolder?.type === "folder" ? visitingFolder : null
+                      ).date
+                    }
+                  />
+                ) : null}
               </Row>
               <Row label="Modified By">
-                {node.updatedBy ? (
-                  <UserChip
-                    userId={node.updatedBy}
-                    label={userNames[node.updatedBy]}
-                  />
-                ) : (
-                  "—"
-                )}
+                <DocumentModifiedBy
+                  repositoryId={repository.id}
+                  node={node}
+                  userNames={userNames}
+                />
               </Row>
               <Row label="Modified Date">
                 {formatDocumentDateLong(node.updatedOn ?? node.updatedAt)}

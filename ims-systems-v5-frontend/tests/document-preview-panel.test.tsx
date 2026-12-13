@@ -31,6 +31,7 @@ vi.mock("@/modules/files", () => ({
     return "unsupported";
   },
   ONLYOFFICE_EDITABLE_KINDS: new Set(["pdf", "docx", "excel"]),
+  previewNameOf: (file: { Name: string }) => file.Name,
   useFileViewUrlQuery: () => ({
     data: { url: "https://storage.example/view.pdf?sig=1" },
   }),
@@ -56,31 +57,36 @@ vi.mock(
 );
 
 import { DocumentPreviewPanel } from "@/modules/document-management/components/document-preview-panel";
-import type { DocumentFileMeta } from "@/modules/document-management/types";
+import type { SignedFileSource } from "@/modules/files";
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
 
-const pdfStorage: DocumentFileMeta = {
+// Signed-URL sources: the panel never receives a storage bucket or key.
+const getUrl = vi.fn(async () => ({
+  url: "https://storage.example/view.pdf?sig=1",
+  expiresInSeconds: 300,
+}));
+const pdfStorage: SignedFileSource = {
   Name: "policy.pdf",
-  Key: "uuid-policy.pdf",
-  key: "uuid-policy.pdf",
-  Bucket: "org-bucket",
+  sourceId: "document:node-1",
+  extension: "pdf",
+  getUrl,
 };
 
-const docxStorage: DocumentFileMeta = {
+const docxStorage: SignedFileSource = {
   Name: "policy.docx",
-  Key: "uuid-policy.docx",
-  key: "uuid-policy.docx",
-  Bucket: "org-bucket",
+  sourceId: "document:node-2",
+  extension: "docx",
+  getUrl,
 };
 
 describe("DocumentPreviewPanel", () => {
   it("renders the preview body with a toolbar", () => {
     render(
-      <DocumentPreviewPanel storageInfo={pdfStorage} title="policy.pdf" />
+      <DocumentPreviewPanel file={pdfStorage} title="policy.pdf" />
     );
 
     expect(screen.getByText("preview-body:policy.pdf")).toBeTruthy();
@@ -93,7 +99,7 @@ describe("DocumentPreviewPanel", () => {
 
   it("downloads and expands from the toolbar", () => {
     render(
-      <DocumentPreviewPanel storageInfo={pdfStorage} title="policy.pdf" />
+      <DocumentPreviewPanel file={pdfStorage} title="policy.pdf" />
     );
 
     fireEvent.click(screen.getByLabelText("Download file"));
@@ -107,7 +113,7 @@ describe("DocumentPreviewPanel", () => {
   });
 
   it("shows a fallback when file metadata is missing", () => {
-    render(<DocumentPreviewPanel storageInfo={null} title="Missing" />);
+    render(<DocumentPreviewPanel file={null} title="Missing" />);
 
     expect(
       screen.getByText("File metadata missing for this document.")
@@ -118,7 +124,7 @@ describe("DocumentPreviewPanel", () => {
   it("shows Edit for published Office documents when OnlyOffice is configured", () => {
     render(
       <DocumentPreviewPanel
-        storageInfo={docxStorage}
+        file={docxStorage}
         title="policy.docx"
         repositoryId="repo-1"
         nodeId="node-1"
@@ -133,7 +139,7 @@ describe("DocumentPreviewPanel", () => {
   it("shows Edit for published PDFs when OnlyOffice is configured", () => {
     render(
       <DocumentPreviewPanel
-        storageInfo={pdfStorage}
+        file={pdfStorage}
         title="policy.pdf"
         repositoryId="repo-1"
         nodeId="node-1"
@@ -168,7 +174,7 @@ describe("DocumentPreviewPanel", () => {
 
     render(
       <DocumentPreviewPanel
-        storageInfo={docxStorage}
+        file={docxStorage}
         title="policy.docx"
         repositoryId="repo-1"
         nodeId="node-1"

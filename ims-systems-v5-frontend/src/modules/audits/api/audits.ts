@@ -14,7 +14,6 @@ import type {
   UpdateEmbeddedRiskInput,
   UpdateIdentificationInput,
   UpdateOfiInput,
-  SetFindingStatusInput,
 } from "../types";
 
 function toQuery(params: ListAuditsParams = {}): string {
@@ -24,9 +23,7 @@ function toQuery(params: ListAuditsParams = {}): string {
   if (params.search) search.set("search", params.search);
   if (params.type) search.set("type", params.type);
   if (params.status) search.set("status", params.status);
-  if (params.upcoming !== undefined) {
-    search.set("upcoming", String(params.upcoming));
-  }
+  if (params.schedule) search.set("schedule", params.schedule);
   if (params.businessUnitIds?.length) {
     search.set("businessUnitIds", params.businessUnitIds.join(","));
   }
@@ -83,18 +80,6 @@ export function addIdentification(
   });
 }
 
-/** Close a finding with evidence (or reopen) — allowed after completion. */
-export function setFindingStatus(
-  id: string,
-  identificationId: string,
-  body: SetFindingStatusInput
-): Promise<Audit> {
-  return apiRequest<Audit>(
-    `/audits/${id}/identifications/${identificationId}/status`,
-    { method: "POST", body }
-  );
-}
-
 export function updateIdentification(
   id: string,
   identificationId: string,
@@ -103,6 +88,21 @@ export function updateIdentification(
   return apiRequest<Audit>(
     `/audits/${id}/identifications/${identificationId}`,
     { method: "PATCH", body }
+  );
+}
+
+/**
+ * Close (or reopen) a finding. Closing needs a note: the corrective action
+ * taken or the evidence that shows it is fixed (ISO 10.2).
+ */
+export function setFindingStatus(
+  id: string,
+  identificationId: string,
+  body: { status: "open" | "closed"; closureNote?: string | null }
+): Promise<Audit> {
+  return apiRequest<Audit>(
+    `/audits/${id}/identifications/${identificationId}/status`,
+    { method: "POST", body }
   );
 }
 

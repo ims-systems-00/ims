@@ -130,6 +130,8 @@ export type OrgMembershipView = {
   role: string;
   /** Org-scoped access (Active | Blocked). Defaults to Active. */
   accessStatus?: "Active" | "Blocked";
+  /** End of temporary org access (External roles); null = permanent. */
+  accessExpiresAt?: Date | null;
   jobTitle?: string | null;
   salary?: number | null;
   workLocationType?: string | null;
@@ -173,6 +175,7 @@ export type ProvisionUserInput = {
 export type UpdateUserProfileInput = {
   firstName?: string;
   lastName?: string;
+  phone?: string;
 };
 
 export type UpdatePreferencesInput = {

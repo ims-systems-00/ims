@@ -38,6 +38,8 @@ const organisationMembershipSchema = new Schema(
       enum: ["Active", "Blocked"],
       default: "Active",
     },
+    /** Temporary access end (External roles). Null = permanent access. */
+    accessExpiresAt: { type: Date, default: null },
     jobTitle: { type: String, default: "Not set", trim: true },
     workLocationType: {
       type: String,

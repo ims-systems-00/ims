@@ -11,7 +11,6 @@ import {
   UserRound,
 } from "lucide-react";
 import { AppSheet } from "@/shared/components/app-sheet";
-import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { FormField, FormSection } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { SheetPanelTabs } from "@/modules/activities";
@@ -26,8 +25,11 @@ import { notify } from "@/shared/lib/toast";
 import {
   docState,
   formatReqLabel,
+  lastEval,
+  nextEvalDate,
   requiredDocsFor,
 } from "../lib/asl-display";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import {
   useAddAslDocumentMutation,
   useAddAslEvaluationMutation,
@@ -39,6 +41,7 @@ import {
   useUpdateAslSupplierMutation,
 } from "../hooks/use-asl-supplier";
 import type {
+  AslCriticality,
   AslFileMeta,
   AslSupplier,
   CreateAslSupplierInput,
@@ -71,6 +74,20 @@ const SHEET_TABS = [
   { id: "trail", label: "Trail" },
 ];
 
+function formatDay(iso: string): string {
+  const date = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
+  return Number.isNaN(date.getTime())
+    ? iso
+    : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** "a, b and c" */
+function listOf(items: string[]): string {
+  return items.length > 1
+    ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`
+    : (items[0] ?? "");
+}
+
 export function AslSupplierSheet({
   open,
   mode,
@@ -83,9 +100,6 @@ export function AslSupplierSheet({
 }: AslSupplierSheetProps) {
   const [panelTab, setPanelTab] = useState(initialTab);
   const [notifyOpen, setNotifyOpen] = useState(false);
-  const [statusConfirm, setStatusConfirm] = useState<
-    "Suspended" | "Removed" | null
-  >(null);
 
   useEffect(() => {
     if (open) setPanelTab(initialTab || "overview");
@@ -101,6 +115,8 @@ export function AslSupplierSheet({
   const updateDocMutation = useUpdateAslDocumentMutation(supplierId ?? "");
   const deleteDocMutation = useDeleteAslDocumentMutation(supplierId ?? "");
   const addEvalMutation = useAddAslEvaluationMutation(supplierId ?? "");
+  const action = useSheetAction();
+  const interval = settingsQuery.data?.interval;
 
   const supplier = supplierQuery.data;
   const pending =
@@ -114,13 +130,18 @@ export function AslSupplierSheet({
   async function handleCreate(
     values: CreateAslSupplierInput | UpdateAslSupplierInput
   ) {
-    try {
-      await createMutation.mutateAsync(values as CreateAslSupplierInput);
-      notify.success("Supplier created");
-      onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to create supplier");
-    }
+    await action.run("supplier.create", {
+      save: () => createMutation.mutateAsync(values as CreateAslSupplierInput),
+      fromSaved: (saved) => ({
+        title: saved.name,
+        ref: saved.reference,
+        docs: listOf(requiredDocsFor(saved).map(formatReqLabel)),
+        email: Boolean(saved.email.trim()),
+      }),
+      subtitle: (saved) => saved.cat,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to create supplier",
+    });
   }
 
   async function handleUpdate(
@@ -136,17 +157,35 @@ export function AslSupplierSheet({
   }
 
   async function applyStatus(status: "Suspended" | "Removed") {
-    if (!supplierId) return;
-    try {
-      await updateMutation.mutateAsync({ status });
-      notify.success(
-        status === "Removed" ? "Supplier removed" : "Supplier suspended"
-      );
-      setStatusConfirm(null);
-      if (status === "Removed") onOpenChange(false);
-    } catch (error) {
-      notify.fromError(error, "Unable to update status");
-    }
+    if (!supplierId || !supplier) return;
+    await action.run(status === "Removed" ? "supplier.remove" : "supplier.suspend", {
+      save: () => updateMutation.mutateAsync({ status }),
+      record: { title: supplier.name },
+      subtitle: supplier.reference,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to update status",
+    });
+  }
+
+  /** Values every evaluation outcome reads, from the record before and after. */
+  function evaluationRecord(before: AslSupplier, saved: AslSupplier) {
+    const score = lastEval(saved)?.score;
+    const next = interval ? nextEvalDate(saved, interval) : saved.evalDue;
+    return {
+      score: typeof score === "number" ? score.toFixed(1) : "",
+      nextDate: next ? formatDay(next) : "",
+      next: next ? `. Next evaluation ${formatDay(next)}` : "",
+      conditional: saved.status === "Conditional",
+      prospective: saved.status === "Prospective",
+      approved: before.status === "Prospective" && saved.status === "Approved",
+    };
+  }
+
+  /** A document change that met every requirement reads as an approval. */
+  function docOutcome(before: AslSupplier, saved: AslSupplier) {
+    return before.status === "Conditional" && saved.status === "Approved"
+      ? ("supplier.doc.approved" as const)
+      : undefined;
   }
 
   const title =
@@ -197,7 +236,7 @@ export function AslSupplierSheet({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setStatusConfirm("Suspended")}
+                  onClick={() => void applyStatus("Suspended")}
                 >
                   Suspend
                 </Button>
@@ -207,7 +246,7 @@ export function AslSupplierSheet({
                   type="button"
                   variant="destructive"
                   size="sm"
-                  onClick={() => setStatusConfirm("Removed")}
+                  onClick={() => void applyStatus("Removed")}
                 >
                   <Trash2 className="size-3.5" />
                   Remove
@@ -242,7 +281,7 @@ export function AslSupplierSheet({
               onChange={setPanelTab}
             />
             {panelTab === "overview" ? (
-              <OverviewTab supplier={supplier} />
+              <OverviewTab supplier={supplier} interval={interval} />
             ) : null}
             {panelTab === "documents" ? (
               <DocumentsTab
@@ -251,31 +290,44 @@ export function AslSupplierSheet({
                 pending={pending}
                 canEdit={canCreate}
                 onAdd={async (input) => {
-                  try {
-                    await addDocMutation.mutateAsync(input);
-                    notify.success("Document saved");
-                  } catch (error) {
-                    notify.fromError(error, "Unable to save document");
-                  }
+                  const res = await action.run("supplier.doc", {
+                    save: () => addDocMutation.mutateAsync(input),
+                    as: (saved) => docOutcome(supplier, saved),
+                    record: {
+                      type: input.type,
+                      title: supplier.name,
+                      exp: input.exp ? formatDay(input.exp) : "",
+                      replaced: supplier.docs.some((d) => d.type === input.type)
+                        ? ", replacing the old one"
+                        : "",
+                      file: Boolean(input.storageInfo),
+                      lead: String(settingsQuery.data?.lead ?? 30),
+                      email: Boolean(supplier.email.trim()),
+                    },
+                    fromSaved: (saved) => ({ conditional: saved.status === "Conditional" }),
+                    errorMessage: "Unable to save document",
+                  });
+                  return res.status === "saved";
                 }}
                 onUpdate={async (docId, input) => {
-                  try {
-                    await updateDocMutation.mutateAsync({
-                      docId,
-                      body: input,
-                    });
-                    notify.success("Document updated");
-                  } catch (error) {
-                    notify.fromError(error, "Unable to update document");
-                  }
+                  await action.run("supplier.doc.update", {
+                    save: () => updateDocMutation.mutateAsync({ docId, body: input }),
+                    as: (saved) => docOutcome(supplier, saved),
+                    record: { type: input.type, title: supplier.name },
+                    errorMessage: "Unable to update document",
+                  });
                 }}
                 onDelete={async (docId) => {
-                  try {
-                    await deleteDocMutation.mutateAsync(docId);
-                    notify.success("Document removed");
-                  } catch (error) {
-                    notify.fromError(error, "Unable to remove document");
-                  }
+                  const doc = supplier.docs.find((d) => d.id === docId);
+                  await action.run("supplier.doc.remove", {
+                    save: () => deleteDocMutation.mutateAsync(docId),
+                    record: { type: doc?.type ?? "Document", title: supplier.name },
+                    fromSaved: (saved) => ({
+                      conditional:
+                        supplier.status !== "Conditional" && saved.status === "Conditional",
+                    }),
+                    errorMessage: "Unable to remove document",
+                  });
                 }}
               />
             ) : null}
@@ -286,12 +338,26 @@ export function AslSupplierSheet({
                 pending={pending}
                 canEdit={canCreate}
                 onSubmit={async (scores, note) => {
-                  try {
-                    await addEvalMutation.mutateAsync({ scores, note });
-                    notify.success("Evaluation recorded");
-                  } catch (error) {
-                    notify.fromError(error, "Unable to save evaluation");
-                  }
+                  // Confirms the next evaluation date it set (L10 / L20).
+                  // The server approves on a first pass, raises an incident
+                  // under 3 and suspends under 2: say which one happened.
+                  await action.run("supplier.evaluate", {
+                    save: () => addEvalMutation.mutateAsync({ scores, note }),
+                    as: (saved) => {
+                      const score = lastEval(saved)?.score ?? 5;
+                      if (score < 2) return "supplier.evaluate.suspend";
+                      if (score < 3) return "supplier.evaluate.low";
+                      if (supplier.status === "Prospective" && saved.status === "Approved") {
+                        return "supplier.approve";
+                      }
+                      return undefined;
+                    },
+                    record: { title: supplier.name },
+                    fromSaved: (saved) => evaluationRecord(supplier, saved),
+                    subtitle: supplier.reference,
+                    close: () => onOpenChange(false),
+                    errorMessage: "Unable to save evaluation",
+                  });
                 }}
               />
             ) : null}
@@ -306,33 +372,21 @@ export function AslSupplierSheet({
           open={notifyOpen}
           onOpenChange={setNotifyOpen}
           ids={[supplierId]}
+          onDone={() => onOpenChange(false)}
         />
       ) : null}
 
-      <ConfirmDialog
-        open={Boolean(statusConfirm)}
-        onOpenChange={(next) => {
-          if (!next) setStatusConfirm(null);
-        }}
-        title={
-          statusConfirm === "Removed" ? "Remove supplier?" : "Suspend supplier?"
-        }
-        description={
-          statusConfirm === "Removed"
-            ? "The supplier will be marked Removed and hidden from the live ASL."
-            : "The supplier will be Suspended until you reinstate them."
-        }
-        confirmLabel={statusConfirm === "Removed" ? "Remove" : "Suspend"}
-        pending={updateMutation.isPending}
-        onConfirm={() => {
-          if (statusConfirm) void applyStatus(statusConfirm);
-        }}
-      />
     </>
   );
 }
 
-function OverviewTab({ supplier }: { supplier: AslSupplier }) {
+function OverviewTab({
+  supplier,
+  interval,
+}: {
+  supplier: AslSupplier;
+  interval?: Record<AslCriticality, number>;
+}) {
   return (
     <div className="space-y-5 text-sm">
       <div className="overflow-hidden rounded-xl border border-border-subtle bg-gradient-to-br from-muted/50 via-card to-card">
@@ -370,7 +424,7 @@ function OverviewTab({ supplier }: { supplier: AslSupplier }) {
           <OverviewFact
             icon={<CalendarCheck className="size-3.5" />}
             label="Next evaluation due"
-            value={supplier.evalDue || "—"}
+            value={(interval ? nextEvalDate(supplier, interval) : supplier.evalDue) || "—"}
           />
           <OverviewFact
             icon={<ShieldCheck className="size-3.5" />}
@@ -480,7 +534,7 @@ function DocumentsTab({
       Bucket: string;
       Size?: number;
     } | null;
-  }) => Promise<void>;
+  }) => Promise<boolean | void>;
   onUpdate: (
     docId: string,
     input: {
@@ -708,7 +762,8 @@ function DocumentsTab({
                   Bucket: staged.Bucket,
                   Size: undefined,
                 },
-              }).then(() => {
+              }).then((saved) => {
+                if (saved === false) return;
                 setExp("");
                 setRef("");
                 setStaged(null);

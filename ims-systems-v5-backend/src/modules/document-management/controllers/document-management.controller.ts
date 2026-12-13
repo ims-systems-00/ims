@@ -1,5 +1,7 @@
 import type { RequestHandler } from "express";
 import { parseWithSchema, sendSuccess, ValidationAppError } from "../../../shared";
+import { toClientPayload } from "../lib/client-payload";
+import { streamStoredFile } from "../lib/stream-file";
 import {
   accessTokenParamSchema,
   addAuthoriserBodySchema,
@@ -8,6 +10,7 @@ import {
   applyDocumentComplianceBodySchema,
   authorisationParamsSchema,
   changeRepositoryBodySchema,
+  confirmEvidenceBodySchema,
   copyFolderStructureBodySchema,
   createFileNodesBodySchema,
   createFolderBodySchema,
@@ -16,6 +19,7 @@ import {
   decideAuthorisationBodySchema,
   downloadNodesZipBodySchema,
   idParamSchema,
+  listEvidenceSuggestionsQuerySchema,
   listPublishedDocumentsQuerySchema,
   listRepoNodesQuerySchema,
   listRepositoriesQuerySchema,
@@ -27,7 +31,11 @@ import {
   listSignatureRequestsQuerySchema,
   signDocumentBodySchema,
   signatureParamsSchema,
+  ensureRenditionBodySchema,
+  fileUrlQuerySchema,
+  suggestEvidenceBodySchema,
   updateDocumentBodySchema,
+  reviewDocumentBodySchema,
   updateFolderBodySchema,
   updateRepositoryBodySchema,
 } from "../schemas";
@@ -35,6 +43,13 @@ import type { DocumentManagementService } from "../services/document-management.
 
 export type DocumentManagementController = {
   overview: RequestHandler;
+  evidenceCoverage: RequestHandler;
+  listUnapproved: RequestHandler;
+  listCertificates: RequestHandler;
+  listBin: RequestHandler;
+  suggestEvidence: RequestHandler;
+  listEvidenceSuggestions: RequestHandler;
+  confirmEvidence: RequestHandler;
   listRepositories: RequestHandler;
   createRepository: RequestHandler;
   getRepository: RequestHandler;
@@ -54,6 +69,7 @@ export type DocumentManagementController = {
   getNodePath: RequestHandler;
   updateFolder: RequestHandler;
   updateDocument: RequestHandler;
+  reviewDocument: RequestHandler;
   applyComplianceClauses: RequestHandler;
   clearComplianceLinks: RequestHandler;
   addVersion: RequestHandler;
@@ -72,6 +88,13 @@ export type DocumentManagementController = {
   resolveShare: RequestHandler;
   inviteSignatures: RequestHandler;
   listSignatures: RequestHandler;
+  getNodeFileUrl: RequestHandler;
+  getNodeContent: RequestHandler;
+  getNodeRendition: RequestHandler;
+  ensureNodeRendition: RequestHandler;
+  getSignedCopyContent: RequestHandler;
+  getSignedCopyUrl: RequestHandler;
+  getAuditTrail: RequestHandler;
   resendSignature: RequestHandler;
   removeSignature: RequestHandler;
   listPreservedReviewers: RequestHandler;
@@ -89,7 +112,78 @@ export function createDocumentManagementController(
   const overview: RequestHandler = async (req, res, next) => {
     try {
       const data = await service.overview(req.identity);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const evidenceCoverage: RequestHandler = async (req, res, next) => {
+    try {
+      const data = await service.evidenceCoverage(req.identity);
+      sendClient(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const listUnapproved: RequestHandler = async (req, res, next) => {
+    try {
+      const data = await service.listUnapprovedDocuments(req.identity);
+      sendClient(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const listCertificates: RequestHandler = async (req, res, next) => {
+    try {
+      const data = await service.listCertificates(req.identity);
+      sendClient(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const listBin: RequestHandler = async (req, res, next) => {
+    try {
+      const search =
+        typeof req.query.search === "string" ? req.query.search.slice(0, 200) : undefined;
+      const data = await service.listBinnedNodes(req.identity, { search });
+      sendClient(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const suggestEvidence: RequestHandler = async (req, res, next) => {
+    try {
+      const body = parseWithSchema(suggestEvidenceBodySchema, req.body ?? {});
+      const data = await service.suggestEvidenceTypes(req.identity, body);
+      sendClient(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const listEvidenceSuggestions: RequestHandler = async (req, res, next) => {
+    try {
+      const query = parseWithSchema(
+        listEvidenceSuggestionsQuerySchema,
+        req.query
+      );
+      const data = await service.listEvidenceSuggestions(req.identity, query);
+      sendClient(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const confirmEvidence: RequestHandler = async (req, res, next) => {
+    try {
+      const body = parseWithSchema(confirmEvidenceBodySchema, req.body);
+      const data = await service.confirmEvidenceTypes(req.identity, body);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -99,7 +193,7 @@ export function createDocumentManagementController(
     try {
       const query = parseWithSchema(listRepositoriesQuerySchema, req.query);
       const data = await service.listRepositories(req.identity, query);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -118,7 +212,7 @@ export function createDocumentManagementController(
         reviewInterval: body.reviewInterval,
         copyFolderStructureFromId: body.copyFolderStructureFromId,
       });
-      sendSuccess(res, data, 201, req.correlationId);
+      sendClient(res, data, 201, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -128,7 +222,7 @@ export function createDocumentManagementController(
     try {
       const { id } = parseWithSchema(idParamSchema, req.params);
       const data = await service.getRepository(req.identity, id);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -139,7 +233,7 @@ export function createDocumentManagementController(
       const { id } = parseWithSchema(idParamSchema, req.params);
       const body = parseWithSchema(updateRepositoryBodySchema, req.body);
       const data = await service.updateRepository(req.identity, id, body);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -149,7 +243,7 @@ export function createDocumentManagementController(
     try {
       const { id } = parseWithSchema(idParamSchema, req.params);
       const data = await service.softDeleteRepository(req.identity, id);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -159,7 +253,7 @@ export function createDocumentManagementController(
     try {
       const { id } = parseWithSchema(idParamSchema, req.params);
       const data = await service.restoreRepository(req.identity, id);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -169,7 +263,7 @@ export function createDocumentManagementController(
     try {
       const { id } = parseWithSchema(idParamSchema, req.params);
       const data = await service.hardDeleteRepository(req.identity, id);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -180,7 +274,7 @@ export function createDocumentManagementController(
       const { id } = parseWithSchema(idParamSchema, req.params);
       const body = parseWithSchema(copyFolderStructureBodySchema, req.body);
       const data = await service.copyFolderStructure(req.identity, id, body);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -210,7 +304,7 @@ export function createDocumentManagementController(
   const listCrossOrgCopySources: RequestHandler = async (req, res, next) => {
     try {
       const data = await service.listCrossOrgCopySources(req.identity);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -225,7 +319,7 @@ export function createDocumentManagementController(
         parentNodeId: body.parentNodeId ?? body.parentNode ?? null,
         reviewDate: body.reviewDate ?? body.data?.reviewDate,
       });
-      sendSuccess(res, data, 201, req.correlationId);
+      sendClient(res, data, 201, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -239,7 +333,7 @@ export function createDocumentManagementController(
         name: body.name,
         parentNodeId: body.parentNodeId ?? body.parentNode ?? null,
       });
-      sendSuccess(res, data, data.created ? 201 : 200, req.correlationId);
+      sendClient(res, data, data.created ? 201 : 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -256,7 +350,7 @@ export function createDocumentManagementController(
           storageInfo: normalizeFileMeta(item.storageInfo),
         })),
       });
-      sendSuccess(res, data, 201, req.correlationId);
+      sendClient(res, data, 201, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -267,7 +361,7 @@ export function createDocumentManagementController(
       const { id } = parseWithSchema(idParamSchema, req.params);
       const query = parseWithSchema(listRepoNodesQuerySchema, req.query);
       const data = await service.listRepoNodes(req.identity, id, query);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -277,7 +371,7 @@ export function createDocumentManagementController(
     try {
       const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
       const data = await service.getNode(req.identity, id, nodeId);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -287,7 +381,7 @@ export function createDocumentManagementController(
     try {
       const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
       const data = await service.listNodeVersions(req.identity, id, nodeId);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -297,7 +391,7 @@ export function createDocumentManagementController(
     try {
       const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
       const data = await service.getNodePath(req.identity, id, nodeId);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -308,7 +402,7 @@ export function createDocumentManagementController(
       const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
       const body = parseWithSchema(updateFolderBodySchema, req.body);
       const data = await service.updateFolder(req.identity, id, nodeId, body);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -319,7 +413,18 @@ export function createDocumentManagementController(
       const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
       const body = parseWithSchema(updateDocumentBodySchema, req.body);
       const data = await service.updateDocument(req.identity, id, nodeId, body);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const reviewDocument: RequestHandler = async (req, res, next) => {
+    try {
+      const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
+      const body = parseWithSchema(reviewDocumentBodySchema, req.body);
+      const data = await service.reviewDocument(req.identity, id, nodeId, body);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -335,7 +440,7 @@ export function createDocumentManagementController(
         nodeId,
         body
       );
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -349,7 +454,7 @@ export function createDocumentManagementController(
         id,
         nodeId
       );
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -364,8 +469,9 @@ export function createDocumentManagementController(
         storageInfo: normalizeFileMeta(body.data.storageInfo),
         owners: body.data.owners,
         authorisation: body.data.authorisation,
+        changeNote: body.data.changeNote,
       });
-      sendSuccess(res, data, 201, req.correlationId);
+      sendClient(res, data, 201, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -378,7 +484,7 @@ export function createDocumentManagementController(
       const data = await service.addRevision(req.identity, id, nodeId, {
         storageInfo: normalizeFileMeta(body.storageInfo),
       });
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -388,7 +494,7 @@ export function createDocumentManagementController(
     try {
       const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
       const data = await service.createEditorSession(req.identity, id, nodeId);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -438,7 +544,7 @@ export function createDocumentManagementController(
       const data = await service.moveNode(req.identity, id, nodeId, {
         parentNodeId: body.parentNodeId ?? body.parentNode ?? null,
       });
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -456,7 +562,7 @@ export function createDocumentManagementController(
         repositoryId: targetId,
         parentNodeId: body.parentNodeId ?? body.parentNode ?? null,
       });
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -466,7 +572,7 @@ export function createDocumentManagementController(
     try {
       const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
       const data = await service.softDeleteNode(req.identity, id, nodeId);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -476,7 +582,7 @@ export function createDocumentManagementController(
     try {
       const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
       const data = await service.restoreNode(req.identity, id, nodeId);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -486,7 +592,7 @@ export function createDocumentManagementController(
     try {
       const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
       const data = await service.hardDeleteNode(req.identity, id, nodeId);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -502,7 +608,7 @@ export function createDocumentManagementController(
         nodeId,
         body.userId ?? body.user
       );
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -522,7 +628,7 @@ export function createDocumentManagementController(
         authorisationId,
         body
       );
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -540,7 +646,7 @@ export function createDocumentManagementController(
         nodeId,
         authorisationId
       );
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -551,7 +657,7 @@ export function createDocumentManagementController(
       const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
       const body = parseWithSchema(shareDocumentBodySchema, req.body);
       const data = await service.shareDocument(req.identity, id, nodeId, body);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -573,7 +679,7 @@ export function createDocumentManagementController(
       const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
       const body = parseWithSchema(inviteSignaturesBodySchema, req.body);
       const data = await service.inviteSignatures(req.identity, id, nodeId, body);
-      sendSuccess(res, data, 201, req.correlationId);
+      sendClient(res, data, 201, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -583,7 +689,105 @@ export function createDocumentManagementController(
     try {
       const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
       const data = await service.listSignatures(req.identity, id, nodeId);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const getNodeFileUrl: RequestHandler = async (req, res, next) => {
+    try {
+      const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
+      const { disposition } = parseWithSchema(fileUrlQuerySchema, req.query);
+      const data = await service.getNodeFileUrl(req.identity, id, nodeId, disposition);
+      res.setHeader("Cache-Control", "no-store");
+      sendClient(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /** Original file bytes, streamed from the API origin (Range + ETag). */
+  const getNodeContent: RequestHandler = async (req, res, next) => {
+    try {
+      const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
+      const { disposition } = parseWithSchema(fileUrlQuerySchema, req.query);
+      const file = await service.getNodeContent(req.identity, id, nodeId);
+      await streamStoredFile(req, res, file, disposition);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /** The document as PDF (original PDF, or the Office file's PDF copy). */
+  const getNodeRendition: RequestHandler = async (req, res, next) => {
+    try {
+      const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
+      const { disposition } = parseWithSchema(fileUrlQuerySchema, req.query);
+      const file = await service.getNodeRendition(req.identity, id, nodeId);
+      await streamStoredFile(req, res, file, disposition);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /** State of the PDF copy; queues it when missing (idempotent). */
+  const ensureNodeRendition: RequestHandler = async (req, res, next) => {
+    try {
+      const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
+      const body = parseWithSchema(ensureRenditionBodySchema, req.body ?? {});
+      const data = await service.ensureNodeRendition(req.identity, id, nodeId, body);
+      sendClient(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const getSignedCopyContent: RequestHandler = async (req, res, next) => {
+    try {
+      const { id, nodeId, signatureId } = parseWithSchema(
+        signatureParamsSchema,
+        req.params
+      );
+      const { disposition } = parseWithSchema(fileUrlQuerySchema, req.query);
+      const file = await service.getSignedCopyContent(
+        req.identity,
+        id,
+        nodeId,
+        signatureId
+      );
+      await streamStoredFile(req, res, file, disposition);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const getSignedCopyUrl: RequestHandler = async (req, res, next) => {
+    try {
+      const { id, nodeId, signatureId } = parseWithSchema(
+        signatureParamsSchema,
+        req.params
+      );
+      const { disposition } = parseWithSchema(fileUrlQuerySchema, req.query);
+      const data = await service.getSignedCopyUrl(
+        req.identity,
+        id,
+        nodeId,
+        signatureId,
+        disposition
+      );
+      res.setHeader("Cache-Control", "no-store");
+      sendClient(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const getAuditTrail: RequestHandler = async (req, res, next) => {
+    try {
+      const { id, nodeId } = parseWithSchema(repoNodeParamsSchema, req.params);
+      const data = await service.getAuditTrail(req.identity, id, nodeId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -601,7 +805,7 @@ export function createDocumentManagementController(
         nodeId,
         signatureId
       );
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -619,7 +823,7 @@ export function createDocumentManagementController(
         nodeId,
         signatureId
       );
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -633,7 +837,7 @@ export function createDocumentManagementController(
         id,
         nodeId
       );
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -646,7 +850,7 @@ export function createDocumentManagementController(
         req.query
       );
       const data = await service.listSignatureRequests(req.identity, query);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -664,9 +868,10 @@ export function createDocumentManagementController(
         id,
         nodeId,
         signatureId,
-        body
+        body,
+        signatureRequestContext(req)
       );
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -677,7 +882,7 @@ export function createDocumentManagementController(
     try {
       const { token } = parseWithSchema(accessTokenParamSchema, req.params);
       const data = await service.getPublicSignatureContext(token);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -688,8 +893,12 @@ export function createDocumentManagementController(
     try {
       const { token } = parseWithSchema(accessTokenParamSchema, req.params);
       const body = parseWithSchema(signDocumentBodySchema, req.body);
-      const data = await service.signDocumentPublic(token, body);
-      sendSuccess(res, data, 200, req.correlationId);
+      const data = await service.signDocumentPublic(
+        token,
+        body,
+        signatureRequestContext(req)
+      );
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -702,7 +911,7 @@ export function createDocumentManagementController(
         req.query
       );
       const data = await service.listPublishedDocuments(req.identity, query);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -712,7 +921,7 @@ export function createDocumentManagementController(
     try {
       const { id } = parseWithSchema(idParamSchema, req.params);
       const data = await service.getDocumentTreeNode(req.identity, id);
-      sendSuccess(res, data, 200, req.correlationId);
+      sendClient(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
     }
@@ -720,6 +929,13 @@ export function createDocumentManagementController(
 
   return {
     overview,
+    evidenceCoverage,
+    listUnapproved,
+    listCertificates,
+    listBin,
+    suggestEvidence,
+    listEvidenceSuggestions,
+    confirmEvidence,
     listRepositories,
     createRepository,
     getRepository,
@@ -739,6 +955,7 @@ export function createDocumentManagementController(
     getNodePath,
     updateFolder,
     updateDocument,
+    reviewDocument,
     applyComplianceClauses,
     clearComplianceLinks,
     addVersion,
@@ -757,6 +974,13 @@ export function createDocumentManagementController(
     resolveShare,
     inviteSignatures,
     listSignatures,
+    getNodeFileUrl,
+    getSignedCopyUrl,
+    getNodeContent,
+    getNodeRendition,
+    ensureNodeRendition,
+    getSignedCopyContent,
+    getAuditTrail,
     resendSignature,
     removeSignature,
     listPreservedReviewers,
@@ -767,4 +991,28 @@ export function createDocumentManagementController(
     listPublished,
     getDocumentTreeNode,
   };
+}
+
+/** Evidence captured with a signature (IP honours Express `trust proxy`). */
+function signatureRequestContext(req: Parameters<RequestHandler>[0]): {
+  ip: string | null;
+  userAgent: string | null;
+} {
+  return {
+    ip: req.ip ?? null,
+    userAgent: req.get("user-agent")?.slice(0, 500) ?? null,
+  };
+}
+
+/**
+ * Every document response goes through here: storage bucket/key never leave
+ * the server (see lib/client-payload.ts).
+ */
+function sendClient(
+  res: Parameters<typeof sendSuccess>[0],
+  data: unknown,
+  status = 200,
+  correlationId?: string
+): void {
+  sendSuccess(res, toClientPayload(data), status, correlationId);
 }

@@ -139,7 +139,7 @@ export type Organisation = {
   logoStorage: OrganisationLogoStorage | null;
   /**
    * When enabled, org-scoped transactional emails use org logo + theme colors.
-   * When disabled, emails use iMS Systems defaults.
+   * When disabled, emails use iMS OS defaults.
    */
   emailBranding: OrganisationEmailBranding;
   /**
@@ -259,6 +259,47 @@ export const MEMBERSHIP_ACCESS_STATUSES = ["Active", "Blocked"] as const;
 export type MembershipAccessStatus =
   (typeof MEMBERSHIP_ACCESS_STATUSES)[number];
 
+/**
+ * Roles that may be granted temporary (time-boxed) organisation access.
+ * Their membership carries `accessExpiresAt`; once it passes, the member
+ * is treated exactly like an org-blocked member.
+ */
+export const TEMPORARY_ACCESS_ROLES = [
+  "External User",
+  "External Auditor",
+] as const;
+
+export function supportsTemporaryAccess(role: string): boolean {
+  return (TEMPORARY_ACCESS_ROLES as readonly string[]).includes(role);
+}
+
+/** True when the access end date has passed (null = permanent access). */
+export function isMembershipAccessExpired(
+  accessExpiresAt: Date | string | null | undefined,
+  now: Date = new Date()
+): boolean {
+  if (!accessExpiresAt) return false;
+  return new Date(accessExpiresAt).getTime() <= now.getTime();
+}
+
+/** Org access is usable: not blocked and not past its access period. */
+export function isMembershipAccessActive(membership: {
+  accessStatus?: string | null;
+  accessExpiresAt?: Date | string | null;
+}): boolean {
+  return (
+    membership.accessStatus !== "Blocked" &&
+    !isMembershipAccessExpired(membership.accessExpiresAt)
+  );
+}
+
+/** Mongo filter matching memberships whose access period has not ended. */
+export function activeAccessPeriodFilter(now: Date = new Date()) {
+  return {
+    $or: [{ accessExpiresAt: null }, { accessExpiresAt: { $gt: now } }],
+  };
+}
+
 /** `GET /organisations` row: an organisation plus the caller's default flag. */
 export type MyOrganisation = Organisation & {
   /** True for exactly one row: the org opened after login. */
@@ -272,6 +313,8 @@ export type OrganisationMembership = {
   role: OrganisationRole;
   /** Org-scoped access. Defaults to Active when missing on legacy rows. */
   accessStatus: MembershipAccessStatus;
+  /** End of temporary access (External roles); null = permanent. */
+  accessExpiresAt: Date | null;
   jobTitle: string;
   workLocationType: "On-site" | "Remote";
   salary: number;

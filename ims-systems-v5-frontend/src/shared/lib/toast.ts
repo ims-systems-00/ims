@@ -1,5 +1,6 @@
 import toast from "react-hot-toast";
 import { isApiClientError } from "@/shared/lib/http/errors";
+import { celebrate, type MediumOptions } from "@/shared/celebrate/celebrate";
 
 /**
  * Coerce toast content to a string. Passing a plain object into react-hot-toast
@@ -39,6 +40,20 @@ export const notify = {
   error(message: unknown) {
     const text = toToastMessage(message);
     toast.error(text, { id: text });
+  },
+  /**
+   * Success feedback with a completion moment (tick / glow / stamp + sound).
+   * Use for completions; plain `success` stays right for saves and edits.
+   */
+  celebrate(
+    level: "small" | "medium",
+    message: unknown,
+    options: { el?: HTMLElement | null } & Omit<MediumOptions, "toast"> = {}
+  ) {
+    const text = toToastMessage(message, "Done");
+    const { el, ...rest } = options;
+    if (level === "small") celebrate.small(el, { toast: text });
+    else celebrate.medium(el, { ...rest, toast: text });
   },
   info(message: unknown) {
     const text = toToastMessage(message, "Notice");

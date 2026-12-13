@@ -1,0 +1,75 @@
+/* Raise moments (N3, release 4 Dec 2026): raising a risk or an incident
+   should feel like something happened. Ported from the kit's RAISE_CSS. */
+@keyframes ims-row-in {
+  0% { opacity: 0; transform: translateY(-14px) scale(0.98); background-color: var(--raise-bg); }
+  60% { opacity: 1; transform: none; }
+  100% { background-color: transparent; }
+}
+@keyframes ims-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes ims-plus {
+  0% { opacity: 0; transform: translateY(6px); }
+  20% { opacity: 1; transform: none; }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+@keyframes ims-shield-draw {
+  0% { stroke-dashoffset: 120; }
+  60%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes ims-ring {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(-14deg); }
+  30% { transform: rotate(12deg); }
+  45% { transform: rotate(-8deg); }
+  60% { transform: rotate(5deg); }
+}
+
+.ims-raised {
+  animation: ims-row-in 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ims-raised-risk { --raise-bg: color-mix(in srgb, var(--warning, #c2410c) 18%, transparent); }
+.ims-raised-incident { --raise-bg: color-mix(in srgb, var(--destructive, #be123c) 16%, transparent); }
+
+.ims-tile-pop {
+  animation: ims-pop 0.6s ease-out;
+}
+.ims-plus {
+  position: absolute;
+  right: 12px;
+  top: -6px;
+  z-index: 1;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  pointer-events: none;
+  animation: ims-plus 2.4s ease-out forwards;
+}
+.ims-plus-risk { background: #c2410c; }
+.ims-plus-incident { background: #be123c; }
+
+.ims-raise-icon .ims-draw {
+  stroke-dasharray: 120;
+  animation: ims-shield-draw 1s ease-out 0.1s both;
+}
+.ims-raise-icon.ims-ring {
+  transform-origin: 50% 10%;
+  animation: ims-ring 1s ease-in-out 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ims-raised,
+  .ims-tile-pop,
+  .ims-plus,
+  .ims-raise-icon .ims-draw,
+  .ims-raise-icon.ims-ring {
+    animation: none;
+  }
+  .ims-plus { display: none; }
+}

@@ -4,10 +4,7 @@ import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { notify } from "@/shared/lib/toast";
-import {
-  useUpdateUserEmploymentMutation,
-  useUsersQuery,
-} from "../hooks/use-users";
+import { useUpdateUserEmploymentMutation } from "../hooks/use-users";
 import type {
   MembershipWorkShiftView,
   OrgMembershipView,
@@ -66,7 +63,6 @@ export function ManageEmploymentSheet({
   membership,
   onOpenChange,
 }: ManageEmploymentSheetProps) {
-  const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
   const mutation = useUpdateUserEmploymentMutation(userId);
 
   const [jobTitle, setJobTitle] = useState(membership.jobTitle || "Not set");
@@ -79,9 +75,6 @@ export function ManageEmploymentSheet({
   );
   const [leaveDays, setLeaveDays] = useState(
     String(membership.leaveDaysEntitled ?? 0)
-  );
-  const [lineManagerIds, setLineManagerIds] = useState(
-    membership.lineManagerIds ?? []
   );
   const [workShift, setWorkShift] = useState<MembershipWorkShiftView>(
     membership.workShift ?? emptyShift()
@@ -96,12 +89,8 @@ export function ManageEmploymentSheet({
     setSalary(String(membership.salary ?? 0));
     setCountryCode(membership.countryCode || "GB");
     setLeaveDays(String(membership.leaveDaysEntitled ?? 0));
-    setLineManagerIds(membership.lineManagerIds ?? []);
     setWorkShift(membership.workShift ?? emptyShift());
   }, [open, membership]);
-
-  // Include self so solo orgs can assign the member as their own line manager for testing.
-  const options = (usersQuery.data?.items ?? []).map((row) => row.user);
 
   function toggleDay(day: Weekday, enabled: boolean) {
     setWorkShift((prev) => ({
@@ -134,7 +123,7 @@ export function ManageEmploymentSheet({
       countryName: country.name,
       countryCode: country.code,
       leaveDaysEntitled: Number(leaveDays) || 0,
-      lineManagerIds,
+      lineManagerIds: membership.lineManagerIds ?? [],
       workShift: {
         ...workShift,
         timezone:
@@ -157,7 +146,7 @@ export function ManageEmploymentSheet({
       open={open}
       onOpenChange={onOpenChange}
       title="Manage employment"
-      description="Job details, line managers, leave entitlement, and operating hours for this organisation."
+      description="Job details, leave entitlement, and operating hours for this organisation."
       footer={
         <>
           <Button
@@ -211,31 +200,6 @@ export function ManageEmploymentSheet({
             value={salary}
             onChange={(event) => setSalary(event.target.value)}
           />
-        </FormField>
-
-        <FormField label="Line managers" htmlFor="emp-managers">
-          <select
-            id="emp-managers"
-            className="ims-select min-h-24"
-            multiple
-            value={lineManagerIds}
-            onChange={(event) => {
-              setLineManagerIds(
-                Array.from(event.target.selectedOptions).map(
-                  (option) => option.value
-                )
-              );
-            }}
-          >
-            {options.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.name || candidate.email}
-              </option>
-            ))}
-          </select>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Hold Ctrl/Cmd to select multiple. Used for leave approvals.
-          </p>
         </FormField>
 
         <FormField label="Country" htmlFor="emp-country">

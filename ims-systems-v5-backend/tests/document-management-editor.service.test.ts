@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { createInMemoryDocumentAuditStore } from "../src/modules/document-management/repositories/document-audit.repository";
 import { DEV_STUB_IDENTITY } from "../src/security";
 import type { Authorizer } from "../src/security";
 import { createDocumentManagementService } from "../src/modules/document-management/services/document-management.service";
@@ -152,6 +154,7 @@ function buildService(options?: {
   };
 
   const written: Array<{ fileName: string; body: Buffer }> = [];
+  const stored = new Map<string, Buffer>();
   const files: DocumentFilesPort = {
     async deleteStoredFile() {
       return;
@@ -159,11 +162,13 @@ function buildService(options?: {
     async createViewUrl() {
       return "https://files.example/view/policy.docx?sig=1";
     },
-    async readStoredFile() {
-      return Buffer.from("bytes");
+    // Each stored object returns its own bytes, like real storage.
+    async readStoredFile(meta) {
+      return stored.get(meta.Key) ?? Buffer.from(`original:${meta.Key}`);
     },
     async writeStoredFile(input) {
       written.push({ fileName: input.fileName, body: input.body });
+      stored.set(`new-${input.fileName}`, input.body);
       if (options?.writeStoredFile) {
         return options.writeStoredFile(input);
       }
@@ -199,6 +204,7 @@ function buildService(options?: {
     files,
     activities,
     notifications,
+    audit: createInMemoryDocumentAuditStore(),
     onlyOffice: {
       enabled: options?.onlyOfficeEnabled ?? true,
       publicUrl: "http://localhost:8088",
@@ -319,6 +325,79 @@ describe("Document Management OnlyOffice editor session", () => {
     await expect(
       service.createEditorSession(DEV_STUB_IDENTITY, "repo-1", "node-pub")
     ).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  describe("version history rules", () => {
+    const actor = { subjectId: USER, organizationId: ORG };
+    const v2 = {
+      Name: "policy.docx",
+      Key: "key-policy-v2.docx",
+      key: "key-policy-v2.docx",
+      Bucket: "org-bucket",
+    };
+
+    it("refuses a new version without a change note", async () => {
+      const { service } = buildService();
+      await expect(
+        service.addVersion(actor, "repo-1", "node-pub", {
+          storageInfo: v2,
+          authorisation: [USER],
+          changeNote: "  ",
+        })
+      ).rejects.toThrow(/change note/);
+    });
+
+    it("refuses a file identical to the current version", async () => {
+      const { service } = buildService();
+      await expect(
+        service.addVersion(actor, "repo-1", "node-pub", {
+          storageInfo: { ...v2, Key: "key-policy.docx", key: "key-policy.docx" },
+          authorisation: [USER],
+          changeNote: "Re-uploaded",
+        })
+      ).rejects.toThrow(/identical to the current version/);
+    });
+
+    it("stores the SHA-256, change note, author and approver on the version", async () => {
+      const { service } = buildService();
+      const created = await service.addVersion(actor, "repo-1", "node-pub", {
+        storageInfo: v2,
+        authorisation: [USER],
+        changeNote: "Updated section 4",
+      });
+      const expected = createHash("sha256")
+        .update(Buffer.from("original:key-policy-v2.docx"))
+        .digest("hex");
+      expect(created.documentData).toMatchObject({
+        checksum: expected,
+        changeNote: "Updated section 4",
+        authorisation: [{ userId: USER, status: "Pending" }],
+      });
+      expect(created.createdBy).toBe(USER);
+    });
+
+    it("an editor save with no real change creates no version", async () => {
+      const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(Buffer.from("original:key-policy.docx"), { status: 200 })
+      );
+      const { service, written, nodes } = buildService();
+      const token = await signEditorSessionToken(JWT_SECRET, {
+        organizationId: ORG,
+        repositoryId: "repo-1",
+        nodeId: "node-pub",
+        userId: USER,
+        fileName: "policy.docx",
+        bucket: "org-bucket",
+      });
+      const result = await service.handleEditorCallback("repo-1", "node-pub", token, {
+        status: 2,
+        url: "https://onlyoffice.example/saved.docx",
+      });
+      expect(result).toEqual({ error: 0 });
+      expect(written).toHaveLength(0);
+      expect([...nodes.values()].some((n) => n.status === "Pending")).toBe(false);
+      fetchMock.mockRestore();
+    });
   });
 
   it("persists a new version on save-ready callback", async () => {

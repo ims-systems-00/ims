@@ -1,7 +1,8 @@
 import { loadPublicEnv } from "../env";
 import { getActiveOrganisationId } from "../active-organisation";
-import { ApiClientError, mapStatusToCode } from "./errors";
+import { ApiClientError, mapStatusToCode, plainStatusMessage } from "./errors";
 import { apiErrorSchema, apiSuccessSchema } from "./types";
+import { idempotencyKeyFor } from "./idempotency";
 import type { AuthClient } from "@/security/auth-client";
 import { getActiveAuthClient } from "@/security/runtime";
 
@@ -55,6 +56,17 @@ export async function apiRequest<T>(
     headers["x-org-id"] = activeOrgId;
   }
 
+  // The same write repeated within 30 s carries the same key, so the server
+  // runs it once (L7).
+  if ((method === "POST" || method === "PUT" || method === "PATCH") && !headers["Idempotency-Key"]) {
+    headers["Idempotency-Key"] = idempotencyKeyFor({
+      method,
+      path,
+      body: options.body,
+      orgId: headers["x-org-id"] ?? null,
+    });
+  }
+
   const authClient = options.authClient ?? getActiveAuthClient();
   if (authClient && !headers.Authorization && !headers.authorization) {
     const token = await authClient.getAccessToken();
@@ -84,24 +96,29 @@ export async function apiRequest<T>(
   const responseCorrelationId =
     response.headers.get("x-correlation-id") ?? correlationId;
 
+  let text = "";
+  try {
+    text = await response.text();
+  } catch {
+    text = "";
+  }
   let payload: unknown = null;
-  const text = await response.text();
+  let parsedJson = false;
   if (text.length > 0) {
     try {
       payload = JSON.parse(text) as unknown;
+      parsedJson = true;
     } catch {
-      throw new ApiClientError({
-        message: "Invalid JSON response from API",
-        status: response.status,
-        code: mapStatusToCode(response.status),
-        correlationId: responseCorrelationId,
-      });
+      parsedJson = false;
     }
   }
 
+  // Check the status before trusting the body: a proxy answering 502 sends
+  // an HTML page, which must read as "server unavailable", not "Invalid JSON"
+  // (R12).
   if (!response.ok) {
-    const parsedError = apiErrorSchema.safeParse(payload);
-    if (parsedError.success) {
+    const parsedError = parsedJson ? apiErrorSchema.safeParse(payload) : null;
+    if (parsedError?.success) {
       throw new ApiClientError({
         message: parsedError.data.error.message,
         status: response.status,
@@ -113,9 +130,18 @@ export async function apiRequest<T>(
     }
 
     throw new ApiClientError({
-      message: `Request failed with status ${response.status}`,
+      message: plainStatusMessage(response.status),
       status: response.status,
       code: mapStatusToCode(response.status),
+      correlationId: responseCorrelationId,
+    });
+  }
+
+  if (text.length > 0 && !parsedJson) {
+    throw new ApiClientError({
+      message: "The server sent a response the app could not read. Try again in a moment.",
+      status: response.status,
+      code: "UNKNOWN_ERROR",
       correlationId: responseCorrelationId,
     });
   }
@@ -215,7 +241,10 @@ export async function apiBlobRequest(
       }
     }
     throw new ApiClientError({
-      message: `Unable to download file (${response.status})`,
+      message:
+        response.status >= 500
+          ? plainStatusMessage(response.status)
+          : `Unable to download file (error ${response.status})`,
       status: response.status,
       code: mapStatusToCode(response.status),
       correlationId: responseCorrelationId,
@@ -223,4 +252,27 @@ export async function apiBlobRequest(
   }
 
   return response.blob();
+}
+
+/** Absolute URL for an API path (paths are relative to VITE_API_BASE_URL). */
+export function apiUrl(path: string): string {
+  const env = loadPublicEnv();
+  return `${env.VITE_API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+/**
+ * Auth + org headers for clients that fetch on their own (e.g. pdf.js range
+ * requests), matching what {@link apiRequest} sends.
+ */
+export async function apiAuthHeaders(
+  authClient: AuthClient | null | undefined = getActiveAuthClient()
+): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  const activeOrgId = getActiveOrganisationId();
+  if (activeOrgId) headers["x-org-id"] = activeOrgId;
+  if (authClient) {
+    const token = await authClient.getAccessToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
 }

@@ -6,6 +6,7 @@ import type { DocumentTreeNode } from "../types";
 import { useSignaturesQuery } from "../hooks/use-document-management";
 import { formatDocumentDate } from "../lib/format";
 import { DocumentPreviewPanel } from "./document-preview-panel";
+import { signedCopySource } from "../lib/document-files";
 import { PageLoader } from "@/shared/components/ims-loader";
 
 type SignedDocumentPanelProps = {
@@ -143,7 +144,7 @@ export function SignedDocumentPanel({
                   : ""}
               </p>
               <DocumentPreviewPanel
-                storageInfo={selected.signedCopy}
+                file={signedCopySource(selected)}
                 title={selected.signedCopy.Name || `${node.name} (signed)`}
               />
             </div>

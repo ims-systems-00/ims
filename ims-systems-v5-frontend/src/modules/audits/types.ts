@@ -1,3 +1,4 @@
+import type { ScheduleFilter } from "@/shared/lib/schedule-state";
 /**
  * Audit frontend types — aligned with backend `/api/v1/audits`.
  */
@@ -139,11 +140,6 @@ export type UpdateIdentificationInput = {
   dueDate?: string | null;
 };
 
-export type SetFindingStatusInput = {
-  status: "open" | "closed";
-  closureNote?: string | null;
-};
-
 export type CreateEmbeddedRiskInput = {
   title: string;
   description: string;
@@ -179,7 +175,8 @@ export type ListAuditsParams = {
   search?: string;
   type?: AuditType;
   status?: AuditDisplayStatus;
-  upcoming?: boolean;
+  /** Same rule as the stat cards and sidebar. */
+  schedule?: ScheduleFilter;
   businessUnitIds?: string[];
   auditorIds?: string[];
   scheduleBefore?: string;
@@ -205,6 +202,9 @@ export type AuditStats = {
   scheduled: number;
   completed: number;
   upcoming: number;
+  overdue: number;
+  /** Not completed and no schedule date (e.g. imported records). */
+  needsDate: number;
   byType: Record<AuditType, number>;
 };
 

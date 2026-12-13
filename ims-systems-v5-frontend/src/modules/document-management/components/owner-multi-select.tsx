@@ -17,6 +17,8 @@ type OwnerMultiSelectProps = {
   allowEmpty?: boolean;
   error?: string;
   emptyMessage?: string;
+  /** Show a "Select all" / "Clear" toggle above the list. */
+  selectAll?: boolean;
 };
 
 /**
@@ -31,7 +33,10 @@ export function OwnerMultiSelect({
   allowEmpty = false,
   error,
   emptyMessage = "No users found. Seed demo users or create users first.",
+  selectAll = false,
 }: OwnerMultiSelectProps) {
+  const allSelected =
+    options.length > 0 && options.every((o) => value.includes(o.id));
   function toggle(userId: string) {
     if (value.includes(userId)) {
       if (!allowEmpty && value.length === 1) return;
@@ -61,6 +66,24 @@ export function OwnerMultiSelect({
 
   return (
     <div className="space-y-1.5">
+      {selectAll ? (
+        <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
+          <span>{value.length} selected</span>
+          <button
+            type="button"
+            className="font-medium text-primary hover:underline"
+            onClick={() =>
+              onChange(
+                allSelected
+                  ? []
+                  : options.slice(0, max).map((o) => o.id)
+              )
+            }
+          >
+            {allSelected ? "Clear" : "Select all"}
+          </button>
+        </div>
+      ) : null}
       <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-md border border-border-subtle p-2">
         {options.map((user) => {
           const selected = value.includes(user.id);
@@ -97,11 +120,11 @@ export function OwnerMultiSelect({
       </div>
       {error ? (
         <p className="text-[0.75rem] text-destructive">{error}</p>
-      ) : (
+      ) : Number.isFinite(max) ? (
         <p className="text-[0.75rem] text-muted-foreground">
           Select up to {max} owner{max === 1 ? "" : "s"}.
         </p>
-      )}
+      ) : null}
     </div>
   );
 }

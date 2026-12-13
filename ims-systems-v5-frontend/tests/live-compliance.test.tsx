@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { snoozeDateIn } from "@/modules/live-compliance/lib/snooze";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -196,7 +197,7 @@ describe("ModuleComplianceStrip", () => {
     const run = vi.spyOn(liveApi, "runAdviceAction").mockResolvedValue({ message: "INC-221 investigation started" });
     const snooze = vi
       .spyOn(liveApi, "snoozeAdvice")
-      .mockResolvedValue({ adviceId: investigate.id, snoozedUntil: "2026-12-02T00:00:00.000Z" });
+      .mockResolvedValue({ adviceId: investigate.id, snoozedUntil: "2026-12-02T00:00:00.000Z", reason: "x" });
     const user = userEvent.setup();
 
     renderAt("/incidents", <ModuleComplianceStrip module="incidents" />);
@@ -204,7 +205,19 @@ describe("ModuleComplianceStrip", () => {
     await user.click(await screen.findByRole("button", { name: "Start investigation" }));
     expect(run).toHaveBeenCalledWith("inv-i221");
 
+    // L30: the snooze asks why and until when; no reason, no snooze.
     await user.click(screen.getByRole("button", { name: "Snooze" }));
-    expect(snooze).toHaveBeenCalledWith("inv-i221", 7);
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Snooze" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/say why/i);
+    expect(snooze).not.toHaveBeenCalled();
+
+    await user.type(within(dialog).getByLabelText(/why are you snoozing/i), "Waiting on the insurer");
+    await user.click(within(dialog).getByRole("button", { name: "2 weeks" }));
+    await user.click(within(dialog).getByRole("button", { name: "Snooze" }));
+    expect(snooze).toHaveBeenCalledWith("inv-i221", {
+      reason: "Waiting on the insurer",
+      until: snoozeDateIn(14),
+    });
   });
 });

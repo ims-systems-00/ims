@@ -1,5 +1,5 @@
 import { apiRequest } from "@/shared/lib/http";
-import { ApiClientError, mapStatusToCode } from "@/shared/lib/http/errors";
+import { ApiClientError, mapStatusToCode, plainStatusMessage } from "@/shared/lib/http/errors";
 import { loadPublicEnv } from "@/shared/lib/env";
 import { authHeaders } from "../lib/live-stream";
 import type {
@@ -44,7 +44,7 @@ export async function runAliceTask(input: {
     });
   }
   if (!response.ok || !response.body) {
-    let message = `Request failed with status ${response.status}`;
+    let message = plainStatusMessage(response.status);
     try {
       const payload = (await response.json()) as { message?: string; error?: { message?: string } };
       message = payload.error?.message ?? payload.message ?? message;

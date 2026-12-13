@@ -16,6 +16,8 @@ export type SecurityIdentity = {
    */
   subjectId: string;
   email?: string;
+  /** The user's name, filled by the security context when known (L17). */
+  displayName?: string;
   /** Active organisation / tenant context when applicable (D-09: organizationId). */
   organizationId?: string;
 };

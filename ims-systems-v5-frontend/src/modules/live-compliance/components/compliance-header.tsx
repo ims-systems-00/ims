@@ -7,6 +7,7 @@ import { useModuleHealthQuery } from "../hooks/use-live-compliance";
 import type { LiveClause, LiveModule } from "../types";
 import { HealthRing } from "./health-ring";
 import { AskAliceButton } from "./alice-task-sheet";
+import { MeasureLabel } from "@/shared/components/measure-label";
 
 const RANK = { lapsed: 0, risk: 1, prog: 2, not: 3, impl: 4, sus: 5 } as const;
 
@@ -83,7 +84,9 @@ export function ComplianceHeader({
       <div className="min-w-0 flex-1 space-y-2.5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">ISO compliance</p>
+            <p className="text-xs text-muted-foreground">
+              <MeasureLabel measure="auditReady" prefix={`${data.percentage}%`} />
+            </p>
             <p className="text-sm font-medium text-foreground">
               {healthHeadline(data.worst, data.clauses.length)}
             </p>

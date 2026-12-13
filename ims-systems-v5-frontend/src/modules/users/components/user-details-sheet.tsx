@@ -36,7 +36,6 @@ export function UserDetailsSheet({
   const user = detailQuery.data?.user;
   const membership = detailQuery.data?.membership;
   const isSelf = Boolean(user && selfId && user.id === selfId);
-  const isTargetSuperAdmin = membership?.role === "Super Admin";
 
   return (
     <>
@@ -48,10 +47,11 @@ export function UserDetailsSheet({
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
-              {isSuperAdmin && user && !isSelf && !isTargetSuperAdmin ? (
+              {isSuperAdmin && user && !isSelf ? (
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="outline"
+                  className="text-destructive"
                   onClick={() => setRemoveOpen(true)}
                 >
                   Remove from organisation
@@ -75,6 +75,7 @@ export function UserDetailsSheet({
 
       {user ? (
         <RemoveUserDialog
+          key={removeOpen ? "open" : "closed"}
           open={removeOpen}
           onOpenChange={setRemoveOpen}
           userId={user.id}

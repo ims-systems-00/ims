@@ -4,7 +4,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/shared/components/ui/button";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { cn } from "@/shared/lib/utils";
-import { notify } from "@/shared/lib/toast";
 import { isApiClientError } from "@/shared/lib/http/errors";
 import {
   TaskSheet,
@@ -23,6 +22,8 @@ import type { Task } from "@/modules/tasks/types";
 import { dashboardKeys } from "../hooks/use-dashboard";
 import { DashboardEmptyState } from "./dashboard-panel";
 import { formatDate } from "@/shared/lib/format-date";
+import { celebrate } from "@/shared/celebrate";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 
 const TODO_LIST_PARAMS = {
   statusPreset: "incomplete" as const,
@@ -47,7 +48,14 @@ function isOverdue(task: Task): boolean {
 export function DashboardTodoList() {
   const queryClient = useQueryClient();
   const listQuery = useTasksQuery(TODO_LIST_PARAMS);
-  const completeMutation = useCompleteTaskMutation();
+  const action = useSheetAction();
+  const completeMutation = useCompleteTaskMutation({
+    onConfirmed: async (task) => {
+      setPendingComplete(null);
+      celebrate.small(celebrate.target(task.id), { settle: true });
+      await celebrate.settle();
+    },
+  });
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetMode, setSheetMode] = useState<TaskSheetMode>("create");
@@ -78,15 +86,19 @@ export function DashboardTodoList() {
 
   async function confirmComplete() {
     if (!pendingComplete) return;
-    try {
-      await completeMutation.mutateAsync(pendingComplete.id);
-      notify.success("Task marked complete");
-      setPendingComplete(null);
+    const task = pendingComplete;
+    // The row ticks first (onConfirmed), then the popup says what happened.
+    const result = await action.run("task.complete", {
+      save: () => completeMutation.mutateAsync(task.id),
+      confirmed: true,
+      record: { ref: task.reference },
+      subtitle: task.name,
+      close: () => setPendingComplete(null),
+      errorMessage: "Unable to complete task",
+      stay: true,
+    });
+    if (result.status === "saved") {
       await queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
-    } catch (error) {
-      notify.error(
-        isApiClientError(error) ? error.message : "Unable to complete task"
-      );
     }
   }
 
@@ -126,7 +138,7 @@ export function DashboardTodoList() {
             : `${total} incomplete task${total === 1 ? "" : "s"}`}
           {total > items.length ? ` · showing ${items.length}` : null}
         </p>
-        <Button type="button" size="sm" variant="outline" onClick={openCreate}>
+        <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={openCreate}>
           <Plus className="size-3.5" aria-hidden />
           Add task
         </Button>
@@ -138,15 +150,16 @@ export function DashboardTodoList() {
           description="Incomplete tasks will appear here. Create one to get started."
         />
       ) : (
-        <ul className="space-y-2" aria-label="Todo list">
+        <ul className="ld-rows" aria-label="Todo list">
           {items.map((task) => {
             const overdue = isOverdue(task);
             return (
               <li key={task.id}>
                 <div
+                  data-celebrate-id={task.id}
                   className={cn(
-                    "flex items-start gap-2 rounded-md border border-border-subtle bg-surface-muted/25 px-2.5 py-2.5",
-                    "transition-colors hover:bg-surface-muted/45"
+                    "flex items-start gap-2 py-3",
+                    "rounded-md transition-colors hover:bg-surface-muted/45"
                   )}
                 >
                   <Button

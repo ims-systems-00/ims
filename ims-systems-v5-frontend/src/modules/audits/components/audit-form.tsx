@@ -3,6 +3,7 @@ import { FormField, FormSection } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
 import { useFunctionalUnitsQuery } from "@/modules/functional-units/hooks/use-functional-units";
+import { isComplianceAccessType } from "@/modules/functional-units/types";
 import { useUsersQuery } from "@/modules/users/hooks/use-users";
 import { createAuditFormSchema, updateAuditFormSchema } from "../schemas";
 import type {
@@ -86,14 +87,26 @@ export function AuditForm({
     [usersQuery.data]
   );
 
-  const unitOptions = useMemo(
-    () =>
-      (unitsQuery.data?.items ?? []).map((unit) => ({
-        id: unit.id,
-        label: unit.name,
-      })),
-    [unitsQuery.data]
-  );
+  // A business unit and a compliance body are different kinds of functional
+  // unit (L15): offer each list only its own kind. A unit already saved on
+  // the audit stays selectable so an older record still shows its value.
+  const { businessUnitOptions, complianceBodyOptions } = useMemo(() => {
+    const units = unitsQuery.data?.items ?? [];
+    const pick = (keep: (unit: (typeof units)[number]) => boolean, current: string) =>
+      units
+        .filter((unit) => keep(unit) || unit.id === current)
+        .map((unit) => ({ id: unit.id, label: unit.name }));
+    return {
+      businessUnitOptions: pick(
+        (unit) => !isComplianceAccessType(unit.accessType),
+        initialAudit?.businessUnitId ?? ""
+      ),
+      complianceBodyOptions: pick(
+        (unit) => isComplianceAccessType(unit.accessType),
+        initialAudit?.complianceBodyId ?? ""
+      ),
+    };
+  }, [unitsQuery.data, initialAudit?.businessUnitId, initialAudit?.complianceBodyId]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -212,7 +225,7 @@ export function AuditForm({
             onChange={(event) => setBusinessUnitId(event.target.value)}
           >
             <option value="">Select business unit</option>
-            {unitOptions.map((unit) => (
+            {businessUnitOptions.map((unit) => (
               <option key={unit.id} value={unit.id}>
                 {unit.label}
               </option>
@@ -231,7 +244,7 @@ export function AuditForm({
             onChange={(event) => setComplianceBodyId(event.target.value)}
           >
             <option value="">Select compliance body</option>
-            {unitOptions.map((unit) => (
+            {complianceBodyOptions.map((unit) => (
               <option key={unit.id} value={unit.id}>
                 {unit.label}
               </option>

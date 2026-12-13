@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iMS OS Learn Layer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an honest review plus a developer handover, on the real iMS OS shell
+   IDEA the system teaches itself: a guided start, a readable score, a guide on every module, help one click away
+   PICTURE the live iMS OS screen with the new learning layer in place, fully clickable
+   COLOUR and TYPE iMS OS navy sidebar, indigo, band colours A green to E red, amber for limits; Poppins and Figtree
+   LAYOUT review first outside the frame, then each feature inside the product frame, developer notes beneath */
+
+:root{color-scheme:light dark;--bg:light-dark(#eceff8,#080b1f);--panel:light-dark(#fff,#11153a);--ink:light-dark(#0e1540,#eef0ff);--mute:light-dark(#5b6290,#a3a6d6);--line:light-dark(#dde2f2,#232858);--ind:light-dark(#4f39f6,#8c7dff);--indS:light-dark(#efedff,#1e1f55);--chip:light-dark(#f3f5fd,#181d4a);--g:#16a34a;--a:#d97706;--r:#dc2626;--navy:#0a2368;--A:#16a34a;--B:#65a30d;--C:#ca8a04;--D:#ea580c;--E:#dc2626}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1320px;margin:0 auto}
+h1{font:600 clamp(30px,3.6vw,44px)/1.05 Poppins,system-ui,sans-serif;letter-spacing:-.025em;margin:0}
+h2{font:600 22px/1.2 Poppins,system-ui,sans-serif;letter-spacing:-.01em;margin:0}
+h3{font:600 16px/1.3 Figtree,system-ui,sans-serif;margin:0}
+p{margin:0}
+.lead{color:var(--mute);max-width:70ch;margin-top:8px;font-size:16px}
+.topline{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;margin-top:18px}
+.tabs a{font-weight:600;font-size:14px;color:var(--mute);text-decoration:none;padding:9px 14px;border-radius:10px;min-height:40px;display:flex;align-items:center}
+.tabs a[aria-current=page]{background:var(--navy);color:#fff}
+.devt{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;cursor:pointer;user-select:none}
+.devt input{width:40px;height:22px;appearance:none;background:var(--line);border-radius:999px;position:relative;cursor:pointer;margin:0}
+.devt input::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.devt input:checked{background:var(--ind)}.devt input:checked::after{left:21px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid color-mix(in srgb,var(--ind) 50%,transparent);outline-offset:2px}
+/* shell */
+.app{margin-top:14px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;background:light-dark(#e6e9f5,#0b0f2a);border:1px solid var(--line);border-radius:24px;padding:14px;position:relative}
+.side{background:linear-gradient(180deg,#0f3cb0,#0a1f63);border-radius:20px;padding:16px 12px;color:#dfe6ff;display:flex;flex-direction:column;gap:2px}
+.side .os{width:50px;height:50px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;font:600 14px Poppins,system-ui,sans-serif;margin:4px auto 14px;box-shadow:0 0 0 7px rgba(255,255,255,.08)}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;font-size:14px;color:#e6ebff;text-decoration:none}
+.nav small{display:block;font-size:11.5px;opacity:.7}
+.nav.on{background:rgba(255,255,255,.15);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.nav .pill{font-size:11px;font-weight:700;background:#fff;color:var(--navy);border-radius:999px;padding:1px 7px}
+.learnnav{margin-top:auto;background:rgba(255,255,255,.1);border-radius:14px;padding:12px;display:flex;gap:10px;align-items:center;text-decoration:none;color:#fff}
+.learnnav svg{flex:none}
+.learnnav b{display:block;font-size:14px}.learnnav span{font-size:12px;opacity:.75}
+.main{display:flex;flex-direction:column;gap:14px}
+.bar{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px 10px 8px 16px;flex-wrap:wrap}
+.crumb{font-weight:600;font-size:14px;white-space:nowrap}.crumb span{color:var(--mute);font-weight:500}
+.ask{flex:1 1 180px;display:flex;align-items:center;gap:9px;background:var(--chip);border-radius:12px;padding:8px 12px;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;border:0;text-align:left}
+.orb{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9cc0ff,#2147d6 60%,#0a1a6a);flex:none}
+.org{font-weight:600;font-size:13px;display:flex;gap:7px;align-items:center;white-space:nowrap}.org b{width:26px;height:26px;border-radius:8px;background:#0a2a8a;color:#fff;font-size:10.5px;display:grid;place-items:center}
+.rchip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:6px 10px;font-weight:700;font-size:13px;white-space:nowrap;text-decoration:none;color:var(--ink)}
+.rchip i{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;color:#fff;background:var(--E)}
+.ibtn{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;position:relative;flex:none}
+.ibtn .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--ind);box-shadow:0 0 0 2px var(--panel)}
+.page{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px;position:relative}
+.ph{display:flex;justify-content:space-between;gap:14px;align-items:start;flex-wrap:wrap}
+.ph h2{font-size:26px}
+.ph p{color:var(--mute);margin-top:4px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 13px;font-weight:600;font-size:13.5px;min-height:38px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.btn.p{background:var(--ind);border-color:var(--ind);color:#fff}
+.btn.s{min-height:32px;padding:5px 10px;font-size:13px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--mute);white-space:nowrap}
+.tag.r{background:color-mix(in srgb,var(--r) 12%,transparent);color:var(--r)}.tag.a{background:color-mix(in srgb,var(--a) 14%,transparent);color:var(--a)}.tag.g{background:color-mix(in srgb,var(--g) 13%,transparent);color:var(--g)}.tag.i{background:var(--indS);color:var(--ind)}
+.view{display:none}.view.on{display:block}#v-module{overflow:hidden;min-height:560px}
+.dev{display:none;margin-top:14px;background:light-dark(#0a0f2e,#05071a);color:#e4e6ff;border-radius:18px;padding:22px}
+body.devon .dev{display:block}
+.dev h3{color:#fff;font-size:17px;margin-bottom:8px}
+.dev .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.dev ul{margin:6px 0;padding-left:18px}.dev li{margin:5px 0;font-size:14px;color:#c9cdf5}
+.dev code{font:12.5px ui-monospace,Menlo,monospace;background:rgba(255,255,255,.08);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere;color:#fff}
+.dev pre{background:rgba(255,255,255,.05);border-radius:12px;padding:14px;font:12.5px/1.55 ui-monospace,Menlo,monospace;overflow-x:auto;margin:6px 0 0;color:#e4e6ff}
+.dev .rep{font-size:13.5px;color:#c1b8fd}
+/* score */
+.sgrid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px;margin-top:18px}
+.box{border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--panel)}
+.gauge{position:relative;width:220px;height:220px;margin:4px auto 0}
+.gauge svg{width:100%;height:100%}
+.gauge .n{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.gauge .n b{font:600 54px/1 Poppins,system-ui,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.gauge .n span{font-size:13px;color:var(--mute);margin-top:4px}
+.bandline{display:flex;justify-content:center;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.bandb{font-weight:700;color:#fff;border-radius:9px;padding:4px 10px;font-size:14px}
+.ladder{margin-top:16px}
+.lad{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;position:relative}
+.lad div{height:10px;border-radius:3px;opacity:.85}
+.ladl{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;font-size:11.5px;color:var(--mute);margin-top:5px;text-align:center}
+.ladm{position:absolute;top:-6px;width:3px;height:22px;background:var(--ink);border-radius:2px;transition:left .5s cubic-bezier(.2,.8,.2,1)}
+.next{margin-top:14px;font-size:14px;background:var(--chip);border-radius:12px;padding:10px 12px}
+.next b{color:var(--ind)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:14px;margin-top:14px}.kv span{color:var(--mute)}.kv b{font-variant-numeric:tabular-nums;text-align:right}
+.caps{border:1px solid color-mix(in srgb,var(--a) 40%,var(--line));background:color-mix(in srgb,var(--a) 7%,var(--panel));border-radius:16px;padding:16px 18px}
+.caps h3{display:flex;align-items:center;gap:8px}
+.cap{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--a) 22%,transparent);font-size:14px}
+.cap:first-of-type{border-top:0}
+.cap .ceil{font:600 20px Poppins,system-ui,sans-serif;color:var(--a);font-variant-numeric:tabular-nums}
+.cap.lifted .ceil{color:var(--g);text-decoration:line-through}
+.cap p{color:var(--mute);font-size:13px}
+.sec{margin-top:18px}
+.sech{display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.sech p{color:var(--mute);font-size:14px}
+.dom{border:1px solid var(--line);border-radius:14px;margin-top:8px;overflow:hidden}
+.dom summary{list-style:none;display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) 92px 22px;gap:14px;align-items:center;padding:12px 14px;cursor:pointer}
+.dom summary::-webkit-details-marker{display:none}
+.dom summary b{font-weight:600}
+.dbar{height:10px;border-radius:6px;background:var(--chip);overflow:hidden;position:relative}
+.dbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--ind)}
+.dbar i.sim{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--g) 70%,transparent) 0 5px,color-mix(in srgb,var(--g) 40%,transparent) 5px 10px)}
+.pts{font-variant-numeric:tabular-nums;text-align:right;font-weight:700;white-space:nowrap}.pts span{color:var(--mute);font-weight:500}
+.chev{transition:transform .2s;color:var(--mute)}
+.dom[open] .chev{transform:rotate(90deg)}
+.items{padding:0 14px 12px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mute);font-weight:600;font-size:12.5px}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.raise{display:grid;gap:8px}
+.rrow{display:grid;grid-template-columns:auto 72px minmax(0,1fr) auto;gap:14px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 14px;transition:background .2s,border-color .2s}
+.rrow.on{border-color:color-mix(in srgb,var(--g) 50%,var(--line));background:color-mix(in srgb,var(--g) 6%,var(--panel))}
+.rrow input{width:20px;height:20px;accent-color:var(--g);margin:0}
+.gain{font:600 20px Poppins,system-ui,sans-serif;color:var(--g);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gain small{display:block;font:500 11.5px Figtree,system-ui,sans-serif;color:var(--mute)}
+.rrow p{font-size:13px;color:var(--mute);margin-top:2px}
+.simbar{position:sticky;bottom:12px;margin-top:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--navy);color:#fff;border-radius:14px;padding:12px 16px;box-shadow:0 18px 40px -18px rgba(10,35,104,.7)}
+.simbar b{font:600 20px Poppins,system-ui,sans-serif}
+.simbar .btn{background:rgba(255,255,255,.12);border-color:transparent;color:#fff}
+.changed{display:grid;gap:0}
+.ch{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;align-items:center}
+.ch:last-child{border:0}
+.ch time{color:var(--mute);font-size:13px}
+.delta{font-weight:700;font-variant-numeric:tabular-nums}.delta.up{color:var(--g)}.delta.dn{color:var(--r)}
+/* tooltip */
+.tt{position:relative;border-bottom:1.5px dotted color-mix(in srgb,var(--ind) 60%,transparent);cursor:help}
+.tip{position:absolute;z-index:30;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);width:270px;background:var(--navy);color:#fff;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.45;font-weight:400;text-align:left;box-shadow:0 18px 40px -16px rgba(10,15,46,.7);opacity:0;pointer-events:none;transition:opacity .15s}
+.tip b{display:block;font-size:13.5px;margin-bottom:3px}
+.tip em{display:block;font-style:normal;color:#aab1e6;margin-top:6px;font-size:12px}
+.tt:hover .tip,.tt:focus .tip{opacity:1}
+/* module guide */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:16px}
+.kpi{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi small{color:var(--mute);font-size:13px;display:block}.kpi b{font:600 26px Poppins,system-ui,sans-serif}
+.kpi.r{border-color:color-mix(in srgb,var(--r) 35%,var(--line))}.kpi.a{border-color:color-mix(in srgb,var(--a) 35%,var(--line))}
+.mtabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-top:16px;font-size:14px;overflow-x:auto}
+.mtabs span{padding:8px 0;color:var(--mute);white-space:nowrap}.mtabs span.on{color:var(--ink);border-bottom:2px solid var(--ind);font-weight:600}
+.lrow{display:flex;justify-content:space-between;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:8px;font-size:14px;flex-wrap:wrap}
+.guide{position:absolute;right:22px;top:76px;width:390px;background:var(--panel);border:1px solid color-mix(in srgb,var(--ind) 35%,var(--line));border-radius:20px;box-shadow:0 30px 70px -24px rgba(10,15,46,.55);overflow:hidden;z-index:6;transition:opacity .3s,transform .4s cubic-bezier(.2,.9,.2,1)}
+.guide.hide{opacity:0;transform:translateY(-10px) scale(.97);pointer-events:none}
+.gtop{background:linear-gradient(135deg,#0f3cb0,#4f39f6);color:#fff;padding:16px 18px;display:flex;justify-content:space-between;gap:10px}
+.gtop small{font-size:12.5px;opacity:.85;font-weight:600}.gtop h3{font:600 19px Poppins,system-ui,sans-serif;margin-top:2px}
+.gtop button{background:rgba(255,255,255,.16);border:0;color:#fff;width:32px;height:32px;border-radius:9px;flex:none}
+.gbody{padding:16px 18px;min-height:210px}
+.gbody p{font-size:14.5px}
+.gsteps{display:flex;gap:5px;margin-bottom:12px}.gsteps i{flex:1;height:4px;border-radius:2px;background:var(--line)}.gsteps i.on{background:var(--ind)}
+.clauses{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.mini{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin-top:10px;font-size:13.5px}
+.vid{display:flex;gap:12px;align-items:center;margin-top:12px;background:var(--chip);border-radius:12px;padding:10px;font-size:13.5px}
+.vid i{width:64px;height:40px;border-radius:8px;background:linear-gradient(135deg,#0a2368,#4f39f6);display:grid;place-items:center;color:#fff;font-style:normal;flex:none}
+.gfoot{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
+.helpq{position:absolute;right:22px;top:22px;display:flex;gap:8px}
+.qbtn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--panel);font-weight:700;color:var(--ind)}
+.qbtn.pulse{animation:qp 1.6s 2}
+@keyframes qp{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--ind) 20%,transparent)}}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--line);box-shadow:-30px 0 60px -30px rgba(10,15,46,.45);padding:22px;overflow:auto;z-index:8;transform:translateX(105%);transition:transform .35s cubic-bezier(.2,.9,.2,1);border-radius:0 20px 20px 0}
+.drawer.on{transform:none}
+.gl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;margin-top:10px;font-size:14px;align-items:start}
+/* setup */
+.roles{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.roles button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 14px;font-weight:600;font-size:13.5px;min-height:38px}
+.roles button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.sugrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;margin-top:16px}
+.nextbest{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:linear-gradient(135deg,#0f3cb0,#4f39f6);color:#fff;border-radius:16px;padding:16px 18px}
+.nextbest small{opacity:.85;font-weight:600;font-size:13px}.nextbest b{display:block;font:600 19px Poppins,system-ui,sans-serif}
+.nextbest .btn{background:#fff;color:#0a2368;border:0}
+.grp{margin-top:16px}.grp h3{font-size:14px;color:var(--mute);font-weight:600;margin-bottom:6px}
+.task{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:11px 12px;border:1px solid var(--line);border-radius:12px;margin-top:6px}
+.task .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;background:var(--panel);padding:0}
+.task.done .ck{background:var(--g);border-color:var(--g);color:#fff}
+.task.done .t{color:var(--mute);text-decoration:line-through}
+.task .t{font-weight:600;font-size:14px}.task p{font-size:12.5px;color:var(--mute)}
+.task .pt{font-weight:700;color:var(--g);font-variant-numeric:tabular-nums;white-space:nowrap}
+.task .tm{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.adopt h3{margin-bottom:8px}
+.ring{width:140px;height:140px;margin:6px auto;position:relative}
+.ring b{position:absolute;inset:0;display:grid;place-content:center;font:600 30px Poppins,system-ui,sans-serif;text-align:center}
+.ring b span{font:500 12px Figtree,system-ui,sans-serif;color:var(--mute)}
+.mods{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:10px}
+.mod{display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:7px 9px}
+.mod i{width:8px;height:8px;border-radius:50%;flex:none}
+/* alice */
+.agrid{display:grid;grid-template-columns:400px minmax(0,1fr);gap:18px;margin-top:16px}
+.chat{border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;min-height:520px;overflow:hidden}
+.chath{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.av{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9cc0ff,#2147d6 60%,#0a1a6a);flex:none}
+.msgs{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;overflow:auto;max-height:420px}
+.m{max-width:92%;font-size:14px;padding:10px 12px;border-radius:14px}
+.m.u{align-self:flex-end;background:var(--ind);color:#fff;border-bottom-right-radius:4px}
+.m.a{background:var(--chip);border-bottom-left-radius:4px}
+.m.a ol{margin:6px 0 0;padding-left:18px}.m.a li{margin:3px 0}
+.m .acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.sugg{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line)}
+.sugg button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 11px;font-size:13px}
+.stage{position:relative;border:1px solid var(--line);border-radius:18px;padding:18px;overflow:hidden;min-height:520px}
+.spot{position:absolute;inset:0;background:rgba(10,15,46,.55);z-index:9;opacity:0;pointer-events:none;transition:opacity .3s;-webkit-mask:var(--mask);mask:var(--mask)}
+.spot.on{opacity:1}
+.ring2{position:absolute;z-index:10;border:3px solid #8c7dff;border-radius:12px;box-shadow:0 0 0 4px rgba(140,125,255,.3),0 0 30px rgba(140,125,255,.7);opacity:0;transition:all .45s cubic-bezier(.2,.9,.2,1);pointer-events:none}
+.ring2.on{opacity:1}
+.coach{position:absolute;z-index:11;width:250px;background:var(--panel);color:var(--ink);border-radius:14px;padding:12px 14px;font-size:13.5px;box-shadow:0 20px 40px -12px rgba(10,15,46,.6);opacity:0;transition:opacity .3s .2s;pointer-events:none}
+.coach.on{opacity:1;pointer-events:auto}
+.coach b{display:block;margin-bottom:3px}
+.coach .row{display:flex;justify-content:space-between;align-items:center;margin-top:9px;font-size:12.5px;color:var(--mute)}
+/* details */
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:16px}
+.empty{text-align:center;padding:28px 18px;border:1.5px dashed var(--line);border-radius:16px}
+.empty svg{margin:0 auto 10px;display:block}
+.empty p{color:var(--mute);font-size:14px;margin:6px auto 12px;max-width:34ch}
+.new{display:grid;gap:10px}
+.newi{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start}
+.newi i{width:36px;height:36px;border-radius:10px;background:var(--indS);color:var(--ind);display:grid;place-items:center;font-style:normal;font-weight:700}
+.newi p{font-size:13.5px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+@media(max-width:1100px){.sgrid,.agrid,.sugrid{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.guide{position:relative;right:auto;top:auto;width:auto;margin-top:16px}}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}.side{display:none}.ask{display:none}}
+@media(max-width:600px){.page{padding:16px}.dom summary{grid-template-columns:minmax(0,1fr) 84px 18px}.dom summary .dbar{grid-column:1/-1;grid-row:2}.rrow{grid-template-columns:auto 60px minmax(0,1fr)}.rrow .btn{grid-column:2/-1;justify-self:start}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.task{grid-template-columns:28px minmax(0,1fr) auto}.task .tm{display:none}.org span,.crumb span{display:none}table{font-size:12.5px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* review */
+.verdict{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;margin-top:16px;align-items:start}
+.vbig{font:600 clamp(22px,2.4vw,30px)/1.2 Poppins,system-ui,sans-serif;letter-spacing:-.015em}
+.tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tally div{border-radius:14px;padding:14px;border:1px solid var(--line)}
+.tally b{display:block;font:600 34px Poppins,system-ui,sans-serif}
+.tally .g{background:color-mix(in srgb,var(--g) 8%,var(--panel))}.tally .a{background:color-mix(in srgb,var(--a) 9%,var(--panel))}.tally .r{background:color-mix(in srgb,var(--r) 8%,var(--panel))}
+.rv{width:100%;border-collapse:collapse;margin-top:8px}
+.rv td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+.rv th{font-size:12.5px}
+.rv td:first-child{font-weight:600;width:200px}
+.st{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12.5px;white-space:nowrap}
+.st i{width:9px;height:9px;border-radius:50%}
+.st.g{color:var(--g)}.st.g i{background:var(--g)}.st.a{color:var(--a)}.st.a i{background:var(--a)}.st.r{color:var(--r)}.st.r i{background:var(--r)}
+.bugs{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:10px}
+.bug{border:1px solid var(--line);border-radius:14px;padding:14px;font-size:14px}
+.bug b{display:block;margin-bottom:4px}
+.bug q{display:block;font-size:13px;color:var(--mute);background:var(--chip);border-radius:8px;padding:6px 9px;margin:6px 0;quotes:none;font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.gtable td{padding:8px 6px;font-size:13.5px}
+/* start here */
+.ob{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;margin-top:16px}
+.obsteps{display:flex;flex-direction:column;gap:6px}
+.obs{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid var(--line);font-size:14px;font-weight:600;background:var(--panel);text-align:left}
+.obs i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12.5px;background:var(--chip);color:var(--mute);flex:none}
+.obs[aria-current=step]{border-color:var(--ind);box-shadow:0 0 0 3px color-mix(in srgb,var(--ind) 15%,transparent)}
+.obs[aria-current=step] i{background:var(--ind);color:#fff}
+.obs.done i{background:var(--g);color:#fff}
+.obp{border:1px solid var(--line);border-radius:18px;padding:24px;min-height:440px}
+.obp h3{font:600 26px/1.15 Poppins,system-ui,sans-serif;letter-spacing:-.015em}
+.obp .sub{color:var(--mute);margin-top:6px;max-width:60ch}
+.goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.goal{border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;text-align:left;background:var(--panel)}
+.goal b{display:block;font-size:15.5px}.goal span{font-size:13.5px;color:var(--mute)}
+.goal[aria-pressed=true]{border-color:var(--ind);background:var(--indS)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chips button{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;min-height:40px}
+.chips button[aria-pressed=true]{border-color:var(--ind);background:var(--indS);color:var(--ind)}
+.lbl{font-weight:600;font-size:14px;margin-top:18px}
+.obnav{display:flex;justify-content:space-between;align-items:center;margin-top:22px;gap:10px;flex-wrap:wrap}
+.win{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px}
+.win.done{border-color:color-mix(in srgb,var(--g) 45%,var(--line));background:color-mix(in srgb,var(--g) 6%,var(--panel))}
+.win b{font-size:15px}.win p{font-size:13px;color:var(--mute);margin-top:2px}
+.journey{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin-top:10px}
+.journey i{height:10px;border-radius:3px;background:var(--chip)}.journey i.on{background:var(--g)}
+.celebrate{text-align:center;padding:30px 10px}
+.celebrate .big{font:600 72px/1 Poppins,system-ui,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.celebrate .big small{font-size:28px;color:var(--mute)}
+.conf{position:relative;height:0}
+.conf i{position:absolute;width:8px;height:14px;border-radius:2px;top:0;animation:fall 1.6s ease-out forwards}
+@keyframes fall{0%{transform:translateY(-10px) rotate(0);opacity:1}100%{transform:translateY(160px) rotate(360deg);opacity:0}}
+/* module picker */
+.mpick{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px}
+.mpick button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;min-height:36px}
+.mpick button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.mhead{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:start}
+.cbanner{display:flex;gap:14px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:14px;flex-wrap:wrap}
+.cbanner .pc{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;border:3px solid var(--ind)}
+/* help centre */
+.help{position:absolute;top:0;right:0;bottom:0;width:min(430px,100%);background:var(--panel);border-left:1px solid var(--line);box-shadow:-30px 0 60px -30px rgba(10,15,46,.45);z-index:20;transform:translateX(105%);transition:transform .35s cubic-bezier(.2,.9,.2,1);display:flex;flex-direction:column;border-radius:0 24px 24px 0}
+.help.on{transform:none}
+.hh{padding:18px 18px 12px;border-bottom:1px solid var(--line)}
+.hsearch{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;margin-top:10px}
+.hsearch input{border:0;background:none;font:16px Figtree,system-ui,sans-serif;color:var(--ink);padding:11px 0;flex:1;outline:0}
+.hb{padding:14px 18px;overflow:auto;flex:1}
+.hsec{font-weight:700;font-size:13px;color:var(--mute);margin:14px 0 6px}
+.hi{display:flex;gap:12px;align-items:center;padding:9px 6px;border-radius:10px;font-size:14px;text-decoration:none;color:var(--ink)}
+.hi:hover{background:var(--chip)}
+.hi .th{width:52px;height:34px;border-radius:7px;background:linear-gradient(135deg,#0a2368,#4f39f6);color:#fff;display:grid;place-items:center;font-size:11px;flex:none}
+.hi .th.doc{background:var(--indS);color:var(--ind)}
+.hi small{display:block;color:var(--mute);font-size:12.5px}
+.hf{padding:12px 18px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.scrim{position:absolute;inset:0;background:rgba(10,15,46,.25);z-index:19;opacity:0;pointer-events:none;transition:opacity .3s;border-radius:24px}
+.scrim.on{opacity:1;pointer-events:auto}
+@media(max-width:1100px){.ob,.verdict{grid-template-columns:minmax(0,1fr)}.obsteps{flex-direction:row;flex-wrap:wrap}}
+@media(max-width:600px){.goals,.tally{grid-template-columns:minmax(0,1fr)}.rv td:first-child{width:auto}.win{grid-template-columns:minmax(0,1fr) auto}.win .btn{grid-column:1/-1;justify-self:start}}
+.dsum{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) 92px 90px;gap:14px;align-items:center;padding:12px 14px}
+.dsum b{font-weight:600}
+@media(max-width:600px){.dsum{grid-template-columns:minmax(0,1fr) auto}.dsum .dbar{grid-column:1/-1;grid-row:2}.dsum>span:last-child{grid-column:1/-1}}
+#app[hidden]{display:none}
+#v-module .guide{top:150px}@media(max-width:1100px){#v-module .guide{top:auto}}
+.app{overflow:clip}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start;width:auto!important}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mute);font-weight:600;font-size:12.5px}.stack td:empty{display:none}}
+
+.fix{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:18px;margin-top:12px}
+.fix h3{font:600 18px/1.3 Poppins,system-ui,sans-serif;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.fix h3 small{font:700 12.5px Figtree,system-ui,sans-serif;color:var(--mute)}
+.fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:12px}
+.fgrid b{display:block;font-size:12.5px;color:var(--mute);margin-bottom:4px}
+.fgrid p,.fgrid li{font-size:14px}
+.fgrid ul{margin:0;padding-left:18px}
+.fev{font:12.5px/1.5 ui-monospace,Menlo,monospace;background:var(--chip);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+@media(max-width:1000px){.fgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:600px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<section class="band"><div class="wrap">
+  <div class="topline">
+    <div><h1>Learn inside iMS OS</h1>
+    <p class="lead">A review of how iMS OS teaches people today, from a walk through every module of the live system, and the learning experience that replaces it: a guided start after sign-up, a score anyone can read, a guide on every module, a help centre and ALICE showing people where to click.</p></div>
+    <label class="devt"><input type="checkbox" id="devt"> Developer notes</label>
+  </div>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#review" data-v="review">Review of today</a><a href="#fixes" data-v="fixes">Data fixes</a><a href="#start" data-v="start">1 · Start here</a><a href="#score" data-v="score">2 · Why is my score?</a><a href="#module" data-v="module">3 · Module guides</a><a href="#help" data-v="help">4 · Help centre</a><a href="#alice" data-v="alice">5 · ALICE Show me</a><a href="#details" data-v="details">6 · Small things</a><a href="#guides" data-v="guides">Guide videos</a>
+  </nav>
+
+  <!-- REVIEW (outside the app frame) -->
+  <section class="view" id="v-review">
+    <div class="verdict">
+      <div class="box"><p class="vbig">Strong pieces already exist: the ALICE brief, "Get ready for ISO", "Explain these clauses" and 12 voiced guides. But a new user gets no welcome, no help centre and no guide to any module, and the score card shows codes they can't read.</p>
+      <p class="note" style="font-size:14px">Walked through on 2 December 2026 in the live system (iMS Technologies organisation): dashboard, all compliance pages, Risks, Incidents, Training, Inventory, Suppliers, Documents, Audits, Reviews, KPI, OFI, Tasks, Tender, Users, Data import, Partner.</p></div>
+      <div class="tally"><div class="g"><b>4</b>Working well</div><div class="a"><b>5</b>Partly there</div><div class="r"><b>4</b>Missing</div></div>
+    </div>
+    <div class="box sec"><div class="sech"><h2>What teaches people today</h2></div>
+      <div class="scroll"><table class="rv stack"><thead><tr><th>Area</th><th>Today</th><th>What we found</th><th>What replaces it</th></tr></thead><tbody id="rvrows"></tbody></table></div></div>
+    <div class="sec"><div class="sech"><div><h2>Confusing moments a new user would hit</h2><p>Each one costs trust or a support email. All are fixed in the screens that follow.</p></div></div><div class="bugs" id="bugs"></div></div>
+  </section>
+
+  <!-- DATA FIXES -->
+  <section class="view" id="v-fixes">
+    <div class="verdict">
+      <div class="box"><p class="vbig">Several numbers users see are wrong or misleading, and the causes are in the data, not the screens. Fix these first: no guide can explain a number that isn't true.</p>
+      <p class="note" style="font-size:14px">Read from the live system's own responses on 2 December 2026 (iMS Technologies): the score engine (<code>relyable/dashboard</code>), Training, Audits and Reviews. Nothing was changed.</p></div>
+      <div class="tally"><div class="r"><b id="fx-c">0</b>Fix first</div><div class="a"><b id="fx-h">0</b>Fix next</div><div class="g"><b id="fx-l">0</b>Tidy up</div></div>
+    </div>
+    <div class="sec" id="fixlist"></div>
+  </section>
+
+  <div class="app" id="app">
+    <aside class="side" aria-label="Sample sidebar">
+      <div class="os">OS</div>
+      <a class="nav" href="#score" data-n="score"><span>Live Dashboard<small>Rating 73 · Unverified</small></span></a>
+      <a class="nav" href="#module" data-m="compliance"><span>Compliance<small>ISO 9001 · 15% sustained</small></span><span class="pill">1</span></a>
+      <a class="nav" href="#module" data-m="documents"><span>Documents<small>1 past review</small></span><span class="pill">1</span></a>
+      <a class="nav" href="#module" data-m="training"><span>Training</span></a>
+      <a class="nav" href="#module" data-m="risks"><span>Risks<small>17 open</small></span></a>
+      <a class="nav" href="#module" data-m="incidents"><span>Incidents<small>3 open · 1 P1</small></span><span class="pill">3</span></a>
+      <a class="nav" href="#module" data-m="audits"><span>Audits</span></a>
+      <a class="nav" href="#module" data-m="suppliers"><span>Suppliers</span></a>
+      <a class="nav" href="#module" data-m="tasks"><span>Tasks<small>32 due this week</small></span><span class="pill">32</span></a>
+      <a class="learnnav" href="#start" data-n="start"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="4"/><circle id="navring" cx="20" cy="20" r="16" fill="none" stroke="#7FE0B0" stroke-width="4" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="80" transform="rotate(-90 20 20)"/></svg><span><b>Get started</b><span id="navpct">2 of 12 steps</span></span></a>
+    </aside>
+
+    <div class="main">
+      <div class="bar">
+        <span class="crumb" id="crumb">Dashboard</span>
+        <button class="ask" data-go="alice"><span class="orb"></span>Ask ALICE how to do anything…</button>
+        <span class="org"><b>IT</b><span>iMS Technologies</span></span>
+        <a class="rchip" href="#score" title="Why is my score?"><i>E</i><span>73</span></a>
+        <button class="ibtn" id="helpbtn" aria-label="Help centre (press ?)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01"/></svg></button>
+        <button class="ibtn" data-go="details" aria-label="What's new"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg><span class="dot"></span></button>
+      </div>
+
+      <!-- 1 START HERE -->
+      <section class="view page" id="v-start">
+        <div class="ph"><div><h2>Start here</h2><p>What a new organisation sees straight after signing up with Microsoft or Google. Replaces landing on a full dashboard with nothing explained.</p></div></div>
+        <div class="ob">
+          <div class="obsteps" id="obsteps"></div>
+          <div class="obp" id="obp"></div>
+        </div>
+      </section>
+
+      <!-- 2 SCORE -->
+      <section class="view page" id="v-score">
+        <div class="ph"><div><h2>Why is my score 73?</h2><p>Replaces the Relyable rating card's codes, percentages and "What would raise it" list with plain English and a what-if.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-go="alice" data-q="sync">Why is Training 0?</button></div></div>
+        <div class="sgrid">
+          <div class="box">
+            <div class="gauge"><svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="92" fill="none" stroke="var(--chip)" stroke-width="16"/><circle id="garc" cx="110" cy="110" r="92" fill="none" stroke="var(--E)" stroke-width="16" stroke-linecap="round" stroke-dasharray="578" stroke-dashoffset="536" transform="rotate(-90 110 110)"/><circle id="gsim" cx="110" cy="110" r="92" fill="none" stroke="var(--g)" stroke-width="16" stroke-dasharray="0 578" transform="rotate(-90 110 110)" opacity=".5"/></svg>
+              <div class="n"><b id="gnum">73</b><span>of 1,000</span></div></div>
+            <div class="bandline"><span class="bandb" id="gband" style="background:var(--E)">E · Unverified</span><span class="tag tt" tabindex="0">Tier 0<span class="tip"><b>Tier 0</b>Only public records have been checked so far. Tier 1 comes from connected systems, tier 2 from verified certificates, tier 3 from an auditor's seal.</span></span></div>
+            <div class="ladder"><div class="lad"><div style="background:var(--E)"></div><div style="background:var(--D)"></div><div style="background:var(--C)"></div><div style="background:var(--B)"></div><div style="background:var(--A)"></div><span class="ladm" id="ladm"></span></div>
+              <div class="ladl"><span>E &lt;400</span><span>D 400</span><span>C 550</span><span>B 700</span><span>A 850</span></div></div>
+            <div class="next" id="nextband"></div>
+            <div class="kv"><span class="tt" tabindex="0">Verified evidence<span class="tip"><b>Verified evidence · 15%</b>The share of your points checked at source (a register, a connected system or an auditor) rather than uploaded by hand.<em>Below 50% the score cannot pass 749.</em></span></span><b>15%</b>
+              <span class="tt" tabindex="0">Sector<span class="tip"><b>Sector not set</b>Today this shows "Other · Unknown". Your sector decides which evidence is mandatory. Set it once in Start here.</span></span><b style="color:var(--a)">Not set yet</b><span>Last calculated</span><b>2 Dec, 00:20</b></div>
+          </div>
+          <div>
+            <div class="caps"><h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--a)" stroke-width="2.2"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>Your score cannot pass 699 yet</h3>
+              <p style="color:var(--mute);font-size:13.5px;margin-top:4px">Five pieces of mandatory evidence are missing or expired. It isn't holding you back today (you're at 73), but it will once you reach 699.</p>
+              <div id="caps"></div></div>
+            <div class="sec"><div class="sech"><div><h2>Raise it</h2><p>The three biggest lifts the engine found. Tick to see your new score.</p></div><span class="tag i">Limit not reached yet</span></div>
+              <div class="raise" id="raise"></div>
+              <div class="simbar"><span>If you do the ticked items: <b id="simn">73</b> · band <b id="simb">E</b> <span id="simd" style="opacity:.8"></span></span><button class="btn" id="simreset">Reset</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="sec"><div class="sech"><div><h2>Where your points come from</h2><p>Points earned out of points available in each area. The share each area carries is shown separately, so it can't be mistaken for progress.</p></div></div><div id="doms"></div></div>
+        <p class="note">Figures from the live iMS Technologies organisation on 2 December 2026. The three "Raise it" values are the engine's own.</p>
+      </section>
+
+      <!-- 3 MODULE GUIDES -->
+      <section class="view page" id="v-module">
+        <div class="mpick" id="mpick" role="group" aria-label="Choose a module"></div>
+        <div class="mhead"><div><h2 id="mt" style="font-size:26px"></h2><p id="ms" style="color:var(--mute);margin-top:4px"></p></div><div style="display:flex;gap:8px"><button class="btn s" id="explain">Explain this module</button><button class="qbtn" id="qbtn" aria-label="Open module guide">?</button></div></div>
+        <div class="cbanner" id="mban"></div>
+        <div class="mtabs" id="mtabs"></div>
+        <div class="kpis" id="mkpi"></div>
+        <div class="guide" id="guide"></div>
+        <aside class="drawer" id="drawer" aria-label="Explain this module"></aside>
+      </section>
+
+      <!-- 4 HELP (the panel itself opens over any screen) -->
+      <section class="view page" id="v-help">
+        <div class="ph"><div><h2>Help centre, one click from anywhere</h2><p>The "?" in the top bar (or the ? key) opens it over whatever page you're on. Today there is no help in the app, only "Report Bug" and an email address.</p></div><button class="btn p" id="openhelp">Open the help centre</button></div>
+        <div class="dgrid">
+          <div class="box"><h3>Knows where you are</h3><p class="note" style="font-size:14px">The top section changes with the page: on Risks it shows the Risks guide, its video and "Explain this module".</p></div>
+          <div class="box"><h3>Search everything</h3><p class="note" style="font-size:14px">One search across module guides, videos, the ISO guides on ims-os.com and a glossary of every status and figure.</p></div>
+          <div class="box"><h3>Then ALICE, then a person</h3><p class="note" style="font-size:14px">If the answer isn't there, ask ALICE with the question already filled in, or email a person at hello@imssystems.tech.</p></div>
+        </div>
+      </section>
+
+      <!-- 5 ALICE -->
+      <section class="view page" id="v-alice">
+        <div class="ph"><div><h2>ALICE answers, then shows you</h2><p>ALICE already writes the brief, gap analyses and 5 whys. This adds "how do I" help and "Show me", which points at the exact button.</p></div></div>
+        <div class="agrid">
+          <div class="chat"><div class="chath"><span class="av"></span><div><b>ALICE</b><div style="font-size:12.5px;color:var(--mute)">Help · uses your live records</div></div></div>
+            <div class="msgs" id="msgs"></div><div class="sugg" id="sugg"></div></div>
+          <div class="stage" id="stage">
+            <div class="ph"><div><h3 style="font-size:18px">Documents · Overview</h3><p style="font-size:13.5px">Sample screen ALICE is pointing at</p></div><span style="display:flex;gap:6px"><button class="btn s" id="t-browse">Browse repositories</button><button class="btn p s" id="t-cert">Add certificate</button></span></div>
+            <div class="lrow"><span><b>Published documents</b> · 401</span><span class="tag">4 SOPs · 22 legal</span></div>
+            <div class="lrow"><span><b>Certificates</b> · ISO 45001 missing</span><span class="tag r">Lifts the 699 limit</span></div>
+            <div class="lrow"><span><b>Training</b> · 0 roles and 0 competencies set up</span><button class="btn s" id="t-sync">Set up roles</button></div>
+            <div class="lrow"><span><b>Users</b> · invite your managers and staff</span><button class="btn s" id="t-invite">Add user</button></div>
+            <div class="lrow"><span><b>Assets</b> · import your register from a spreadsheet</span><button class="btn s" id="t-import">Data import</button></div>
+            <div class="spot" id="spot"></div><div class="ring2" id="ring2"></div><div class="coach" id="coach"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6 DETAILS -->
+      <section class="view page" id="v-details">
+        <div class="ph"><div><h2>The small things that teach</h2><p>Every figure explains itself, every empty page starts the work, and words mean one thing everywhere.</p></div></div>
+        <div class="dgrid">
+          <div class="box"><h3>Tooltips on every figure</h3><p class="note" style="margin-top:4px">The dashboard has 59 explained elements; most modules have 0 to 3. Hover these.</p>
+            <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+              <div class="kpi"><small><span class="tt" tabindex="0">Escalated<span class="tip"><b>Escalated risks · 3</b>Risks raised above the owner's authority for a decision. They also turn the pulse to Hazardous.<em>Clause 6.1</em></span></span></small><b>3</b></div>
+              <div class="kpi"><small><span class="tt" tabindex="0">P1 incidents<span class="tip"><b>P1 · highest priority</b>P1 needs action today, P4 can wait for the next review.<em>1 open P1</em></span></span></small><b>1</b></div>
+              <div class="kpi"><small><span class="tt" tabindex="0">Quarantined<span class="tip"><b>Quarantined assets</b>Taken out of use until inspected or repaired. Nobody can book them.</span></span></small><b>0</b></div>
+              <div class="kpi"><small><span class="tt" tabindex="0">OFI in progress<span class="tip"><b>Opportunity for improvement</b>An idea that would make things better, not a fault. Auditors look for these under clause 10.3.</span></span></small><b>3</b></div>
+            </div></div>
+          <div class="box"><h3>Empty pages that start the work</h3><p class="note" style="margin-top:4px">Today Suppliers shows six zeros and "Nothing outstanding", which reads as all fine.</p>
+            <div class="empty" style="margin-top:12px"><svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><rect x="8" y="12" width="40" height="32" rx="8" fill="var(--indS)"/><path d="M18 26h20M18 32h12" stroke="var(--ind)" stroke-width="3" stroke-linecap="round"/><circle cx="44" cy="14" r="8" fill="var(--ind)"/><path d="M44 10v8M40 14h8" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>
+              <h3>No suppliers yet</h3><p>Add the suppliers you rely on. iMS OS tracks their certificates and insurance, chases them before anything expires, and gives you the evidence for clause 8.4.</p>
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn p">Import from a spreadsheet</button><button class="btn">Add one supplier</button></div></div></div>
+          <div class="box"><h3>Words that mean one thing</h3>
+            <table style="margin-top:8px"><thead><tr><th>Today</th><th>Becomes</th></tr></thead><tbody>
+              <tr><td>Scheduled 7 · Upcoming 0</td><td>Planned 7 · Due in 30 days 0</td></tr>
+              <tr><td>fin.insurance.el</td><td>Employer's liability insurance</td></tr>
+              <tr><td>0 / 461 (46%)</td><td>0 of 461 points · carries 46% of the score</td></tr>
+              <tr><td>Fully compliant 18 (with nothing required)</td><td>Not set up: add roles and the competencies they need</td></tr><tr><td>Not synced yet — use Sync to push evidence</td><td>Last updated 2 Dec, 00:20 · updates automatically</td></tr>
+              <tr><td>Overview ↗</td><td>Open ISO 6.1 in Live compliance</td></tr>
+            </tbody></table></div>
+          <div class="box"><h3>What's new, and alerts that explain</h3><div class="new" style="margin-top:12px">
+            <div class="newi"><i>1</i><div><b>Time Machine</b><p>Rewind to any date or see the forecast if nothing changes.</p></div></div>
+            <div class="newi"><i>2</i><div><b>Why is my score?</b><p>Every point explained, and the quickest way up.</p></div></div></div>
+            <div class="lrow" style="align-items:start;margin-top:12px"><span><span class="tag a">Act within 14 days</span><br><b>Employer's liability insurance missing</b><br><span style="color:var(--mute);font-size:13.5px">It's mandatory: until it's uploaded your score cannot pass 699.</span></span><button class="btn s" data-go="alice" data-q="cert">Show me</button></div></div>
+        </div>
+      </section>
+
+      <!-- GUIDES -->
+      <section class="view page" id="v-guides">
+        <div class="ph"><div><h2>Guide videos</h2><p>The 12 voiced guides exist, but most were filmed on concept screens, not today's system, and no module has its own. The library below is what the help centre and module guides link to.</p></div></div>
+        <div class="scroll"><table class="gtable stack" style="margin-top:12px"><thead><tr><th>Guide</th><th>Covers</th><th>Status</th><th>Length</th></tr></thead><tbody id="gl"></tbody></table></div>
+      </section>
+      <div class="scrim" id="scrim"></div>
+      <aside class="help" id="help" aria-label="Help centre"></aside>
+    </div>
+  </div>
+
+  <!-- developer notes -->
+  <div class="dev" data-for="start"><h3>1 · Start here: developer notes</h3><div class="cols">
+    <div><ul><li>Shown once after the first sign-in of an organisation's first admin (after SSO sign-up). Can be skipped; reopens from the sidebar "Get started" ring.</li>
+      <li>Answers set the organisation: <code>goal</code>, <code>standards[]</code>, <code>sector</code> (sets the score's sector profile, fixing "Other · Unknown"), <code>size</code>.</li>
+      <li>Quick wins come from <code>GET /score/{orgId}/what-if</code> ranked by points per minute, plus fixed setup steps (invite users). Steps tick themselves from events: <code>evidence.added</code>, <code>user.invited</code>, <code>import.completed</code>, <code>score.synced</code>.</li></ul></div>
+    <div><ul><li>The 12 "Get ready for ISO" steps become the long path under the quick wins; their state is read from the existing journey page.</li>
+      <li>Fix in the journey: steps keep their number when done (today 5 and 9 lose it); a step can't show a clause as Implemented while "Mark step done" is still offered.</li>
+      <li>First-win screen fires on the first <code>score.changed</code> with a positive delta.</li></ul></div></div></div>
+  <div class="dev" data-for="score"><h3>2 · Why is my score: developer notes</h3><div class="cols">
+    <div><ul><li>Replaces the dashboard card's cap text (codes such as <code>fin.insurance.el</code>), "What each module contributes" and "What would raise it". The dashboard keeps a compact card linking here.</li>
+      <li>Show evidence names from the Standard's display names, never the codes.</li>
+      <li>Show points and weight in two columns: today "0 / 461 (46%)" reads as 46% done.</li>
+      <li>Contributions add to 74 while the score shows 73: round once, in one place, or explain the difference.</li>
+      <li>Training: see Data fix D1. "Fully compliant 18" is shown because no roles or competencies exist; the score is right to give 0.</li></ul></div>
+    <div><pre id="algo"></pre><p class="rep" id="selftest" style="margin-top:8px"></p></div></div></div>
+  <div class="dev" data-for="module"><h3>3 · Module guides: developer notes</h3><div class="cols">
+    <div><ul><li>Replaces "Explain these clauses" and the "Overview ↗" link on every page that has the clause banner, and adds a guide to the ones that have none (Documents, Suppliers, Tender, KPI, OFI, Tasks, Users).</li>
+      <li>First visit per user per module: 4-step card. <code>POST /learn/progress {moduleId, seen:true}</code>. "?" reopens it.</li>
+      <li>"Explain this module" is written content (cached), not a fresh AI draft each click; ALICE adds the "where you are" line from live data. Today the AI draft repeats clause 6.1.2 twice on Risks.</li></ul></div>
+    <div><pre>// /learn/modules/{id}.json  (all 16 shown in the prototype)
+{ "id": "risks", "title": "Risks",
+  "what": "...", "clauses": ["6.1", "6.1.2"],
+  "scores": "Feeds clause 6.1 ...",
+  "start": {"label": "Set review dates", "target": "risks.row.review"},
+  "tabs": {"Risks": "...", "Categories": "..."},
+  "statuses": {"Open": "...", "Escalated": "..."},
+  "video": "guide-risks.mp4" }</pre></div></div></div>
+  <div class="dev" data-for="help"><h3>4 · Help centre: developer notes</h3><div class="cols">
+    <div><ul><li>Opens from the top-bar "?" or the ? key, over any page; Escape closes. Context section keyed on the current route.</li>
+      <li>Search runs client-side over <code>/learn/index.json</code> (module guides, glossary, videos, ISO guide titles from ims-os.com).</li></ul></div>
+    <div><ul><li>"Ask ALICE" passes the search text as the question. "Email a person" shows hello@imssystems.tech as text too.</li>
+      <li>Track searches with no result: they show what to write next.</li></ul></div></div></div>
+  <div class="dev" data-for="alice"><h3>5 · ALICE Show me: developer notes</h3><div class="cols">
+    <div><ul><li>ALICE replies with text plus optional actions: <code>{type:"showme", route:"/documents", target:"documents.addCertificate", text:"..."}</code>; tours are a list of targets.</li>
+      <li>Every actionable element gets a stable <code>data-learn</code> id. ALICE points; she never clicks for the user.</li></ul></div>
+    <div><ul><li>Help answers come from the module JSON and glossary plus the user's records.</li><li>Keep the existing prompts (gap analysis, 5 whys, brief); add "How do I…" suggestions per page.</li></ul></div></div></div>
+  <div class="dev" data-for="details"><h3>6 · Small things: developer notes</h3><div class="cols">
+    <div><ul><li>One <code>&lt;Metric&gt;</code> component for every KPI tile: label, value, definition, source, clause. Definitions in <code>/learn/glossary.json</code>.</li>
+      <li>Every list module ships an empty state: what goes here, why it matters, one primary action. Zero tiles alone are not an empty state.</li></ul></div>
+    <div><ul><li>Rename confusing statuses (Audits and Reviews "Upcoming 0" beside "Scheduled 7").</li><li>Alerts and What's new can start a Show me tour.</li></ul></div></div></div>
+  <div class="dev" data-for="guides"><h3>Guide videos: developer notes</h3><div class="cols"><div><ul><li>Each module JSON names its video; the help centre lists them all. Captions (SRT) ship with each video.</li></ul></div><div><ul><li>Re-record on the live system once the learn layer ships, so the videos show what users see.</li></ul></div></div></div>
+  <p class="note">Prototype. Module names, tabs, statuses, clauses and score figures are taken from the live iMS OS system on 2 December 2026; sample screens are simplified.</p>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ================= REVIEW ================= */
+const RV=[
+ ['First visit after sign-up','r','You land on the full dashboard. No welcome, no tour, nothing asks what you want to achieve.','Start here: 3 questions, a plan with quick wins, a first win'],
+ ['Get ready for ISO','g','A real 12-step path with "What it asks", "Good evidence", "Explain with ALICE" and "Mark step done". 2 of 12 done.','Kept, and made the long path inside Start here; small fixes listed below'],
+ ['ALICE','g','The brief, gap analysis prompts, 5 whys and "Explain with ALICE" are genuinely useful.','Kept; adds "how do I" help and Show me'],
+ ['Explain these clauses','a','On 9 modules. Opens a fresh AI-written document about the clauses, not about how to use the module. On Risks it repeated clause 6.1.2.','Explain this module: written guide, statuses, tabs, clauses, plus ALICE\'s live line'],
+ ['Clause banner and "Overview"','a','Useful percentage and clause status on 9 modules; "Overview ↗" doesn\'t say where it goes. 7 modules have no banner or guide at all.','Every module gets a guide; the link names its destination'],
+ ['Score card','a','Shows codes (training.competence, fin.insurance.el), weights that read like progress ("0 / 461 (46%)"), hides the 749 limit the engine returns, and says "Not synced yet" and "Scope Other · Unknown".','Why is my score? page with plain names, a what-if and a sector question at sign-up'],
+ ['Tooltips','a','59 explained elements on the dashboard; 0 to 13 on module pages; KPI tiles have none.','One Metric component with a definition on every figure'],
+ ['Empty pages','a','Tender does this well ("Show me an example"). Suppliers and Inventory show rows of zeros and "Nothing outstanding".','Every empty page says what goes there, why, and gives one button'],
+ ['Data import','g','A clear 4-step wizard: Configure, Map, Validate, Migrate.','Kept; linked from quick wins'],
+ ['Tender Autopilot','g','Explains itself in the inbox and offers an example.','Kept; gets a module guide'],
+ ['Help centre','r','None in the app (only "Report Bug"); the website has ISO guides and a readiness check but no product help.','Help centre one click from anywhere'],
+ ['Guide videos','r','12 voiced guides exist but most were filmed on concept screens, and none is reachable from the app or covers a module.','26-guide library on the live system, linked from every module'],
+ ['Role-based start','r','Admins, managers, staff and auditors all see the same thing on day one.','Start here and Get started change with the role']];
+const tally={g:0,a:0,r:0};RV.forEach(r=>tally[r[1]]++);
+$('#rvrows').innerHTML=RV.map(r=>`<tr><td>${esc(r[0])}</td><td><span class="st ${r[1]}"><i></i>${{g:'Working well',a:'Partly there',r:'Missing'}[r[1]]}</span></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('');
+$$('.tally b')[0].textContent=tally.g;$$('.tally b')[1].textContent=tally.a;$$('.tally b')[2].textContent=tally.r;
+const BUGS=[
+ ['"My team is fully trained, so why is Training 0?"','Training says 18 of 18 people are fully compliant, but no roles or competencies are set up, so nothing is required of anyone. The score is right to give 0 of 167; the module is wrong to say compliant.','roles: 0 · competencies: 0 · compliantPeople: 18'],
+ ['Codes instead of names','The score\'s limit lists evidence by its internal code.','Capped at 699: … training.competence, fire.risk.assessment, policy.hs, fin.insurance.el, fin.insurance.pl'],
+ ['Weights that look like progress','The percentage beside each module is the share of the score it carries, not how far you are.','Documents 0 / 461 (46%)'],
+ ['Totals that don\'t add up','Module points add to 74 (44 + 30) while the score shows 73.','73 OF 1,000'],
+ ['Scheduled but not upcoming','Audits and Reviews show every item scheduled, none upcoming.','TOTAL 7 · SCHEDULED 7 · UPCOMING 0 · COMPLETED 0'],
+ ['Done steps lose their number','In Get ready for ISO, steps 5 and 9 drop their number once done, and step 1 shows ISO 9001 "Implemented" while still not done.','Objectives · ISO 6.2 · Done (clauses in place)'],
+ ['Sector unknown','The score doesn\'t know the organisation\'s sector, so it can\'t say which evidence is mandatory for them.','Scope · Other · Unknown'],
+ ['Explain repeats itself','"Explain these clauses" on Risks listed clause 6.1.2 twice.','ISO 6.1.2 … ISO 6.1.2']];
+$('#bugs').innerHTML=BUGS.map(b=>`<div class="bug"><b>${esc(b[0])}</b>${esc(b[1])}<q>${esc(b[2])}</q></div>`).join('');
+
+/* ================= MODULES (from the live system) ================= */
+const MODS=[
+ {id:'compliance',n:'Live compliance',route:'Compliance',sub:'Live health of every monitored ISO clause, and what to do next. Updates as your records change.',cl:['All clauses'],pc:38,tabs:[],kpi:[['ISO 9001','38%','3 in place, 2 at risk, 1 lapsed'],['ISO 14001','33%','3 in place, 2 at risk, 1 lapsed'],['ISO 45001','33%','3 in place, 2 at risk, 1 lapsed']],what:'Watches every ISO clause you follow and marks it in place, at risk or lapsed from the records in your other modules. You never update it by hand.',score:'Doesn\'t earn points itself; it shows which modules will.',start:['Open Get ready for ISO','Step 1 of 12: choose your standards and scope.'],st:{'In place':'Evidence is there and current.','At risk':'Evidence is going out of date or a check failed.','Lapsed':'Evidence has expired; the clause no longer counts.','Not started':'Nothing recorded yet.'}},
+ {id:'journey',n:'Get ready for ISO',route:'Compliance',sub:'A step-by-step path for organisations new to ISO. Each step sets up a module and moves its clauses towards Implemented.',cl:['4.1 to 10.2'],pc:17,tabs:[],kpi:[['Steps done','2 of 12','Next: choose standards and scope']],what:'Twelve steps from scope to readiness check. Each step says what the standard asks, what good evidence looks like, and opens the module that holds it.',score:'Each step moves clauses to Implemented, which raises the modules\' points.',start:['Choose standards and scope','ISO 4.3: a one-paragraph scope statement naming sites, activities and exclusions.'],st:{'Not started':'Step not begun.','Implemented':'The clauses for this step are in place.','Done (clauses in place)':'Step finished.'}},
+ {id:'legal',n:'Legal register',route:'Compliance',sub:'The legal duties that apply to you and the evidence that each one is met. Review the register at planned intervals.',cl:['6.1.3','9.1.2'],pc:14,tabs:[],kpi:[['Duties','Add duty','Each with evidence'],['Last review','Never','Review at planned intervals']],what:'Lists the laws and regulations that apply to you, who owns each, and the evidence that you meet it.',score:'Feeds clauses 6.1.3 (compliance obligations) and 9.1.2 (evaluation of compliance).',start:['Add your first duty','Start with health and safety and environmental law for your sites.'],st:{'Not started':'Duty listed, no evidence yet.','Met':'Evidence shows the duty is met.','Review due':'The planned review date has passed.'}},
+ {id:'documents',n:'Documents',route:'Documents',sub:'Controlled document libraries with repositories, folders, versions, and authorisation.',cl:['7.5'],pc:null,tabs:['Overview','Repositories','Recycle Bin'],kpi:[['Published documents','401','4 SOPs, 22 legal'],['Certificates','Add certificate','ISO 45001 missing'],['Points','0 of 461','The biggest area of your score']],what:'Your controlled library: policies, procedures, records and certificates, each with versions, owners, review dates and authorisation.',score:'Documents carries 461 of 1,001 points, the largest share. Certificates and mandatory policies count most.',start:['Add your certificates','ISO certificates, insurance and the fire risk assessment lift your score\'s 699 limit.'],st:{'Published':'Approved and visible to the people who need it.','Past review':'Its review date has passed; it still counts until it expires.','Draft':'Not yet authorised.'}},
+ {id:'risks',n:'Risks',route:'Risks',sub:'Organisation risk register — raise, score, own, and treat risks.',cl:['6.1','6.1.2'],pc:40,tabs:['Risks','Categories'],kpi:[['Total','17',''],['Open','14',''],['Escalated','3','Turns the pulse Hazardous'],['Mitigated','0',''],['Accepted','0','']],what:'Your risk register: raise a risk, score it, give it an owner and treat it. Types cover hardware, software, people, premises, organisational and clinical risks.',score:'Feeds clause 6.1. Risks without a review date keep it "In progress".',start:['Set review dates','17 risks have no review date, which keeps clause 6.1 in progress.'],st:{'Open':'Raised and being worked on.','Escalated':'Sent above the owner for a decision.','Mitigated':'Controls have brought it to an acceptable level.','Accepted':'Leadership has decided to live with it.'}},
+ {id:'incidents',n:'Incidents',route:'Incidents',sub:'Organisation incident register — raise, own, escalate, and resolve incidents.',cl:['9.1','10.2'],pc:100,tabs:['Incidents','Categories'],kpi:[['Total','6',''],['Open','3','1 P1'],['Escalated','0',''],['Resolved','3','']],what:'Record what went wrong, investigate it, find the root cause with ALICE\'s 5 whys, and close it with actions.',score:'Incidents carries 115 points; you have 44. Investigations closed on time earn the rest.',start:['Investigate INC-1','Use "Run a 5 whys with ALICE" to draft the root cause.'],st:{'P1 to P4':'P1 needs action today; P4 can wait for the next review.','Open':'Not yet resolved.','Escalated':'Needs a decision above the owner.','Resolved':'Closed with actions recorded.'}},
+ {id:'training',n:'Training & competency',route:'Training',sub:'People matrix, roles, sessions, self-service acknowledgements and auditor evidence.',cl:['7.2','7.3'],pc:50,tabs:['Overview','Matrix','People','Training plan','Sessions','Courses','Roles','Auditor pack','Settings','Change log'],kpi:[['Active people','18',''],['Roles set up','0','Add roles first'],['Competencies','0','None defined'],['Fully compliant','Not set up','Shown today as 18'],['Due soon','0','']],what:'Each role lists the competencies it needs; people inherit them. The matrix shows who holds what, and staff acknowledge policies themselves.',score:'Training carries 167 points: 119 for mandatory competencies in date, 48 for inductions. Nothing counts until roles list the competencies they need.',start:['Set up roles and competencies','No roles or competencies exist yet, so "fully compliant" means nothing is required. Add roles first; people inherit what they need.'],st:{'Fully compliant':'Holds every competency their roles need, all in date.','Due soon':'Expires within 30 days.','Expired':'Past its date; renew it.','Missing':'Required by a role, never recorded.'}},
+ {id:'inventory',n:'Inventory & assets',route:'Inventory',sub:'Asset register, lifecycle, inspections, stock, QR scanning and auditor evidence.',cl:['7.1.5','8.1'],pc:0,tabs:['Overview','Asset register','Inspections & calibration','QR labels','Consumables & stock','Disposals','Compliance map','Auditor pack','Settings'],kpi:[['Active assets','0',''],['In service','0',''],['Quarantined','0',''],['Overdue checks','0','']],what:'Every asset, its inspections and calibration, QR labels to scan on site, stock and disposals.',score:'Inventory carries 167 points. Recording PUWER inspections is worth about +142.',start:['Import your asset register','Use Data import with your spreadsheet; inspections follow.'],st:{'In service':'In use and in date.','Under maintenance':'Being repaired or serviced.','Quarantined':'Out of use until inspected.','Overdue checks':'An inspection or calibration date has passed.'}},
+ {id:'suppliers',n:'Suppliers & contractors',route:'Suppliers',sub:'Approved supplier list, document control, evaluations, and auditor pack.',cl:['8.4'],pc:null,tabs:['Overview','ASL','Documents','Evaluations','Communications','Auditor pack','Settings'],kpi:[['Live suppliers','0',''],['Critical','0',''],['Docs expiring','0',''],['Evaluations due','0','']],what:'Your approved supplier list, their certificates and insurance, evaluations, and chasers sent before anything expires.',score:'Feeds clause 8.4. Critical suppliers with expired documents count against you.',start:['Add your critical suppliers','Start with the 5 to 10 you couldn\'t work without.'],st:{'Approved':'Cleared to use.','Conditional':'Usable with conditions or missing documents.','Critical':'Failure would stop your work.'}},
+ {id:'audits',n:'Internal audits',route:'Audits',sub:'Organisation internal audit register — schedule, conduct, and complete audits.',cl:['9.2'],pc:50,tabs:[],kpi:[['Planned','7',''],['Due in 30 days','0',''],['Completed','0','']],what:'Plan your internal audits, carry them out with findings, and close them.',score:'Audits & reviews carries 56 points; completing audits earns them.',start:['Complete your next audit','7 are planned and none completed.'],st:{'Planned':'On the schedule.','Completed':'Carried out with findings recorded.'}},
+ {id:'reviews',n:'Management reviews',route:'Reviews',sub:'Organisation management review schedule — plan meetings, attach agenda, and mark reviews complete.',cl:['9.3'],pc:33,tabs:[],kpi:[['Planned','4',''],['Overdue','4',''],['Completed','0','']],what:'Plan leadership reviews at monthly, quarterly, half-yearly or yearly intervals, attach the agenda and record decisions.',score:'Feeds clause 9.3 and the Audits & reviews area.',start:['Hold an overdue review','4 reviews are overdue.'],st:{'Planned':'On the schedule.','Overdue':'The date has passed.','Completed':'Held, with minutes.'}},
+ {id:'kpi',n:'KPI / Objectives',route:'Reviews',sub:'Organisation and business-unit objective statements used across Reviews, Audits, and reporting.',cl:['6.2'],pc:null,tabs:['Organisation','Business units'],kpi:[['Objectives','Add KPI','For the organisation and each unit']],what:'Set measurable objectives for the organisation and each business unit; reviews and audits check progress against them.',score:'Feeds clause 6.2.',start:['Add three objectives','One each for quality, safety and the environment.'],st:{'Organisational':'Applies to everyone.','Business unit':'Applies to one unit.'}},
+ {id:'ofi',n:'OFI',route:'Improvement',sub:'Opportunities for improvement — raise, own, track activity, and mark implemented.',cl:['10.3'],pc:null,tabs:[],kpi:[['Total','3',''],['In progress','3',''],['Implemented','0','']],what:'Ideas that would make things better, not faults. Raise them, give them an owner, track them to implemented.',score:'Auditors look for these under continual improvement (10.3).',start:['Move one OFI to implemented','3 are in progress.'],st:{'Pending':'Raised, not started.','In progress':'Being worked on.','Implemented':'Done and in use.'}},
+ {id:'tasks',n:'Tasks',route:'Tasks',sub:'Create, assign, accept, and complete work items across the organisation.',cl:[],pc:null,tabs:[],kpi:[['Due this week','32',''],['Open tasks','49','']],what:'One action queue for everything the modules create, plus your own tasks.',score:'Tasks don\'t score directly; finishing them updates the module they came from.',start:['Clear what\'s due this week','32 tasks are due.'],st:{'Pending':'Assigned, not accepted.','In progress':'Accepted and being done.','Complete':'Finished.'}},
+ {id:'tender',n:'Tender Autopilot',route:'Tender',sub:'Create tenders, import questionnaires, draft answers from the library, price, gate and submit with auditor evidence.',cl:[],pc:null,tabs:['Inbox','Library','Evidence','Facts','Audit log','Settings','Auditor pack'],kpi:[['Open bids','0',''],['Show me an example','','Already in the product']],what:'Import a questionnaire; ALICE drafts every answer from your library and evidence with a confidence score; you review, approve and submit.',score:'Uses your score and evidence; doesn\'t change them.',start:['Import a questionnaire','Or press "Show me an example" to see one drafted.'],st:{'Draft':'Written by ALICE, not reviewed.','Accepted':'Reviewed by you.','Approved':'Signed off for submission.'}},
+ {id:'users',n:'Users',route:'Organisation',sub:'Organisation directory of people with active system access.',cl:[],pc:null,tabs:['All Users','Invitations'],kpi:[['Active users','15',''],['Invitations','','Pending invites']],what:'Invite people and give each a role, so managers act and staff acknowledge from their phones.',score:'More people involved means evidence arrives without chasing.',start:['Invite your managers','Add user, then pick their role.'],st:{'Basic User':'Sees and acts on their own items.','Active':'Has signed in.'}}];
+let mod='risks';
+function renderMod(){const m=MODS.find(x=>x.id===mod);
+ $('#mpick').innerHTML=MODS.map(x=>`<button aria-pressed="${x.id===mod}" data-mod="${x.id}">${esc(x.n)}</button>`).join('');
+ $('#mt').textContent=m.n;$$('.nav').forEach(a=>a.classList.toggle('on',a.dataset.m===mod));$('#ms').textContent=m.sub;
+ $('#mban').innerHTML=m.pc!=null?`<span class="pc">${m.pc}%</span><span style="flex:1;min-width:200px"><b style="font-size:14px">ISO compliance</b><br><span style="color:var(--mute);font-size:13.5px">${m.cl.map(c=>'Clause '+esc(c)).join(' · ')}</span></span><a class="btn s" href="#module">Open these clauses in Live compliance</a>`:`<span style="color:var(--mute);font-size:14px">${m.cl.length?'Clause '+m.cl.map(esc).join(' · ')+' · ':''}Today this page has no guide; it gets one.</span>`;
+ $('#mtabs').innerHTML=m.tabs.map((t,i)=>`<span class="${i?'':'on'}">${esc(t)}</span>`).join('');$('#mtabs').hidden=!m.tabs.length;
+ $('#mkpi').innerHTML=m.kpi.map(k=>`<div class="kpi"><small><span class="tt" tabindex="0">${esc(k[0])}<span class="tip"><b>${esc(k[0])}</b>${esc(m.st[k[0]]||k[2]||'From this module\'s live records.')}</span></span></small><b>${esc(k[1])}</b></div>`).join('');
+ gi=0;renderGuide();$('#guide').classList.remove('hide');renderDrawer();}
+let gi=0;
+function renderGuide(){const m=MODS.find(x=>x.id===mod);const G=[['What it does',m.what],['Standards it covers',m.cl.length?'Evidence here counts towards:':'This module supports the others rather than a clause.'],['How it scores',m.score],['Start here',m.start[1]]];const s=G[gi];
+ $('#guide').innerHTML=`<div class="gtop"><div><small>${esc(m.n)} guide · ${gi+1} of 4</small><h3>${esc(s[0])}</h3></div><button id="gx" aria-label="Close guide">✕</button></div>
+ <div class="gbody"><div class="gsteps">${G.map((_,i)=>`<i class="${i<=gi?'on':''}"></i>`).join('')}</div><p>${esc(s[1])}</p>
+ ${gi===1&&m.cl.length?`<div class="clauses">${m.cl.map(c=>`<span class="tag i">ISO ${esc(c)}</span>`).join('')}</div>`:''}
+ ${gi===3?`<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn p">${esc(m.start[0])}</button><button class="btn" data-go="alice" data-q="${mod==='documents'?'cert':mod==='training'?'sync':mod==='users'?'invite':'cert'}">Show me how</button></div>`:''}
+ <div class="vid"><i>▶</i><span><b>1-minute video</b><br>${esc(m.n)} guide</span></div></div>
+ <div class="gfoot"><button class="btn s" id="gb" ${gi?'':'disabled'}>Back</button><span style="font-size:12.5px;color:var(--mute)">Reopen any time with ?</span><button class="btn p s" id="gn">${gi<3?'Next':'Done'}</button></div>`;
+ $('#gx').onclick=closeGuide;$('#gb').onclick=()=>{gi=Math.max(0,gi-1);renderGuide()};$('#gn').onclick=()=>{if(gi<3){gi++;renderGuide()}else closeGuide()}}
+function closeGuide(){$('#guide').classList.add('hide');const q=$('#qbtn');q.classList.remove('pulse');void q.offsetWidth;q.classList.add('pulse')}
+function renderDrawer(){const m=MODS.find(x=>x.id===mod);
+ $('#drawer').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>${esc(m.n)}, explained</h2><button class="btn s" id="dx">Close</button></div>
+ <p style="color:var(--mute);margin-top:6px">${esc(m.what)}</p>
+ <h3 style="margin-top:16px">Statuses</h3><div class="gl">${Object.entries(m.st).map(([k,v])=>`<span class="tag">${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>
+ ${m.tabs.length?`<h3 style="margin-top:16px">Tabs</h3><p style="font-size:14px;margin-top:6px">${m.tabs.map(esc).join(' · ')}</p>`:''}
+ <h3 style="margin-top:16px">How it scores</h3><p style="font-size:14px;margin-top:6px">${esc(m.score)}</p>
+ ${m.cl.length?`<h3 style="margin-top:16px">Clauses</h3><div class="clauses">${m.cl.map(c=>`<span class="tag i">ISO ${esc(c)}</span>`).join('')}</div>`:''}
+ <div class="next" style="margin-top:16px"><b>ALICE · where you are:</b> ${esc(m.start[1])}</div>
+ <div class="vid"><i>▶</i><span><b>Watch the guide</b><br>About 1 minute, with subtitles</span></div>`;}
+$('#qbtn').onclick=()=>{gi=0;renderGuide();$('#guide').classList.remove('hide')};
+$('#explain').onclick=()=>$('#drawer').classList.add('on');
+
+/* ================= SCORE (live figures) ================= */
+const DOM=[['Documents',0,461],['Training',0,167],['Inventory',0,167],['Incidents',44,115],['Audits & reviews',0,56],['Public record',30,35]];
+const RAISE=[{id:'iso',t:'Upload and verify your ISO 45001 certificate',d:'Documents',g:189,own:'H&S lead'},{id:'puwer',t:'Record your PUWER inspections',d:'Inventory',g:142,own:'Maintenance'},{id:'comp',t:'Set up roles and competencies, then record them',d:'Training',g:102,own:'Training lead',note:'No roles or competencies exist yet'}];
+const CAPS=[['Staff competence records','training.competence','Training'],['Fire risk assessment','fire.risk.assessment','Documents'],['Health & safety policy','policy.hs','Documents'],["Employer's liability insurance",'fin.insurance.el','Documents'],['Public liability insurance','fin.insurance.pl','Documents']];
+const BANDS=[[850,'A','Assured','--A'],[700,'B','Strong','--B'],[550,'C','Developing','--C'],[400,'D','At risk','--D'],[0,'E','Unverified','--E']];
+const band=s=>BANDS.find(b=>s>=b[0]);
+const fixed=new Set();
+const simulate=f=>{let raw=73;RAISE.forEach(r=>{if(f.has(r.id))raw+=r.g});return Math.min(raw,699)};
+$('#algo').textContent=`// score = min(raw, active limits, 1000)
+function simulate(fixed) {
+  let raw = base;                       // 73 today
+  for (const r of raise) if (fixed.has(r.id)) raw += r.gain;
+  const limits = [];
+  if (mandatoryMissing(fixed).length) limits.push(699);
+  if (verifiedRatio(fixed) < 0.5) limits.push(749);
+  return Math.min(raw, ...limits, 1000);
+}
+// show names from the Standard, never codes:
+const NAME = { 'fin.insurance.el': "Employer's liability insurance", ... };`;
+const T=[[[],73],[['iso'],262],[['iso','puwer','comp'],506]];
+$('#selftest').textContent='Self-test: '+T.map(([f,e])=>simulate(new Set(f))===e?'pass':'FAIL').join(' · ');
+function renderScore(){const s=simulate(fixed),b=band(s);
+ $('#gsim').setAttribute('stroke-dasharray',`${(s-73)/1000*578} 578`);$('#gsim').setAttribute('stroke-dashoffset',-578*.073);
+ $('#gnum').textContent=s;$('#gband').textContent=`${b[1]} · ${b[2]}`;$('#gband').style.background=`var(${b[3]})`;
+ $('#ladm').style.left=`calc(${Math.min(99,s/10)}% - 1px)`;
+ const nb=BANDS.slice().reverse().find(x=>x[0]>s);$('#nextband').innerHTML=nb?`<b>${nb[0]-s} points</b> to band ${nb[1]}.${fixed.size?'':' Your ISO 45001 certificate and PUWER inspections together get you there.'}`:'Top band.';
+ $('#caps').innerHTML=CAPS.map(c=>`<div class="cap"><span class="tag a">Mandatory</span><div><b style="font-size:14px">${esc(c[0])}</b><p>${esc(c[2])} · missing or expired</p></div><button class="btn s">Add</button></div>`).join('');
+ $('#raise').innerHTML=RAISE.map(r=>`<label class="rrow ${fixed.has(r.id)?'on':''}"><input type="checkbox" data-fix="${r.id}" ${fixed.has(r.id)?'checked':''}><span class="gain">+${r.g}<small>points</small></span><span><b style="font-size:14.5px">${esc(r.t)}</b><p>${esc(r.d)} · owner ${esc(r.own)}${r.note?' · '+esc(r.note):''}</p></span><span class="btn s">Open</span></label>`).join('');
+ $('#simn').textContent=s;$('#simb').textContent=b[1];$('#simd').textContent=fixed.size?`(+${s-73})`:'';
+ $('#doms').innerHTML=DOM.map(([n,g,a])=>{const add=RAISE.filter(r=>r.d===n&&fixed.has(r.id)).reduce((x,r)=>x+r.g,0);return `<div class="dom"><div class="dsum"><b>${esc(n)}</b><span class="dbar"><i style="width:${g/a*100}%"></i><i class="sim" style="left:${g/a*100}%;width:${Math.min(add,a-g)/a*100}%"></i></span><span class="pts">${Math.min(g+add,a)}<span> / ${a}</span></span><span style="font-size:12px;color:var(--mute);white-space:nowrap">${Math.round(a/1001*100)}% of score</span></div></div>`}).join('');}
+$('#raise').addEventListener('change',e=>{const id=e.target.dataset.fix;if(!id)return;e.target.checked?fixed.add(id):fixed.delete(id);renderScore()});
+$('#simreset').onclick=()=>{fixed.clear();renderScore()};
+
+/* ================= START HERE ================= */
+const OB={step:0,goal:'certify',stds:new Set(['ISO 9001','ISO 45001']),sector:'Technology & software',size:'11 to 50',wins:new Set()};
+const GOALS=[['certify','Get certified','Work towards ISO 9001, 14001, 45001 or 27001'],['stay','Stay compliant','Keep certificates and evidence current'],['win','Win more work','Answer tenders and PQQs with your evidence'],['clients','Manage clients','I\'m a consultant with several organisations']];
+const WINS=[['cert','Add your certificates and insurance','Documents · lifts the 699 limit','+189',5],['sync','Set up roles and the competencies they need','Training · none defined yet, then record who holds them','+102',20],['import','Import your asset register','Data import · then record PUWER inspections','+142',15],['invite','Invite your managers','Users · so evidence arrives without chasing','',3]];
+const STEPS=['Welcome','Your organisation','Your plan','First win'];
+function renderOB(){
+ $('#obsteps').innerHTML=STEPS.map((s,i)=>`<button class="obs ${i<OB.step?'done':''}" ${i===OB.step?'aria-current="step"':''} data-ob="${i}"><i>${i<OB.step?'✓':i+1}</i>${s}</button>`).join('');
+ const P=$('#obp');
+ if(OB.step===0)P.innerHTML=`<h3>Welcome, Nuraz. What brings you to iMS OS?</h3><p class="sub">Three quick questions and you'll have a plan. About two minutes. You can change any answer later.</p>
+  <div class="goals">${GOALS.map(g=>`<button class="goal" aria-pressed="${OB.goal===g[0]}" data-goal="${g[0]}"><b>${g[1]}</b><span>${g[2]}</span></button>`).join('')}</div>
+  <div class="obnav"><button class="btn">Skip, take me to my dashboard</button><button class="btn p" data-ob="1">Continue</button></div>`;
+ if(OB.step===1)P.innerHTML=`<h3>Tell us about your organisation</h3><p class="sub">This decides which evidence is mandatory for you, so your score and guides fit.</p>
+  <div class="lbl">Standards you follow or want</div><div class="chips">${['ISO 9001','ISO 14001','ISO 45001','ISO 27001','SSIP','Not sure yet'].map(s=>`<button aria-pressed="${OB.stds.has(s)}" data-std="${s}">${s}</button>`).join('')}</div>
+  <div class="lbl">Sector</div><div class="chips">${['Construction','Manufacturing','Care & health','Technology & software','Professional services','Facilities'].map(s=>`<button aria-pressed="${OB.sector===s}" data-sec="${s}">${s}</button>`).join('')}</div>
+  <div class="lbl">People</div><div class="chips">${['1 to 10','11 to 50','51 to 250','250+'].map(s=>`<button aria-pressed="${OB.size===s}" data-size="${s}">${s}</button>`).join('')}</div>
+  <div class="obnav"><button class="btn" data-ob="0">Back</button><button class="btn p" data-ob="2">Build my plan</button></div>`;
+ if(OB.step===2){const pts=WINS.filter(w=>OB.wins.has(w[0])).reduce((a,w)=>a+(parseInt(w[3])||0),0);
+  P.innerHTML=`<h3>Your plan for ${esc([...OB.stds].join(' and ')||'ISO')}</h3><p class="sub">Start with the quick wins: the most points for the least time. Each one ticks itself when the system sees it done.</p>
+  ${WINS.map(w=>`<div class="win ${OB.wins.has(w[0])?'done':''}"><div><b>${esc(w[1])}</b><p>${esc(w[2])} · about ${w[4]} min</p></div><span class="pt" style="font-weight:700;color:var(--g)">${w[3]}</span><button class="btn ${OB.wins.has(w[0])?'':'p'} s" data-win="${w[0]}">${OB.wins.has(w[0])?'Done ✓':'Do it now'}</button></div>`).join('')}
+  <div class="box" style="margin-top:14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Then the full path: Get ready for ISO</b><span style="color:var(--mute);font-size:13.5px">2 of 12 steps done</span></div><div class="journey">${Array.from({length:12},(_,i)=>`<i class="${[4,8].includes(i)?'on':''}"></i>`).join('')}</div><p class="note">Scope, context, policy, risks, objectives, competence, documents, operations, incidents, internal audit, management review, readiness check.</p></div>
+  <div class="obnav"><button class="btn" data-ob="1">Back</button><button class="btn p" data-ob="3" ${pts?'':'disabled'}>${pts?'See your first win':'Do one quick win to continue'}</button></div>`;}
+ if(OB.step===3){const pts=WINS.filter(w=>OB.wins.has(w[0])).reduce((a,w)=>a+(parseInt(w[3])||0),0);
+  P.innerHTML=`<div class="celebrate"><div class="conf">${Array.from({length:24},(_,i)=>`<i style="left:${4+i*4}%;background:${['#4f39f6','#16a34a','#f59e0b','#8c7dff'][i%4]};animation-delay:${(i%6)*.08}s"></i>`).join('')}</div>
+  <p style="font-weight:700;color:var(--g)">Your score moved</p><div class="big">${73+pts}</div><p style="color:var(--mute);margin-top:4px">up from 73</p><p class="sub" style="margin:10px auto 0">That's band ${band(Math.min(73+pts,699))[1]}. Next: ${WINS.find(w=>!OB.wins.has(w[0]))?esc(WINS.find(w=>!OB.wins.has(w[0]))[1].toLowerCase()):'the Get ready for ISO path'}.</p>
+  <div class="obnav" style="justify-content:center"><a class="btn" href="#score">Why is my score?</a><a class="btn p" href="#module">Take the module tour</a></div></div>`;}
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-ob],[data-goal],[data-std],[data-sec],[data-size],[data-win]');if(!t)return;
+ if(t.dataset.ob)OB.step=+t.dataset.ob;if(t.dataset.goal)OB.goal=t.dataset.goal;if(t.dataset.std){OB.stds.has(t.dataset.std)?OB.stds.delete(t.dataset.std):OB.stds.add(t.dataset.std)}if(t.dataset.sec)OB.sector=t.dataset.sec;if(t.dataset.size)OB.size=t.dataset.size;if(t.dataset.win){OB.wins.has(t.dataset.win)?OB.wins.delete(t.dataset.win):OB.wins.add(t.dataset.win)}
+ renderOB();const done=2+OB.wins.size;$('#navpct').textContent=`${done} of 12 steps`;$('#navring').style.strokeDashoffset=100.5*(1-done/12)});
+
+/* ================= GUIDES LIBRARY ================= */
+const GUIDES=[['Getting started: sign up','Sign up with Microsoft or Google','re','0:59'],['Your Live Dashboard','Brief, rating, pulse, standards','re','1:13'],['Finding your way','The sidebar','re','0:49'],['The top bar','ALICE, rating, organisations','re','0:49'],['Auditor view, forecast and targets','Rehearse an audit, set a target','re','0:58'],['Staying compliant every day','Live compliance and ALICE','re','0:46'],['Tender Autopilot','From tender pack to draft bid','keep','0:47'],['ALICE Growth','Find and start bids','keep','0:55'],['Time Machine and ALICE Explain','Rewind and forecast','re','1:17'],['Progress moments','How completed work is confirmed','re','0:47'],['When a section is empty','Empty states','re','0:47'],['Reading your dashboard early on','Pulse, module rows, Sync','re','0:39'],
+ ['Start here','The first ten minutes','new','1:00'],['Why is my score?','Points, limits, raise it','new','1:30'],['Get ready for ISO','The 12-step path','new','1:20'],['Live compliance and the legal register','Clauses and legal duties','new','1:10'],['Documents and certificates','Library, versions, certificates','new','1:10'],['Risks','Raise, score, own, treat','new','1:00'],['Incidents and 5 whys','Investigate with ALICE','new','1:10'],['Training and competency','Roles, matrix, Sync','new','1:20'],['Inventory and inspections','Assets, PUWER, QR labels','new','1:10'],['Suppliers','Approved list and chasers','new','1:00'],['Audits and management reviews','Plan, carry out, close','new','1:10'],['KPI, OFI and Tasks','Objectives and improvement','new','1:00'],['Users and roles','Invite your team','new','0:45'],['Data import','Bring your spreadsheets','new','0:50']];
+$('#gl').innerHTML=GUIDES.map(g=>`<tr><td><b>${esc(g[0])}</b></td><td>${esc(g[1])}</td><td><span class="tag ${g[2]==='new'?'i':g[2]==='re'?'a':'g'}">${{new:'New',re:'Re-record on live system',keep:'Keep'}[g[2]]}</span></td><td class="num">${g[3]}</td></tr>`).join('');
+
+/* ================= HELP CENTRE ================= */
+const ART=[...MODS.map(m=>['guide',m.n+' guide',m.what,'module',m.id]),...GUIDES.map(g=>['video',g[0],g[1]+' · '+g[3],'guides']),['doc','What is a score limit?','Why your score can\'t pass 699 or 749 until something is fixed.','score'],['doc','What does Sync do?','Sends a module\'s evidence to your score.','score'],['doc','Bands A to E explained','Assured, Strong, Developing, At risk, Unverified.','score'],['doc','ISO guides on ims-os.com','Plain-English guides to every standard.','help']];
+let cur='review';
+function renderHelp(q=''){const ctx=(cur==='module'?MODS.find(m=>m.id===mod):cur==='score'?{n:'Your score'}:{n:'This page'});const ql=q.toLowerCase();
+ const hits=ART.filter(a=>!ql||(a[1]+' '+a[2]).toLowerCase().includes(ql)).slice(0,ql?20:8);
+ $('#help').innerHTML=`<div class="hh"><div style="display:flex;justify-content:space-between;align-items:center"><h2>Help</h2><button class="btn s" id="hx">Close</button></div><label class="hsearch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="hq" placeholder="Search guides, videos and terms" value="${esc(q)}" aria-label="Search help"></label></div>
+ <div class="hb">${q?'':`<div class="hsec">On this page · ${esc(ctx.n)}</div><a class="hi" href="#module"><span class="th doc">Guide</span><span>Open the ${esc(ctx.n)} guide<small>4 short steps</small></span></a><a class="hi" href="#guides"><span class="th">▶ 1:00</span><span>Watch the video<small>With subtitles</small></span></a><a class="hi" href="#alice"><span class="th doc">ALICE</span><span>Ask ALICE about this page<small>She can show you where to click</small></span></a>`}
+ <div class="hsec">${q?hits.length+' results':'Popular'}</div>${hits.map(a=>`<a class="hi" href="#${a[3]}" ${a[4]?`data-mod="${a[4]}"`:''}><span class="th ${a[0]==='video'?'':'doc'}">${a[0]==='video'?'▶':a[0]==='guide'?'Guide':'Read'}</span><span>${esc(a[1])}<small>${esc(a[2]).slice(0,90)}</small></span></a>`).join('')}
+ ${q&&!hits.length?`<p class="note">Nothing found. <a href="#alice">Ask ALICE "${esc(q)}"</a></p>`:''}</div>
+ <div class="hf">Still stuck? Email a person: hello@imssystems.tech</div>`;
+ $('#hq').oninput=e=>{const v=e.target.value;renderHelp(v);const i=$('#hq');i.focus();i.setSelectionRange(v.length,v.length)};$('#hx').onclick=closeHelp;}
+function openHelp(){renderHelp();$('#help').classList.add('on');$('#scrim').classList.add('on');setTimeout(()=>$('#hq')?.focus(),300)}
+function closeHelp(){$('#help').classList.remove('on');$('#scrim').classList.remove('on')}
+$('#helpbtn').onclick=openHelp;$('#openhelp').onclick=openHelp;$('#scrim').onclick=closeHelp;
+
+/* ================= ALICE ================= */
+const QA={
+ cert:{q:'How do I add our ISO 45001 certificate?',a:'Open Documents and click <b>Add certificate</b>. Upload the PDF and the certificate number; iMS OS checks it with the certification body where it can. It\'s worth about <b>+189</b> and is one of the items behind your 699 limit.',show:[['t-cert','Click Add certificate. Have the PDF and certificate number ready.']]},
+ sync:{q:'Why is Training 0 when everyone is compliant?',a:'Because nothing is required yet. You have <b>0 roles and 0 competencies</b> set up, so everyone shows as compliant by default, and your score rightly gives Training 0. Add your roles and the competencies each one needs, then record who holds them. Mandatory competencies in date are worth about <b>+102</b>.',show:[['t-sync','Start here: add your roles. People inherit the competencies each role needs.']]},
+ invite:{q:'How do I invite my team?',a:'Go to Users and click <b>Add user</b>. Choose their role: managers act on items, staff acknowledge policies and training from their phones.',show:[['t-invite','Click Add user, then choose their role.']]},
+ import:{q:'Can I bring my asset spreadsheet in?',a:'Yes. <b>Data import</b> takes a CSV in four steps: Configure, Map, Validate, Migrate. Then record PUWER inspections against the assets, about <b>+142</b>.',show:[['t-import','Open Data import and upload your spreadsheet.'],['t-browse','Your other documents live in repositories here.']]}};
+function addMsg(c,h){const d=document.createElement('div');d.className='m '+c;d.innerHTML=h;$('#msgs').appendChild(d);$('#msgs').scrollTop=1e6}
+function ask(k){const x=QA[k];addMsg('u',esc(x.q));setTimeout(()=>addMsg('a',x.a+`<div class="acts"><button class="btn p s" data-show="${k}">Show me</button></div>`),350)}
+$('#sugg').innerHTML=Object.entries(QA).map(([k,v])=>`<button data-ask="${k}">${esc(v.q)}</button>`).join('');
+let tour=null,ti=0;
+function spot(){const st=$('#stage'),[id,txt]=tour[ti],el=document.getElementById(id),sr=st.getBoundingClientRect(),r=el.getBoundingClientRect(),x=r.left-sr.left,y=r.top-sr.top,p=6;
+ $('#spot').style.setProperty('--mask',`linear-gradient(#000,#000) top/100% ${Math.max(0,y-p)}px no-repeat,linear-gradient(#000,#000) bottom/100% ${Math.max(0,sr.height-(y+r.height+p))}px no-repeat,linear-gradient(#000,#000) left ${y-p}px/${Math.max(0,x-p)}px ${r.height+p*2}px no-repeat,linear-gradient(#000,#000) right ${y-p}px/${Math.max(0,sr.width-(x+r.width+p))}px ${r.height+p*2}px no-repeat`);
+ $('#spot').classList.add('on');const g=$('#ring2');g.classList.add('on');Object.assign(g.style,{left:x-p+'px',top:y-p+'px',width:r.width+p*2+'px',height:r.height+p*2+'px'});
+ const c=$('#coach');c.innerHTML=`<b>ALICE</b>${esc(txt)}<div class="row"><span>${ti+1} of ${tour.length}</span><span style="display:flex;gap:6px"><button class="btn s" id="cend">Done</button>${ti<tour.length-1?'<button class="btn p s" id="cnext">Next</button>':''}</span></div>`;
+ const cx=Math.min(Math.max(8,x+r.width-250),sr.width-258),below=y+r.height+16;c.style.left=cx+'px';c.style.top=(below+120<sr.height?below:Math.max(8,y-130))+'px';c.classList.add('on')}
+function endTour(){tour=null;['#spot','#ring2','#coach'].forEach(s=>$(s).classList.remove('on'))}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-ask]');if(a)ask(a.dataset.ask);const s=e.target.closest('[data-show]');if(s){tour=QA[s.dataset.show].show;ti=0;spot()}
+ if(e.target.id==='cnext'){ti++;spot()}if(e.target.id==='cend')endTour();if(e.target.id==='dx')$('#drawer').classList.remove('on');
+ const m=e.target.closest('[data-mod],[data-m]');if(m){mod=m.dataset.mod||m.dataset.m;if(cur==='module')renderMod();closeHelp()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){endTour();closeHelp();$('#drawer').classList.remove('on')}if(e.key==='?'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&!['review','fixes'].includes(cur)){e.preventDefault();openHelp()}});
+window.addEventListener('resize',()=>{if(tour)spot()});
+
+
+/* ================= DATA FIXES ================= */
+const FIX=[
+ ['D1','r','Training says "fully compliant" when nothing is required','Training: Fully compliant 18, Missing 0, audit readiness 9 of 10; Live compliance marks clause 7.2 Sustained. The score gives Training 0 of 167.','training/overview → roles: 0, competencies: 0, compliantPeople: 18, readinessOk: 9/10','No roles and no competencies exist, so every person passes by default (nothing to miss). The score engine is right; the module and clause 7.2 are wrong.',['With 0 roles or 0 competencies: show "Not set up", not a count of compliant people','Readiness check "competence requirements defined per role" fails until roles exist','Clause 7.2 cannot be Sustained or In place with no requirements','Start here offers "Set up roles and competencies"'],'An organisation with no roles shows Training "Not set up", 7.2 "Not started", and readiness below 9/10.'],
+ ['D2','r','The score\'s limit lists codes and hides one limit','"Capped at 699: Missing or expired mandatory evidence: training.competence, fire.risk.assessment, policy.hs, fin.insurance.el, fin.insurance.pl". The second limit isn\'t shown.','caps[0].reason is a joined string of type codes; caps[1] = {limit: 749, reason: "Verified-evidence ratio below 50%"}; every item already has a label ("Employers\' liability insurance")','The engine builds the reason as text from type codes; the card shows caps[0] only.',['Return caps[].items[] as {type, label, module, state}','The card lists names and the module each lives in, with an Add button','Show every active limit, lowest first'],'No evidence code appears anywhere in the interface; both limits are listed.'],
+ ['D3','r','Module points don\'t add up to the score','Incidents 44 + Public record 30 = 74, but the score shows 73.','modules[].points 43.6 and 29.8 (sum 73.4); each rounded separately on screen; rating 73','Each module is rounded on its own.',['Round once: return integer module points using largest remainder so they sum to the rating','Or show one decimal everywhere'],'For every organisation, the module points on screen add up exactly to the score.'],
+ ['D4','r','The score has never updated from the modules','"Not synced yet — use Sync to push evidence." No weekly change is shown.','lastSyncedAt: null, weekDelta: null, computedAt 2 Dec 00:20; each module declares what it emits ("on record save, on session completion, nightly matrix aggregate")','Module events aren\'t reaching the score, and the nightly aggregate hasn\'t run for this organisation.',['Emit evidence on every save the module lists in "emits", plus the nightly job','Backfill all existing organisations once','Replace the Sync message with "Last updated …"; keep Sync as a manual refresh'],'lastSyncedAt is set for every organisation and moves within a minute of a qualifying save.'],
+ ['D5','r','401 documents published, but none counts as evidence','Documents: 401 published, 1 past review. The score gives Documents 0 of 461: health and safety policy, fire risk assessment, insurance, policy reviews and acknowledgements all at 0.','modules.documents.items: policy.hs, fire.risk.assessment, fin.insurance.el/pl, policy.review, policy.ack all count 0','Published documents aren\'t tagged with an evidence type, so the engine can\'t see them.',['Ask for the evidence type when a document is published or a certificate added','One-off: ALICE suggests a type for each of the 401 existing documents; an admin confirms in a review queue','Policy reviews and acknowledgements count from document review dates and staff acknowledgements'],'A published H&S policy tagged as policy.hs appears in the score within a minute.'],
+ ['D6','a','The organisation\'s size and sector are wrong','Score shows "Scope: Other · Unknown".','scope: family "other", sizeBand "unknown", confirmed false, employs 1, sites 0 (while 18 active people, 15 users, 9 business units)','Scope attributes aren\'t derived from the organisation\'s own data and were never confirmed, so required evidence is guessed (for example SSIP and suppliers are marked not applicable).',['Derive employs from active people and sites from Business Premises','Ask sector and confirm scope in Start here; store confirmed: true','Recalculate which evidence is required after confirmation'],'Scope shows the real sector and size band; employs matches active people.'],
+ ['D7','a','"What would raise it" is cut short and doesn\'t explain itself','The card shows 3 items. ISO 45001 is +189 though the item is worth up to 222.','raiseIt returns 5 items (also ISO 9001 +78, ISO 14001 +62); level 2 used for every counterfactual; ISO 9001 and 14001 show max 0 ("optional") in the module list','The card slices to 3; the counterfactual assumes verification level 2 and turns optional certificates into counted ones without saying so.',['Show every item, with "+189 if verified by the certification body (up to +222)"','Mark optional certificates: "optional, adds +78 once uploaded"','Return a short reason string with each counterfactual'],'Every raise item on screen says what is assumed; optional items are labelled.'],
+ ['D8','a','Audits and reviews have no dates','Audits: Scheduled 7, Upcoming 0, Completed 0. Reviews: sidebar says 4 overdue, the page says Scheduled 4, Upcoming 0.','audits list sorted by startDate, but no item carries a startDate; all created 2024, all updated 26 Nov 2026 (migration); displayStatus "Scheduled"','Dates were lost when records were migrated, so nothing can be upcoming or overdue, and the sidebar and page use different rules.',['Restore start dates from the source system','A record with no date shows "Needs a date", not Scheduled','One definition of overdue used by the sidebar and the page'],'Sidebar and page counts match; no audit is "Scheduled" without a date.'],
+ ['D9','a','Get ready for ISO step state disagrees with itself','Step 1 shows ISO 9001 4.3 "Implemented" but the step isn\'t done; steps 5 and 9 lose their number when done.','Journey page','Step done is a manual flag, separate from clause state.',['A step is done when its clauses are implemented for the chosen standards; "Mark step done" only for steps with no clause check','Keep step numbers when done'],'Step state always matches its clauses; numbering stays 1 to 12.'],
+ ['D10','g','"Explain these clauses" repeats clauses','Risks: clause 6.1.2 explained twice.','live-compliance/alice/tasks/explain_clause/run','The clause list sent to ALICE isn\'t de-duplicated (6.1.2 exists for 14001 and 45001).',['De-duplicate by clause and standard, label the standard','Cache the explanation per organisation and clause state'],'No clause appears twice; reopening is instant.'],
+ ['D11','g','Test records in a live organisation','Audits "repository chek test", tasks "nnn" and "Task ONe", risk actions "Input an inventory".','Audits, Tasks and Risks lists','Testing was done in a real organisation.',['Move tests to a test organisation or mark them as tests','Use the Blue Manufacturing demo for demos and videos'],'No test records appear in customer-facing organisations.']];
+const lvl={r:'Fix first',a:'Fix next',g:'Tidy up'};
+$('#fx-c').textContent=FIX.filter(f=>f[1]==='r').length;$('#fx-h').textContent=FIX.filter(f=>f[1]==='a').length;$('#fx-l').textContent=FIX.filter(f=>f[1]==='g').length;
+$('#fixlist').innerHTML=FIX.map(f=>`<div class="fix"><h3><span class="st ${f[1]}"><i></i>${lvl[f[1]]}</span>${esc(f[0])} · ${esc(f[2])}</h3>
+ <div class="fgrid"><div><b>What users see</b><p>${esc(f[3])}</p></div><div><b>What the data says</b><div class="fev">${esc(f[4])}</div></div><div><b>Why</b><p>${esc(f[5])}</p></div><div><b>Fix</b><ul>${f[6].map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>
+ <p class="note" style="font-size:13.5px"><b style="color:var(--ink)">Done when:</b> ${esc(f[7])}</p></div>`).join('');
+/* ================= ROUTING ================= */
+const CR={start:'Get started',score:'Dashboard <span>/ Why is my score?</span>',module:'Module guide',help:'Help centre',alice:'ALICE <span>/ Help</span>',details:'Help <span>/ Details</span>',guides:'Help <span>/ Guide videos</span>'};
+function go(v){const OUT=['review','fixes'];if(!OUT.includes(v)&&!CR[v])v='review';cur=v;OUT.forEach(o=>$('#v-'+o).classList.toggle('on',v===o));$('#app').hidden=OUT.includes(v);
+ $$('#app .view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('.tabs a').forEach(a=>a.setAttribute('aria-current',a.dataset.v===v?'page':'false'));
+ $$('.nav,.learnnav').forEach(a=>a.classList.toggle('on',a.dataset.n===v||(v==='module'&&a.dataset.m===mod)));
+ if(CR[v])$('#crumb').innerHTML=CR[v];$$('.dev').forEach(d=>d.hidden=d.dataset.for!==v);endTour();closeHelp();
+ if(v==='module')renderMod();
+ if(v==='alice'&&!$('#msgs').children.length)addMsg('a','Hi Nuraz. Ask me how to do anything in iMS OS. I answer from your live records and can show you where to click.')}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(!g)return;const v=g.dataset.go;if(location.hash!=='#'+v)location.hash=v;else go(v);if(g.dataset.q)setTimeout(()=>ask(g.dataset.q),250)});
+window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
+$('#devt').addEventListener('change',e=>document.body.classList.toggle('devon',e.target.checked));
+renderScore();renderOB();go(location.hash.slice(1)||'review');
+}
+
+</script>
+</body></html>

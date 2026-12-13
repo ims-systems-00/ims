@@ -7,6 +7,7 @@ export const QUEUE_NAMES = {
   emailBulk: "email-bulk",
   complianceAutomation: "compliance-automation",
   dataImport: "data-import",
+  documentRendition: "document-rendition",
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];

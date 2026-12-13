@@ -26,10 +26,28 @@ export type LiveStreamEvent =
   | { type: "health.updated"; data: { evaluatedAt: string; source: string } }
   | { type: "advice.updated"; data: { newAdviceIds: string[] } }
   | { type: "activity.created"; data: { count: number } }
-  | { type: "notification.created"; data: { count: number } };
+  | { type: "notification.created"; data: { count: number } }
+  /** Sidebar items to refetch. Ids only: counts depend on the reader's scope. */
+  | { type: "module.summary.changed"; data: { modules: string[] } }
+  /** The Relyable rating was recalculated: refetch the rating and dashboard. */
+  | { type: "relyable.updated"; data: { at: string } }
+  /**
+   * A new Activity Log entry (N1). Only the sequence number: the entry
+   * itself is read through the admin-only API.
+   */
+  | { type: "activity.logged"; data: { seq: number } };
+
+/** Safe for any member. Everything else needs compliance:read. */
+const MEMBER_EVENTS: ReadonlySet<string> = new Set<LiveStreamEvent["type"]>([
+  "notification.created",
+  "module.summary.changed",
+  "relyable.updated",
+  "activity.logged",
+]);
 
 export type LiveStreamSubscriber = {
   userId: string;
+  canReadCompliance: boolean;
   send(event: LiveStreamEvent): void;
 };
 
@@ -46,6 +64,7 @@ export function createLiveStreamHub() {
   ): number {
     let delivered = 0;
     for (const subscriber of subscribers.get(organizationId) ?? []) {
+      if (!subscriber.canReadCompliance && !MEMBER_EVENTS.has(event.type)) continue;
       if (recipients && !recipients.includes(subscriber.userId)) continue;
       try {
         subscriber.send(event);

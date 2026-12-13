@@ -4,6 +4,7 @@ import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { FormField } from "@/shared/components/form-field";
 import { SearchInput } from "@/shared/components/search-input";
 import { Button } from "@/shared/components/ui/button";
+import { QueryErrorState } from "@/shared/components/query-error-state";
 import { cn } from "@/shared/lib/utils";
 import { loadPublicEnv } from "@/shared/lib/env";
 import { notify } from "@/shared/lib/toast";
@@ -22,6 +23,7 @@ import {
 } from "../hooks/use-document-management";
 import type { DocumentTreeNode } from "../types";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { describeAction } from "@/shared/lib/actions/registry";
 
 type DocumentComplianceSettingsPanelProps = {
   repositoryId: string;
@@ -126,29 +128,33 @@ export function DocumentComplianceSettingsPanel({
     }
   }
 
-  async function handleControlClick(control: CatalogueControlItem) {
+  // R9: every control, not only a full section, is confirmed before it is
+  // implemented (it counts towards the compliance score).
+  function handleControlClick(control: CatalogueControlItem) {
     if (!canEdit || pending) return;
     if (linkedClauseIds.has(control.clause)) return;
-
-    if (isFullSection(control)) {
-      setPendingSection(control);
-      return;
-    }
-
-    await applyClauses(
-      [control.clause],
-      "Control selected and implemented."
-    );
+    setPendingSection(control);
   }
 
+  const pendingAction = pendingSection
+    ? describeAction(
+        isFullSection(pendingSection)
+          ? "compliance.implement.section"
+          : "compliance.implement",
+        {
+          ref: pendingSection.clause,
+          title: pendingSection.title,
+          document: node.name,
+        }
+      )
+    : null;
+
   async function confirmSection() {
-    if (!pendingSection) return;
-    const section = pendingSection;
+    if (!pendingSection || !pendingAction) return;
+    const control = pendingSection;
+    const done = pendingAction.done;
     setPendingSection(null);
-    await applyClauses(
-      [section.clause],
-      `Section ${section.clause} selected and implemented.`
-    );
+    await applyClauses([control.clause], `${done}.`);
   }
 
   async function handleClear() {
@@ -165,7 +171,7 @@ export function DocumentComplianceSettingsPanel({
       <div className="rounded-lg border border-border-subtle bg-muted/40 px-4 py-3.5">
         <p className="text-sm text-muted-foreground">
           Here you can link this document to multiple Sections, Clauses or
-          Controls at once. This will automatically Select and Implement them,
+          Controls at once. After you confirm, they are selected and implemented,
           with the evidence being this document.
         </p>
       </div>
@@ -243,7 +249,7 @@ export function DocumentComplianceSettingsPanel({
           <FormField
             label="Sections, clauses and controls"
             htmlFor="doc-compliance-search"
-            description="Click a control to select and implement it. Clicking a full section asks for confirmation first."
+            description="Click a control or section to implement it. You confirm before anything is changed."
           >
             <SearchInput
               id="doc-compliance-search"
@@ -268,9 +274,14 @@ export function DocumentComplianceSettingsPanel({
             ) : null}
 
             {catalogueQuery.isError ? (
-              <p className="px-3 py-4 text-sm text-destructive" role="alert">
-                Unable to load catalogue for {toolkitDisplayLabel(toolkitId)}.
-              </p>
+              <QueryErrorState
+                what={`the ${toolkitDisplayLabel(toolkitId)} catalogue`}
+                error={catalogueQuery.error}
+                onRetry={() => catalogueQuery.refetch()}
+                retrying={catalogueQuery.isFetching}
+                compact
+                className="m-3"
+              />
             ) : null}
 
             {catalogueQuery.isSuccess && catalogueQuery.data.total === 0 ? (
@@ -298,7 +309,7 @@ export function DocumentComplianceSettingsPanel({
                           ? "cursor-default opacity-50"
                           : "hover:bg-accent/40"
                       )}
-                      onClick={() => void handleControlClick(control)}
+                      onClick={() => handleControlClick(control)}
                     >
                       <span
                         className={cn(
@@ -339,13 +350,17 @@ export function DocumentComplianceSettingsPanel({
         onOpenChange={(open) => {
           if (!open) setPendingSection(null);
         }}
-        title="Select and implement section?"
-        description={
-          pendingSection
-            ? `Do you wish to select and implement ALL controls within ${pendingSection.clause} ${pendingSection.title}?`
-            : "Select and implement all controls in this section?"
+        title={
+          pendingSection && isFullSection(pendingSection)
+            ? "Select and implement section?"
+            : "Implement this control?"
         }
-        confirmLabel="Select and implement"
+        description={pendingAction?.confirm ?? "Implement this control?"}
+        confirmLabel={
+          pendingSection && isFullSection(pendingSection)
+            ? "Select and implement"
+            : "Implement"
+        }
         cancelLabel="Cancel"
         pending={pending}
         destructive={false}

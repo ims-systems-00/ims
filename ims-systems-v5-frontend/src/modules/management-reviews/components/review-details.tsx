@@ -319,13 +319,20 @@ export function ReviewDetails({ review }: ReviewDetailsProps) {
 
   return (
     <div className="space-y-6">
-      <section>
+      <section
+        className="rounded-md"
+        data-celebrate-id={`review-overview:${review.id}`}
+      >
         <h3 className="mb-3 text-sm font-semibold tracking-tight">Overview</h3>
         <dl className="ims-detail-grid">
           <Item label="Reference" value={review.reference} />
           <Item
             label="Status"
-            value={<ReviewStatusBadge status={review.displayStatus} />}
+            value={
+              <span data-celebrate-status className="inline-flex">
+                <ReviewStatusBadge status={review.displayStatus} />
+              </span>
+            }
           />
           <Item
             label="Privacy"

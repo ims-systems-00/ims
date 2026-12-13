@@ -1,8 +1,11 @@
 import { apiRequest } from "@/shared/lib/http";
-import type {
-  CreateUploadUrlResult,
-  CreateViewUrlResult,
-  FileMetaInfo,
+import {
+  isSignedFileSource,
+  previewNameOf,
+  type CreateUploadUrlResult,
+  type CreateViewUrlResult,
+  type FileMetaInfo,
+  type PreviewableFile,
 } from "../types";
 
 /**
@@ -151,13 +154,29 @@ export async function uploadFileViaHandler(
  * Fetches through the signed URL so the browser saves (not navigates);
  * falls back to opening the signed URL when fetch is blocked.
  */
-export async function downloadFile(meta: FileMetaInfo): Promise<void> {
-  const view = await createViewUrl({
-    bucket: meta.Bucket,
-    key: meta.Key || meta.key,
-    fileName: meta.Name,
-    disposition: "attachment",
-  });
+export async function downloadFile(meta: PreviewableFile): Promise<void> {
+  if (isSignedFileSource(meta) && meta.getBytes) {
+    // Same-origin bytes: no storage CORS involved.
+    try {
+      const objectUrl = URL.createObjectURL(new Blob([await meta.getBytes()]));
+      try {
+        triggerAnchorDownload(objectUrl, previewNameOf(meta));
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+      return;
+    } catch {
+      // Fall through to the signed URL.
+    }
+  }
+  const view = isSignedFileSource(meta)
+    ? await meta.getUrl("attachment")
+    : await createViewUrl({
+        bucket: meta.Bucket,
+        key: meta.Key || meta.key,
+        fileName: meta.Name,
+        disposition: "attachment",
+      });
   if (view.url.startsWith("memory://")) {
     throw new Error("File bytes are not available in memory storage mode");
   }

@@ -319,7 +319,15 @@ export function createOfiService(deps: OfiServiceDeps) {
       assertNotImplemented(existing);
 
       if (isAuditSourced(existing)) {
-        if (input.title !== undefined || input.opportunityForImprovement !== undefined) {
+        const changed = (next: string | undefined, current: string) =>
+          next !== undefined && next.trim() !== current.trim();
+        if (
+          changed(input.title, existing.title) ||
+          changed(
+            input.opportunityForImprovement,
+            existing.opportunityForImprovement
+          )
+        ) {
           throw new ConflictError(
             "Title and opportunity for improvement are locked on audit-sourced OFIs"
           );
@@ -337,6 +345,11 @@ export function createOfiService(deps: OfiServiceDeps) {
           input.opportunityForImprovement.trim();
       }
       if (input.cost !== undefined) patch.cost = input.cost;
+
+      // Every OFI needs an owner (L31): it can change hands, not be orphaned.
+      if (input.ownerId === null || (input.ownerId !== undefined && !input.ownerId.trim())) {
+        throw new ValidationAppError("An OFI must have an owner");
+      }
 
       const ownerChanged =
         input.ownerId !== undefined &&

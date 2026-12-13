@@ -26,6 +26,8 @@ export type Invitation = {
   inviterName: string;
   organisationName: string;
   expiresAt: string;
+  /** Temporary organisation access end (External roles); null = permanent. */
+  accessExpiresAt?: string | null;
   createdAt: string;
   updatedAt: string;
   status: InvitationStatus;
@@ -50,6 +52,8 @@ export type ListInvitationsParams = {
 export type CreateInvitationInput = {
   email: string;
   role: InvitationRole;
+  /** ISO end of temporary access (External roles only); null = permanent. */
+  accessExpiresAt?: string | null;
 };
 
 /** Public preview behind the emailed acceptance link. */
@@ -60,6 +64,7 @@ export type InvitationPreview = {
   organisationName: string;
   inviterName: string;
   expiresAt: string;
+  accessExpiresAt?: string | null;
   hasAccount: boolean;
 };
 

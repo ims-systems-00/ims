@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { FormField, FormSection } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
+import { AttachmentUploadButton } from "@/modules/files";
 import { notify } from "@/shared/lib/toast";
 import { useFunctionalUnitsQuery } from "@/modules/functional-units/hooks/use-functional-units";
 import { useUsersQuery } from "@/modules/users/hooks/use-users";
@@ -84,8 +85,6 @@ export function TaskForm({
   const [assigneeIds, setAssigneeIds] = useState<string[]>(
     initialTask?.assignees.map((a) => a.userId) ?? []
   );
-  const [attachmentName, setAttachmentName] = useState("");
-  const [attachmentUrl, setAttachmentUrl] = useState("");
   const [pendingAttachments, setPendingAttachments] = useState<
     AttachmentInput[]
   >([]);
@@ -119,20 +118,6 @@ export function TaskForm({
         ? current.filter((value) => value !== id)
         : [...current, id]
     );
-  }
-
-  function addAttachment() {
-    const fileName = attachmentName.trim();
-    if (!fileName) return;
-    setPendingAttachments((current) => [
-      ...current,
-      {
-        fileName,
-        url: attachmentUrl.trim() || undefined,
-      },
-    ]);
-    setAttachmentName("");
-    setAttachmentUrl("");
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -350,39 +335,16 @@ export function TaskForm({
 
       <FormSection
         title="Attachments"
-        description="File storage is not wired yet — add a display name and optional URL reference."
+        description="Upload files to attach to this task."
       >
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-          <FormField label="File name" htmlFor={`${formId}-att-name`}>
-            <input
-              id={`${formId}-att-name`}
-              className="ims-field"
-              value={attachmentName}
-              disabled={pending}
-              onChange={(event) => setAttachmentName(event.target.value)}
-              placeholder="notes.pdf"
-            />
-          </FormField>
-          <FormField label="URL (optional)" htmlFor={`${formId}-att-url`}>
-            <input
-              id={`${formId}-att-url`}
-              className="ims-field"
-              value={attachmentUrl}
-              disabled={pending}
-              onChange={(event) => setAttachmentUrl(event.target.value)}
-              placeholder="https://"
-            />
-          </FormField>
-          <div className="flex items-end">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending || !attachmentName.trim()}
-              onClick={addAttachment}
-            >
-              Add
-            </Button>
-          </div>
+        <div>
+          <AttachmentUploadButton
+            path="tasks"
+            disabled={pending}
+            onUploaded={(files) =>
+              setPendingAttachments((current) => [...current, ...files])
+            }
+          />
         </div>
         {pendingAttachments.length > 0 ? (
           <ul className="space-y-1 text-sm">

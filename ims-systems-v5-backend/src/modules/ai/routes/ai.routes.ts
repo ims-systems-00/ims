@@ -19,6 +19,8 @@ import {
 } from "../services/ai-chat.service";
 import { createAiController } from "../controllers/ai.controller";
 import { createAiChatController } from "../controllers/ai-chat.controller";
+import { createAiKnowledgeController } from "../controllers/ai-knowledge.controller";
+import { getAiChatTraceModel } from "../repositories/ai-chat-trace.model";
 
 export type AiRouterDeps = {
   authorizer: Authorizer;
@@ -31,6 +33,10 @@ export type AiRouterDeps = {
   chatModelId?: string;
   /** Public frontend origin (CLIENT_URL) for Alice deep links. */
   clientAppOrigin?: string;
+  /** ALICE document knowledge (content search over documents). */
+  knowledge?: import("../knowledge").AliceKnowledge | null;
+  /** Risk + incident query layer. */
+  registers?: import("../registers/service").AliceRegisters | null;
 };
 
 /**
@@ -57,6 +63,13 @@ export function createAiModule(deps: AiRouterDeps): {
     context: deps.context ?? new NoOpAiContextAdapter(),
     modelId: deps.chatModelId,
     clientAppOrigin: deps.clientAppOrigin,
+    knowledge: deps.knowledge ?? null,
+    registers: deps.registers ?? null,
+    traces: {
+      async record(trace) {
+        await getAiChatTraceModel().create(trace);
+      },
+    },
   });
   const controller = createAiController(service);
   const chatController = createAiChatController(chat);
@@ -75,6 +88,17 @@ export function createAiModule(deps: AiRouterDeps): {
   router.post("/chat/threads", chatController.createThread);
   router.get("/chat/threads/:id", chatController.getThread);
   router.delete("/chat/threads/:id", chatController.deleteThread);
+
+  if (deps.knowledge) {
+    const knowledge = createAiKnowledgeController({
+      knowledge: deps.knowledge,
+      authorizer: deps.authorizer,
+    });
+    router.get("/knowledge/documents/:nodeId/status", knowledge.documentStatus);
+    router.get("/knowledge/status", knowledge.organisationStatus);
+    router.post("/knowledge/reindex", knowledge.reindex);
+    router.put("/knowledge/enabled", knowledge.setEnabled);
+  }
 
   return { service, chat, router };
 }

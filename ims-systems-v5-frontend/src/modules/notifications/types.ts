@@ -37,6 +37,8 @@ export type NotificationStateFlag<TStatus extends string> = {
 export type NotificationParams = {
   id?: string | null;
   businessUnitId?: string | null;
+  /** In-app path for screenIdentifier "link" (L26). */
+  href?: string | null;
 };
 
 export type Notification = {
@@ -81,6 +83,9 @@ export type PaginatedNotifications = {
   pageSize: number;
   total: number;
   totalPages: number;
+  /** L26: counts from the same request as the list (own list only). */
+  unsent?: number;
+  unread?: number;
 };
 
 export type UnsentCount = {

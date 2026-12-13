@@ -387,7 +387,7 @@ describe("CustomersOverviewPage", () => {
 
 describe("CRM navigation", () => {
   it("includes Customers and MY CRM under CRM", () => {
-    const crm = navigationSections[0]!.items.find((item) => item.id === "crm");
+    const crm = navigationSections.flatMap((section) => section.items).find((item) => item.id === "crm");
     expect(crm?.children?.map((child) => child.href)).toEqual([
       "/customers/overview",
       "/customers",

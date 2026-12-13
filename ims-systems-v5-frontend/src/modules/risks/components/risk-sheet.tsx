@@ -5,14 +5,17 @@ import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Button } from "@/shared/components/ui/button";
 import { isApiClientError } from "@/shared/lib/http/errors";
 import { loadPublicEnv } from "@/shared/lib/env";
-import { notify } from "@/shared/lib/toast";
+import { formatDate } from "@/shared/lib/format-date";
 import {
   ActivityTimeline,
   SheetPanelTabs,
 } from "@/modules/activities";
 import {
+  AliceDraftNotice,
   AnalyticalAssistantSheet,
   buildRiskAssistantContext,
+  useAliceDraftStore,
+  useRegisterDraft,
 } from "@/modules/ai";
 import { useCurrentOrganisationQuery } from "@/modules/organisation";
 import {
@@ -32,12 +35,19 @@ import {
   useRiskQuery,
   useUpdateRiskMutation,
 } from "../hooks/use-risks";
-import type { CreateRiskInput, UpdateRiskInput } from "../types";
+import {
+  scoreBandLabel,
+  type CreateRiskInput,
+  type Risk,
+  type UpdateRiskInput,
+} from "../types";
 import { RiskDetails, RiskDetailsLoading, RiskFormActions } from "./risk-details";
-import { RiskForm } from "./risk-form";
+import { RiskForm, type RiskDraftValues } from "./risk-form";
 import { RiskLifecyclePanel } from "./risk-lifecycle-panel";
 import { RiskLinkedControls } from "./risk-linked-controls";
 import { RiskRelatedTasks } from "./risk-related-tasks";
+import { useCelebrate } from "@/shared/celebrate";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 
 export type RiskSheetMode = "create" | "view" | "edit";
 
@@ -49,7 +59,6 @@ type RiskSheetProps = {
   onModeChange: (mode: RiskSheetMode) => void;
   onCreated?: () => void;
   onDeleted?: () => void;
-  onActionMessage?: (message: string) => void;
 };
 
 export function RiskSheet({
@@ -60,7 +69,6 @@ export function RiskSheet({
   onModeChange,
   onCreated,
   onDeleted,
-  onActionMessage,
 }: RiskSheetProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [panelTab, setPanelTab] = useState("details");
@@ -80,13 +88,19 @@ export function RiskSheet({
   const riskQuery = useRiskQuery(mode === "create" ? undefined : (riskId ?? undefined));
   const orgQuery = useCurrentOrganisationQuery(open && mode === "view");
   const capabilitiesQuery = useSecurityCapabilitiesQuery(open);
+  const action = useSheetAction();
   const createMutation = useCreateRiskMutation();
   const updateMutation = useUpdateRiskMutation(riskId ?? "");
   const deleteMutation = useDeleteRiskMutation();
   const escalateMutation = useEscalateRiskMutation();
   const nudgeMutation = useNudgeRiskMutation();
+  const c = useCelebrate();
 
   const risk = riskQuery.data;
+  // A draft ALICE prepared for this form (the user still checks and saves).
+  const aliceDraft = useRegisterDraft("risks", mode, riskId);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+  const draftValues = aliceDraft?.draft.fields as RiskDraftValues | undefined;
   const aliceContext = useMemo(
     () =>
       risk
@@ -121,52 +135,119 @@ export function RiskSheet({
     risk?.source?.moduleType?.toLowerCase().includes("audit")
   );
 
+  /** Values the outcome popup can say about a saved risk. */
+  function describeRisk(saved: Risk) {
+    return {
+      ref: saved.reference,
+      score: saved.currentScore.total,
+      band: scoreBandLabel(saved.scoreBand).toLowerCase(),
+      owner: Boolean(saved.ownerId),
+      next: saved.nextReviewDate ? formatDate(saved.nextReviewDate) : undefined,
+    };
+  }
+
   async function handleCreate(values: CreateRiskInput | UpdateRiskInput) {
-    const created = await createMutation.mutateAsync(
-      values as CreateRiskInput
-    );
+    const result = await action.run("risk.raise", {
+      save: () => createMutation.mutateAsync(values as CreateRiskInput),
+      fromSaved: describeRisk,
+      subtitle: (saved) => saved.title,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to raise risk",
+    });
+    if (result.status !== "saved") return;
+    const created = result.saved;
+    if (aliceDraft) {
+      markDraftSaved(aliceDraft.key, { reference: created.reference, href: `/risks?risk=${created.id}` });
+    }
     setLastRiskContext({ riskId: created.id });
     signalSetupEvent("risks.created");
     onCreated?.();
-    onOpenChange(false);
   }
 
   async function handleUpdate(values: CreateRiskInput | UpdateRiskInput) {
-    await updateMutation.mutateAsync(values as UpdateRiskInput);
-    notify.success("Risk updated successfully");
-    onModeChange("view");
+    const before = risk;
+    const input = values as UpdateRiskInput;
+    const mitigating = Boolean(before && !before.mitigated.status && input.mitigated);
+    const accepting = Boolean(
+      before && !mitigating && !before.accepted.status && input.accepted
+    );
+    const major = mitigating || accepting;
+    const result = await action.run(mitigating ? "risk.close" : accepting ? "risk.accept" : "risk.update", {
+      save: () => updateMutation.mutateAsync(input),
+      record: { ref: before?.reference },
+      fromSaved: (updated) => ({ ref: updated.reference }),
+      subtitle: (updated) => updated.title,
+      // Major moments close the panel and the popup says what happened;
+      // a plain edit goes back to the details.
+      close: () => (major ? onOpenChange(false) : onModeChange("view")),
+      facts: (updated) =>
+        before && before.currentScore.total !== updated.currentScore.total
+          ? [
+              {
+                label: "Risk score",
+                from: before.currentScore.total,
+                to: updated.currentScore.total,
+                tone:
+                  updated.currentScore.total < before.currentScore.total ? "good" : "bad",
+              },
+            ]
+          : [],
+      afterOutcome: major ? celebrateOnRow : undefined,
+      errorMessage: "Unable to update risk",
+      stay: true,
+    });
+    if (result.status === "saved" && aliceDraft) {
+      markDraftSaved(aliceDraft.key, {
+        reference: result.saved.reference,
+        href: `/risks?risk=${result.saved.id}`,
+      });
+    }
+  }
+
+  /** After the popup: the list row glows and the Relyable points fly. */
+  function celebrateOnRow(saved: Risk) {
+    c.medium(c.target(saved.id), { points: true, silent: true });
   }
 
   async function confirmDelete() {
     if (!riskId) return;
-    await deleteMutation.mutateAsync(riskId);
-    setConfirmOpen(false);
-    onDeleted?.();
-    onOpenChange(false);
+    const result = await action.run("risk.delete", {
+      save: () => deleteMutation.mutateAsync(riskId),
+      confirmed: true,
+      record: { ref: risk?.reference },
+      subtitle: risk?.title,
+      close: () => {
+        setConfirmOpen(false);
+        onDeleted?.();
+        onOpenChange(false);
+      },
+      errorMessage: "Unable to delete risk",
+      stay: true,
+    });
+    if (result.status === "error") setConfirmOpen(false);
   }
 
   async function handleEscalate() {
     if (!riskId) return;
-    try {
-      await escalateMutation.mutateAsync(riskId);
-      const message = "Risk escalated";
-      onActionMessage?.(message);
-      if (!onActionMessage) notify.success(message);
-    } catch (error) {
-      notify.fromError(error, "Unable to escalate risk");
-    }
+    await action.run("risk.escalate", {
+      save: () => escalateMutation.mutateAsync(riskId),
+      record: { ref: risk?.reference },
+      subtitle: risk?.title,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to escalate risk",
+      stay: true,
+    });
   }
 
   async function handleNudge() {
     if (!riskId) return;
-    try {
-      await nudgeMutation.mutateAsync(riskId);
-      const message = "Owner nudged";
-      onActionMessage?.(message);
-      if (!onActionMessage) notify.success(message);
-    } catch (error) {
-      notify.fromError(error, "Unable to nudge owner");
-    }
+    await action.run("risk.nudge", {
+      save: () => nudgeMutation.mutateAsync(riskId),
+      record: { ref: risk?.reference },
+      subtitle: risk?.title,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to nudge owner",
+    });
   }
 
   const title =
@@ -290,14 +371,19 @@ export function RiskSheet({
         }
       >
         {mode === "create" ? (
-          <RiskForm
-            mode="create"
-            formId={formId}
-            pending={pending}
-            hideActions
-            submitLabel="Raise risk"
-            onSubmit={handleCreate}
-          />
+          <>
+            {aliceDraft ? <AliceDraftNotice draft={aliceDraft.draft} /> : null}
+            <RiskForm
+              key={aliceDraft?.key ?? "plain"}
+              mode="create"
+              formId={formId}
+              pending={pending}
+              hideActions
+              draft={draftValues}
+              submitLabel="Raise risk"
+              onSubmit={handleCreate}
+            />
+          </>
         ) : null}
 
         {mode !== "create" && riskQuery.isLoading ? (
@@ -325,7 +411,12 @@ export function RiskSheet({
               value={panelTab}
               onChange={setPanelTab}
             />
-            {panelTab === "details" ? <RiskDetails risk={risk} /> : null}
+            {panelTab === "details" ? (
+              <RiskDetails
+                risk={risk}
+                onActionDone={() => onOpenChange(false)}
+              />
+            ) : null}
             {panelTab === "activity" ? (
               <ActivityTimeline
                 moduleType="risks"
@@ -355,16 +446,23 @@ export function RiskSheet({
               This risk has been mitigated and cannot be updated.
             </p>
           ) : (
-            <RiskForm
-              mode="edit"
-              formId={formId}
-              pending={pending}
-              hideActions
-              initialRisk={risk}
-              lockedFromSource={lockedFromSource}
-              submitLabel="Save"
-              onSubmit={handleUpdate}
-            />
+            <>
+              {aliceDraft ? (
+                <AliceDraftNotice draft={aliceDraft.draft} currentUpdatedAt={risk.updatedAt} />
+              ) : null}
+              <RiskForm
+                key={aliceDraft?.key ?? "plain"}
+                mode="edit"
+                formId={formId}
+                pending={pending}
+                hideActions
+                initialRisk={risk}
+                draft={draftValues}
+                lockedFromSource={lockedFromSource}
+                submitLabel="Save"
+                onSubmit={handleUpdate}
+              />
+            </>
           )
         ) : null}
       </AppSheet>

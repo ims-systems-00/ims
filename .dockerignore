@@ -21,3 +21,8 @@ agent-transcripts
 **/vitest.config.*
 **/eslint.config.*
 **/.prettierrc*
+
+# Local migration dumps / deploy bundles — never part of an image.
+**/*.tar.gz
+ims-systems-v5-backend/tmp
+ims-systems-v5-backend/cutover

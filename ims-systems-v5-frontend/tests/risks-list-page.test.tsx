@@ -173,7 +173,7 @@ describe("RisksListPage", () => {
     expect(screen.getByText(/loading risks/i)).toBeInTheDocument();
     await waitFor(() => {
       expect(
-        screen.getByText(/no risks in the register yet/i)
+        screen.getByText(/no risks recorded yet/i)
       ).toBeInTheDocument();
     });
   });
@@ -231,7 +231,7 @@ describe("RisksListPage", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/no risks in the register yet/i)
+        screen.getByText(/no risks recorded yet/i)
       ).toBeInTheDocument();
     });
 
@@ -443,7 +443,7 @@ describe("RisksListPage", () => {
 
 describe("Risks navigation", () => {
   it("is listed as a top-level workspace item", () => {
-    const risks = navigationSections[0]!.items.find(
+    const risks = navigationSections.flatMap((section) => section.items).find(
       (item) => item.id === "risks"
     );
     expect(risks?.href).toBe("/risks");

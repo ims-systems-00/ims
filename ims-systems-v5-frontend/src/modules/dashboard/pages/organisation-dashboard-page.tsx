@@ -1,14 +1,14 @@
 import { Link } from "react-router-dom";
-import { Activity, AlertTriangle, RefreshCw, Shield } from "lucide-react";
+import { RecentActivityCard } from "@/modules/activity-log";
+import { useEffect, useState } from "react";
+import { Activity, RefreshCw } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { StatusBadge } from "@/shared/components/status-badge";
 import { PageHeader } from "@/shared/layout";
 import { isApiClientError } from "@/shared/lib/http/errors";
-import { cn } from "@/shared/lib/utils";
 import {
   useAuditStatsQuery,
   useCipStatsQuery,
-  useComplianceStatsQuery,
   useCrmStatsQuery,
   useDigitalMaturityStatsQuery,
   useGlobalStatsQuery,
@@ -24,14 +24,12 @@ import {
   formatCurrency,
   formatHours,
   formatInteger,
-  organisationalStateTone,
 } from "../lib/format";
-import type { OrganisationalState } from "../types";
 import { DashboardKpiCard } from "../components/dashboard-kpi-card";
 import {
   DashboardBarList,
   DashboardCategoryBarChart,
-  DashboardDonutChart,
+  DashboardPairedColumns,
   DashboardSeriesChart,
 } from "../components/dashboard-charts";
 import {
@@ -42,106 +40,54 @@ import {
 import { DigitalMaturityPanelContent } from "../components/digital-maturity-panel";
 import { DashboardTodoList } from "../components/dashboard-todo-list";
 import { RelyableRatingPanel } from "@/modules/relyable";
-function OrgPulseHero({
-  state,
-  confidence,
-  criticalArea,
-  isCriticalLoading,
-}: {
-  state?: OrganisationalState;
-  confidence?: number;
-  criticalArea?: string | null;
-  isCriticalLoading: boolean;
-}) {
-  const tone = state ? organisationalStateTone(state) : "neutral";
-  const ringClass =
-    tone === "success"
-      ? "from-success/25 via-surface to-surface"
-      : tone === "warning"
-        ? "from-warning/30 via-surface to-surface"
-        : tone === "destructive"
-          ? "from-destructive/20 via-surface to-surface"
-          : tone === "info"
-            ? "from-info/20 via-surface to-surface"
-            : "from-surface-muted via-surface to-surface";
+import { PastBanner, useTimeMachineStore } from "@/modules/time-machine";
+import {
+  AllClearMilestone,
+  useLiveComplianceEnabled,
+  liveStreamLabel,
+  useLiveStreamStatus,
+} from "@/modules/live-compliance";
+import { OrgPulseCard } from "../components/org-pulse-card";
+import {
+  BriefCard,
+  EvidenceStreamPanel,
+  ExpiryForecastPanel,
+  NeedsHumanCard,
+} from "../components/live-panels";
+import { AuditScheduleList, RiskHeatMapPanel } from "../components/risk-audit-panels";
+import { StandardsProgress } from "../components/standards-progress";
+import { SegmentBar } from "../components/living-visuals";
+import "../components/living-dashboard.css";
 
+
+/** "just now", "40s ago", "12m ago"; ticks on its own. */
+function LivePill({ updatedAt }: { updatedAt: number }) {
+  const status = useLiveStreamStatus();
+  const connected = status === "live";
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.round((now - updatedAt) / 1000));
+  const ago =
+    seconds < 5
+      ? "just now"
+      : seconds < 60
+        ? `${seconds}s ago`
+        : seconds < 3600
+          ? `${Math.floor(seconds / 60)}m ago`
+          : `${Math.floor(seconds / 3600)}h ago`;
   return (
-    <section
-      className={cn(
-        "relative overflow-hidden rounded-lg border border-border bg-surface shadow-sm ring-1 ring-border-subtle",
-        "col-span-12 lg:col-span-5"
-      )}
-      aria-label="Organisational pulse"
-    >
-      <div
-        className={cn(
-          "pointer-events-none absolute inset-0 bg-gradient-to-br opacity-90",
-          ringClass
-        )}
-        aria-hidden
-      />
-      <div className="relative flex h-full flex-col justify-between gap-5 p-5 sm:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
-            <p className="text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-              Organisational pulse
-            </p>
-            <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[1.75rem]">
-              {state ?? "—"}
-            </h2>
-            <p className="max-w-sm text-[0.8125rem] leading-relaxed text-muted-foreground">
-              Live posture derived from Dashboard and Stats. Treat this as the
-              primary signal before drilling into module panels.
-            </p>
-          </div>
-          <span
-            className={cn(
-              "inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-surface/80",
-              tone === "destructive" || tone === "warning"
-                ? "text-warning-foreground"
-                : "text-foreground"
-            )}
-            aria-hidden
-          >
-            {tone === "destructive" || tone === "warning" ? (
-              <AlertTriangle className="size-5" />
-            ) : (
-              <Shield className="size-5" />
-            )}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-end gap-6">
-          <div>
-            <p className="text-[0.6875rem] uppercase tracking-[0.06em] text-muted-foreground">
-              Confidence
-            </p>
-            <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-foreground">
-              {confidence != null ? `${formatInteger(confidence)}%` : "—"}
-            </p>
-          </div>
-          <div className="min-w-0 flex-1 border-l border-border-subtle pl-5">
-            <p className="text-[0.6875rem] uppercase tracking-[0.06em] text-muted-foreground">
-              Critical area
-            </p>
-            {isCriticalLoading && criticalArea == null ? (
-              <p className="mt-1 text-sm text-muted-foreground">Loading…</p>
-            ) : (
-              <p className="mt-1 truncate text-base font-medium text-foreground">
-                {criticalArea && criticalArea !== "No Critical Area"
-                  ? criticalArea
-                  : "None flagged"}
-              </p>
-            )}
-            {state ? (
-              <div className="mt-2">
-                <StatusBadge tone={tone}>State: {state}</StatusBadge>
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </div>
-    </section>
+    <span className="ld-pill">
+      <span className={connected ? "ld-live-dot" : "ld-live-dot is-idle"} aria-hidden />
+      {liveStreamLabel(status)}
+      {updatedAt ? (
+        <span className="text-muted-foreground">
+          · figures <b className="font-semibold tabular-nums text-foreground">{ago}</b>
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -149,13 +95,12 @@ function OrgPulseHero({
  * Organisation Live Dashboard Phase 1.
  * Primary: GET /dashboard/organisation
  * Panels: independent GET /stats/* queries
- * Layout: corporate bento with visual hierarchy + Recharts.
+ * Look: living-dashboard.css, scoped to this page.
  */
 export function OrganisationDashboardPage() {
   const dashboardQuery = useOrganisationDashboardQuery();
   const globalStatsQuery = useGlobalStatsQuery();
   const maturityQuery = useDigitalMaturityStatsQuery();
-  const complianceQuery = useComplianceStatsQuery();
   const auditStatsQuery = useAuditStatsQuery();
   const riskStatsQuery = useRiskStatsQuery(12);
   const incidentStatsQuery = useIncidentStatsQuery();
@@ -164,6 +109,19 @@ export function OrganisationDashboardPage() {
   const cipStatsQuery = useCipStatsQuery();
   const crmStatsQuery = useCrmStatsQuery();
   const refresh = useRefreshOrganisationDashboard();
+  const pastDay = useTimeMachineStore((s) => s.day);
+  const futureDay = useTimeMachineStore((s) => s.future);
+  const otherDay = pastDay ?? futureDay;
+  // Unit tests render this page without the live compliance API.
+  const inApp = import.meta.env.MODE !== "test";
+  const liveEnabled = useLiveComplianceEnabled() && inApp;
+  // The brief is today's, so a past date's rating comes before it.
+  const brief = liveEnabled ? (
+    <div className="grid grid-cols-12 gap-4">
+      <BriefCard />
+      <NeedsHumanCard />
+    </div>
+  ) : null;
 
   const accurateAs =
     dashboardQuery.data?.accurateAs ?? globalStatsQuery.data?.accurateAs;
@@ -178,7 +136,6 @@ export function OrganisationDashboardPage() {
     dashboardQuery.isFetching ||
     globalStatsQuery.isFetching ||
     maturityQuery.isFetching ||
-    complianceQuery.isFetching ||
     auditStatsQuery.isFetching ||
     riskStatsQuery.isFetching ||
     incidentStatsQuery.isFetching ||
@@ -188,14 +145,18 @@ export function OrganisationDashboardPage() {
     crmStatsQuery.isFetching;
 
   return (
-    <div className="space-y-6">
+    <div className="live-dash space-y-4">
       <PageHeader
+        className="border-0 pb-1 [&_h1]:text-[1.875rem] [&_h1]:font-bold [&_h1]:leading-tight [&_h1]:tracking-tight"
         title="Organisation Live Dashboard"
         description="Operational command view for the current organisation."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {inApp ? (
+              <LivePill updatedAt={dashboardQuery.dataUpdatedAt} />
+            ) : null}
             {accurateAs ? (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 py-1 text-[0.75rem] text-muted-foreground">
+              <span className="ld-pill text-muted-foreground">
                 <Activity className="size-3.5" aria-hidden />
                 Accurate as {formatAccurateAs(accurateAs)}
               </span>
@@ -203,7 +164,7 @@ export function OrganisationDashboardPage() {
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              className="h-[2.2rem] rounded-full px-4"
               disabled={isRefreshing}
               onClick={() => {
                 void refresh();
@@ -219,6 +180,10 @@ export function OrganisationDashboardPage() {
         }
       />
 
+      <PastBanner />
+
+      {otherDay ? null : brief}
+
       {dashboardQuery.isError ? (
         <p className="ims-alert ims-alert-error" role="alert">
           {isApiClientError(dashboardQuery.error)
@@ -229,16 +194,16 @@ export function OrganisationDashboardPage() {
 
       {dashboardQuery.isLoading ? (
         <div
-          className="grid grid-cols-12 gap-3"
+          className="grid grid-cols-12 gap-4"
           aria-busy="true"
           aria-label="Loading summary cards"
         >
-          <div className="col-span-12 h-44 animate-pulse rounded-lg border border-border bg-surface-muted lg:col-span-5" />
-          <div className="col-span-12 h-44 animate-pulse rounded-lg border border-border bg-surface-muted lg:col-span-7" />
+          <div className="col-span-12 h-44 animate-pulse rounded-xl border border-border bg-surface-muted lg:col-span-5" />
+          <div className="col-span-12 h-44 animate-pulse rounded-xl border border-border bg-surface-muted lg:col-span-7" />
           {Array.from({ length: 6 }).map((_, index) => (
             <div
               key={index}
-              className="col-span-6 h-[5.5rem] animate-pulse rounded-lg border border-border bg-surface-muted sm:col-span-4 lg:col-span-2"
+              className="col-span-6 h-[5.5rem] animate-pulse rounded-xl border border-border bg-surface-muted sm:col-span-4 lg:col-span-2"
             />
           ))}
         </div>
@@ -246,10 +211,18 @@ export function OrganisationDashboardPage() {
 
       {dashboardQuery.isSuccess ? (
         <>
-          <div className="grid grid-cols-12 gap-3">
-            <RelyableRatingPanel />
+          <div className="grid grid-cols-12 gap-4">
+            <RelyableRatingPanel asOf={pastDay} forecastFor={futureDay} />
+            {otherDay ? (
+              <p className="col-span-12 flex items-center gap-4 text-[0.75rem] font-medium text-muted-foreground after:h-px after:flex-1 after:bg-border">
+                Live figures, as of today
+              </p>
+            ) : null}
+            <AllClearMilestone />
+            {otherDay && brief ? <div className="col-span-12">{brief}</div> : null}
 
-            <OrgPulseHero
+            <OrgPulseCard
+              dashboard={dashboardQuery.data}
               state={organisationalState}
               confidence={confidence}
               criticalArea={criticalArea}
@@ -259,19 +232,17 @@ export function OrganisationDashboardPage() {
             />
 
             <div
-              className="col-span-12 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:col-span-7"
+              className="col-span-12 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:col-span-6"
               role="group"
               aria-label="Organisation summary"
             >
               <DashboardKpiCard
-                emphasis="featured"
                 label="Open tasks"
                 value={formatInteger(dashboardQuery.data.counts.openTasks)}
                 hint="Action queue"
                 href="/tasks"
               />
               <DashboardKpiCard
-                emphasis="featured"
                 label="Risks"
                 value={formatInteger(
                   dashboardQuery.data.modules.risks?.total ?? 0
@@ -284,20 +255,17 @@ export function OrganisationDashboardPage() {
                 href="/risks"
               />
               <DashboardKpiCard
-                emphasis="featured"
                 label="Staff"
                 value={formatInteger(dashboardQuery.data.counts.staff)}
                 hint={`${formatInteger(dashboardQuery.data.counts.remoteStaff)} remote`}
                 href="/users"
               />
               <DashboardKpiCard
-                emphasis="muted"
                 label="Business units"
                 value={formatInteger(dashboardQuery.data.counts.businessUnits)}
                 href="/functional-units"
               />
               <DashboardKpiCard
-                emphasis="muted"
                 label="Compliance bodies"
                 value={formatInteger(
                   dashboardQuery.data.counts.complianceBodies
@@ -305,7 +273,6 @@ export function OrganisationDashboardPage() {
                 href="/functional-units"
               />
               <DashboardKpiCard
-                emphasis="muted"
                 label="Premises"
                 value={formatInteger(dashboardQuery.data.counts.premises)}
                 href="/business-premises"
@@ -330,15 +297,110 @@ export function OrganisationDashboardPage() {
         </>
       ) : null}
 
+      <StandardsProgress liveEnabled={liveEnabled} />
+
+      {inApp ? <RecentActivityCard /> : null}
+
+      {/* Risks, incidents, audits */}
+      <div className="grid grid-cols-12 gap-4">
+        <div className="col-span-12 xl:col-span-4">
+          {inApp ? <RiskHeatMapPanel /> : null}
+        </div>
+
+        <div className="col-span-12 md:col-span-6 xl:col-span-4">
+          <DashboardPanel
+            title="Incidents by business function"
+            href="/incidents"
+            hrefLabel="Incidents"
+            isLoading={incidentStatsQuery.isLoading}
+            isError={incidentStatsQuery.isError}
+            error={incidentStatsQuery.error}
+          >
+            {incidentStatsQuery.data ? (
+              incidentStatsQuery.data.byBusinessFunction.length === 0 ? (
+                <DashboardEmptyState
+                  title="No incident data"
+                  description="No business unit incident data available."
+                />
+              ) : (
+                <DashboardPairedColumns
+                  ariaLabel="Incidents raised and resolved by business unit"
+                  firstLabel="Raised"
+                  secondLabel="Resolved"
+                  items={incidentStatsQuery.data.byBusinessFunction.map(
+                    (row) => ({
+                      label: row.name,
+                      first: row.total,
+                      second: row.resolved,
+                    })
+                  )}
+                />
+              )
+            ) : null}
+          </DashboardPanel>
+        </div>
+
+        <div className="col-span-12 md:col-span-6 xl:col-span-4">
+          <DashboardPanel
+            title="Audits"
+            description={
+              auditStatsQuery.data
+                ? `${formatInteger(auditStatsQuery.data.total)} in total, earliest first.`
+                : undefined
+            }
+            href="/audits/internal"
+            hrefLabel="Audits"
+            isLoading={auditStatsQuery.isLoading}
+            isError={auditStatsQuery.isError}
+            error={auditStatsQuery.error}
+          >
+            {auditStatsQuery.data ? (
+              <div className="space-y-3">
+                <SegmentBar
+                  ariaLabel="Audit schedule mix"
+                  segments={[
+                    {
+                      label: "Completed",
+                      value: auditStatsQuery.data.completed,
+                      color: "var(--ld-c2)",
+                    },
+                    {
+                      label: "Scheduled",
+                      value: auditStatsQuery.data.scheduled,
+                      color: "var(--ld-c1)",
+                    },
+                  ]}
+                />
+                {inApp ? <AuditScheduleList /> : null}
+                <div className="border-t border-border-subtle pt-3">
+                  <p className="mb-2 text-[0.75rem] font-medium text-muted-foreground">
+                    Non-conformities by unit
+                  </p>
+                  <DashboardBarList
+                    ariaLabel="Non-conformities by business unit"
+                    emptyTitle="No non-conformity data available."
+                    items={auditStatsQuery.data.nonConformitiesByBusinessUnit.map(
+                      (row) => ({
+                        label: row.name,
+                        value: row.count,
+                      })
+                    )}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </DashboardPanel>
+        </div>
+      </div>
+
       {/* Todo list — actionable queue */}
-      <div className="grid grid-cols-12 gap-3">
+      <div className="grid grid-cols-12 gap-4">
         <div className="col-span-12 lg:col-span-8">
           <DashboardPanel
             title="To-Do List"
             description="Incomplete tasks across the organisation. Complete them here or within the full Tasks module."
             href="/tasks"
             hrefLabel="Open Tasks"
-            emphasis="featured"
           >
             <DashboardTodoList />
           </DashboardPanel>
@@ -352,7 +414,6 @@ export function OrganisationDashboardPage() {
             isLoading={globalStatsQuery.isLoading}
             isError={globalStatsQuery.isError}
             error={globalStatsQuery.error}
-            emphasis="featured"
           >
             {globalStatsQuery.data ? (
               <ul
@@ -385,7 +446,7 @@ export function OrganisationDashboardPage() {
       </div>
 
       {/* Bento — primary analytics (risk) */}
-      <div className="grid grid-cols-12 gap-3">
+      <div className="grid grid-cols-12 gap-4">
         <div className="col-span-12 lg:col-span-7">
           <DashboardPanel
             title="Risk trends"
@@ -395,14 +456,13 @@ export function OrganisationDashboardPage() {
             isLoading={riskStatsQuery.isLoading}
             isError={riskStatsQuery.isError}
             error={riskStatsQuery.error}
-            emphasis="featured"
           >
             {riskStatsQuery.data ? (
               <DashboardSeriesChart
                 months={riskStatsQuery.data.byType.months}
                 series={riskStatsQuery.data.byType.series}
                 ariaLabel="Risk counts by type per month"
-                height={268}
+                height={390}
               />
             ) : null}
           </DashboardPanel>
@@ -417,7 +477,6 @@ export function OrganisationDashboardPage() {
             isLoading={riskStatsQuery.isLoading}
             isError={riskStatsQuery.isError}
             error={riskStatsQuery.error}
-            emphasis="featured"
           >
             {riskStatsQuery.data ? (
               <div className="space-y-4">
@@ -448,91 +507,15 @@ export function OrganisationDashboardPage() {
         </div>
       </div>
 
-      {/* Bento — operational secondary */}
-      <div className="grid grid-cols-12 gap-3">
-        <div className="col-span-12 md:col-span-6">
-          <DashboardPanel
-            title="Incidents by business function"
-            href="/incidents"
-            hrefLabel="Incidents"
-            isLoading={incidentStatsQuery.isLoading}
-            isError={incidentStatsQuery.isError}
-            error={incidentStatsQuery.error}
-          >
-            {incidentStatsQuery.data ? (
-              incidentStatsQuery.data.byBusinessFunction.length === 0 ? (
-                <DashboardEmptyState
-                  title="No incident data"
-                  description="No business unit incident data available."
-                />
-              ) : (
-                <DashboardCategoryBarChart
-                  ariaLabel="Incidents by business unit"
-                  emptyTitle="No incident data"
-                  items={incidentStatsQuery.data.byBusinessFunction.map(
-                    (row) => ({
-                      label: row.name,
-                      value: row.total,
-                      hint: `${formatInteger(row.resolved)} resolved`,
-                    })
-                  )}
-                />
-              )
-            ) : null}
-          </DashboardPanel>
+      {inApp ? (
+        <div className={liveEnabled ? "grid gap-4 lg:grid-cols-2" : "grid"}>
+          <ExpiryForecastPanel />
+          {liveEnabled ? <EvidenceStreamPanel /> : null}
         </div>
-
-        <div className="col-span-12 md:col-span-6">
-          <DashboardPanel
-            title="Audits"
-            description="Audit Schedule."
-            href="/audits/internal"
-            hrefLabel="Audits"
-            isLoading={auditStatsQuery.isLoading}
-            isError={auditStatsQuery.isError}
-            error={auditStatsQuery.error}
-          >
-            {auditStatsQuery.data ? (
-              <div className="space-y-3">
-                <DashboardDonutChart
-                  ariaLabel="Audit schedule mix"
-                  centerLabel="total"
-                  centerValue={formatInteger(auditStatsQuery.data.total)}
-                  height={168}
-                  slices={[
-                    {
-                      label: "Scheduled",
-                      value: auditStatsQuery.data.scheduled,
-                    },
-                    {
-                      label: "Completed",
-                      value: auditStatsQuery.data.completed,
-                    },
-                  ]}
-                />
-                <div className="border-t border-border-subtle pt-3">
-                  <p className="mb-2 text-[0.75rem] font-medium text-muted-foreground">
-                    Non-conformities by unit
-                  </p>
-                  <DashboardBarList
-                    ariaLabel="Non-conformities by business unit"
-                    emptyTitle="No non-conformity data available."
-                    items={auditStatsQuery.data.nonConformitiesByBusinessUnit.map(
-                      (row) => ({
-                        label: row.name,
-                        value: row.count,
-                      })
-                    )}
-                  />
-                </div>
-              </div>
-            ) : null}
-          </DashboardPanel>
-        </div>
-      </div>
+      ) : null}
 
       {/* Bento — module snapshot strip + CIP / suppliers */}
-      <div className="grid grid-cols-12 gap-3">
+      <div className="grid grid-cols-12 gap-4">
         <div className="col-span-12 lg:col-span-4">
           <DashboardPanel
             title="Module snapshot"
@@ -637,25 +620,25 @@ export function OrganisationDashboardPage() {
             {supplierStatsQuery.data ? (
               <div className="space-y-3 text-sm">
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-md border border-border-subtle bg-surface-muted/25 px-3 py-3">
-                    <p className="text-[0.6875rem] text-muted-foreground">
+                  <div className="rounded-lg border border-border-subtle bg-surface-muted/60 p-4">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       Procurement value
                     </p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums">
+                    <p className="ld-value mt-1 !text-2xl">
                       {formatCurrency(supplierStatsQuery.data.procurementValue)}
                     </p>
                   </div>
-                  <div className="rounded-md border border-border-subtle bg-surface-muted/25 px-3 py-3">
-                    <p className="text-[0.6875rem] text-muted-foreground">
+                  <div className="rounded-lg border border-border-subtle bg-surface-muted/60 p-4">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       Compliance
                     </p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums">
+                    <p className="ld-value mt-1 !text-2xl">
                       {formatInteger(
                         supplierStatsQuery.data.supplierCompliance.percentage
                       )}
                       %
                     </p>
-                    <p className="text-[0.6875rem] text-muted-foreground">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       Risk level:{" "}
                       {supplierStatsQuery.data.supplierCompliance.riskLevel}
                     </p>
@@ -684,9 +667,9 @@ export function OrganisationDashboardPage() {
         </div>
       </div>
 
-      {/* Bento — commercial + assets */}
-      <div className="grid grid-cols-12 gap-3">
-        <div className="col-span-12 lg:col-span-5">
+      {/* Assets, commercial */}
+      <div className="grid grid-cols-12 gap-4">
+        <div className="col-span-12 flex flex-col gap-4 lg:col-span-5">
           <DashboardPanel
             title="Inventory"
             href="/assets/hardware"
@@ -723,19 +706,19 @@ export function OrganisationDashboardPage() {
             {crmStatsQuery.data ? (
               <div className="space-y-4 text-sm">
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-md border border-border-subtle bg-surface-muted/25 px-3 py-3">
-                    <p className="text-[0.6875rem] text-muted-foreground">
+                  <div className="rounded-lg border border-border-subtle bg-surface-muted/60 p-4">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       Total contract value
                     </p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums">
+                    <p className="ld-value mt-1 !text-2xl">
                       {formatCurrency(crmStatsQuery.data.totalContractValue)}
                     </p>
                   </div>
-                  <div className="rounded-md border border-border-subtle bg-surface-muted/25 px-3 py-3">
-                    <p className="text-[0.6875rem] text-muted-foreground">
+                  <div className="rounded-lg border border-border-subtle bg-surface-muted/60 p-4">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       Average
                     </p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums">
+                    <p className="ld-value mt-1 !text-2xl">
                       {formatCurrency(crmStatsQuery.data.averageContractValue)}
                     </p>
                   </div>
@@ -763,6 +746,7 @@ export function OrganisationDashboardPage() {
                   ) : (
                     <DashboardSeriesChart
                       ariaLabel="Invoice amounts by month"
+                      valueFormat="currency"
                       height={160}
                       months={crmStatsQuery.data.invoicesByMonth.map(
                         (row) => row.label
@@ -781,9 +765,9 @@ export function OrganisationDashboardPage() {
         </div>
       </div>
 
-      {/* Bento — maturity + compliance (lower priority) */}
-      <div className="grid grid-cols-12 gap-3">
-        <div className="col-span-12 lg:col-span-7">
+      {/* Digital maturity */}
+      <div className="grid grid-cols-12 gap-4">
+        <div className="col-span-12">
           <DashboardPanel
             title="Digital maturity"
             description="Organisation score across seven core modules, with utilisation by internal business unit."
@@ -795,47 +779,6 @@ export function OrganisationDashboardPage() {
           >
             {maturityQuery.data ? (
               <DigitalMaturityPanelContent data={maturityQuery.data} />
-            ) : null}
-          </DashboardPanel>
-        </div>
-
-        <div className="col-span-12 lg:col-span-5">
-          <DashboardPanel
-            title="Compliance"
-            description="Framework completion percentages."
-            isLoading={complianceQuery.isLoading}
-            isError={complianceQuery.isError}
-            error={complianceQuery.error}
-            emphasis="compact"
-          >
-            {complianceQuery.data?.unavailable ? (
-              <DashboardUnavailableState
-                title="Compliance statistics unavailable"
-                description="Compliance overview could not be loaded for this organisation."
-              />
-            ) : complianceQuery.data ? (
-              complianceQuery.data.frameworks.length === 0 ? (
-                <DashboardEmptyState
-                  title="No compliance frameworks"
-                  description="Activate a licensed toolkit from Compliance to track progress."
-                />
-              ) : (
-                <div className="space-y-3">
-                  <DashboardBarList
-                    ariaLabel="Compliance completion by framework"
-                    items={complianceQuery.data.frameworks.map((row) => ({
-                      label: row.name,
-                      value: row.totalPercentage,
-                    }))}
-                  />
-                  <Link
-                    to="/compliance"
-                    className="inline-flex text-xs font-medium text-primary hover:underline"
-                  >
-                    Open Compliance
-                  </Link>
-                </div>
-              )
             ) : null}
           </DashboardPanel>
         </div>

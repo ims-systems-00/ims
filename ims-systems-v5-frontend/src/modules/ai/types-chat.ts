@@ -31,15 +31,85 @@ export type AiChatPageContext = {
   selectedIds?: Array<{ module: string; id: string }>;
 };
 
+/** Where in a file a citation points (document passages only). */
+export type AiCitationLocation = {
+  kind: "document" | "attachment";
+  version?: number | null;
+  section?: string | null;
+  page?: number | null;
+  /** Attachments: the record the file is attached to, e.g. "Risk RK-004". */
+  parentLabel?: string | null;
+  fileName?: string | null;
+};
+
 export type AiChatCitation = {
   module: string;
   id: string;
   reference: string | null;
   title: string;
   href: string;
+  cite?: AiCitationLocation | null;
 };
 
-export type AiChatProposalAction = "create_task" | "create_ofi";
+export type AiChatProposalAction =
+  | "create_task"
+  | "create_ofi"
+  | "mark_documents_reviewed"
+  /** Risk / incident draft: opens the app's own form prefilled. */
+  | "register_draft";
+
+export type AliceRegisterDraftKind =
+  | "raise_risk"
+  | "report_incident"
+  | "update_risk"
+  | "update_incident"
+  | "escalate"
+  | "corrective_tasks";
+
+/** One risk or incident draft from ALICE (backend registers/proposals.ts). */
+export type AliceRegisterDraft = {
+  kind: AliceRegisterDraftKind;
+  module: "risks" | "incidents";
+  record?: { id: string; reference: string; title: string; updatedAt: string | null; href: string };
+  /** API-shaped values to prefill the form. */
+  fields: Record<string, unknown>;
+  /** Display names for ids in fields. */
+  labels: Record<string, string>;
+  changes: Array<{ field: string; label: string; before: string | null; after: string }>;
+  reason?: string;
+  warnings: string[];
+  tasks?: Array<{ name: string; description?: string; assigneeId?: string; assigneeName?: string; dueDate: string }>;
+};
+
+/** One document in a mark_documents_reviewed proposal (exact ids, bound to the click). */
+export type AiReviewProposalDocument = {
+  documentId: string;
+  repositoryId: string;
+  reference: string | null;
+  title: string;
+  currentReviewDate: string | null;
+  href: string;
+};
+
+/** What ALICE can do with one document's file. */
+export type AiDocumentKnowledgeStatus = {
+  enabled: boolean;
+  status: "pending" | "indexed" | "scan_unreadable" | "unsupported" | "too_large" | "empty" | "failed";
+  label: string;
+  reason: string | null;
+  pages: number | null;
+  indexedAt: string | null;
+};
+
+/** Organisation-level document reading status (admin card). */
+export type AiOrganisationKnowledgeStatus = {
+  available: boolean;
+  disabled: boolean;
+  lastReconciledAt: string | null;
+  documents: Partial<Record<AiDocumentKnowledgeStatus["status"], number>>;
+  attachments: Partial<Record<AiDocumentKnowledgeStatus["status"], number>>;
+  queue: { queued: number; running: number };
+};
 
 export type AiChatProposal = {
   action: AiChatProposalAction;

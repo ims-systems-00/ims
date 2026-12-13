@@ -24,6 +24,7 @@ import { getLeaveModel } from "../../../src/modules/leaves/repositories/leave.mo
 import { getDocumentRepositoryModel } from "../../../src/modules/document-management/repositories/document-repository.model";
 import { getDocumentTreeModel } from "../../../src/modules/document-management/repositories/document-tree.model";
 import { getDocumentSignatureModel } from "../../../src/modules/document-management/repositories/document-signature.model";
+import { recomputeDocumentConformance } from "../../../src/modules/document-management/lib/recompute-conformance";
 import { getDocumentReviewReminderModel } from "../../../src/modules/document-management/repositories/document-review-reminder.model";
 import type { EntityStat, MigrateContext, TenantHandle, WaveReport } from "../types";
 import { emptyEntityStat } from "../report";
@@ -229,6 +230,19 @@ export async function runWave3(
     entities.push(stat);
     notes.push(
       `checkpoint ${job.v4}: v4=${stat.v4Count} migrated=${stat.migrated} skipped=${stat.skipped} failed=${stat.failed}`
+    );
+  }
+
+  // V4's stored conformance assumes every V4 signature arrived. Signatures
+  // that failed to import would leave "100% signed" with nothing behind it,
+  // so recompute from what V5 actually holds.
+  if (!ctx.dryRun && organizationId) {
+    const { fixes } = await recomputeDocumentConformance({
+      apply: true,
+      organizationId,
+    });
+    notes.push(
+      `document conformance recomputed from V5 signatures: ${fixes.length} corrected`
     );
   }
 

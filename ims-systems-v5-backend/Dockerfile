@@ -12,8 +12,11 @@ RUN pnpm install --filter ims-systems-v5-backend... --frozen-lockfile
 
 FROM deps AS build
 COPY ims-systems-v5-backend ./ims-systems-v5-backend
-RUN pnpm --filter ims-systems-v5-backend typecheck \
-  && pnpm --filter ims-systems-v5-backend build
+# One tsc pass: `build` already fails on type errors, so a separate
+# `typecheck` only doubled the time. TypeScript 7 checks in parallel by
+# default (~3.6 GB RSS); one checker peaks at ~2.1 GB, which small prod hosts
+# can survive. Without it the kernel OOM-kills tsc (SIGKILL, no output).
+RUN pnpm --filter ims-systems-v5-backend exec tsc -p tsconfig.json --checkers 1
 
 FROM node:20-alpine AS runtime
 RUN corepack enable && corepack prepare pnpm@9.15.0 --activate

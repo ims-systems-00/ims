@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { EmptyState } from "@/shared/components/empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
 import { formatInterval } from "../lib/inventory-display";
@@ -7,13 +8,18 @@ import { InventoryDueBadge, InventoryStageBadge } from "./inventory-badges";
 import { PageLoader } from "@/shared/components/ims-loader";
 
 type InventorySchedulePanelProps = {
-  onOpenAsset: (id: string, tab?: string) => void;
+  onOpenAsset: (id: string, tab?: string, check?: string) => void;
 };
 
 export function InventorySchedulePanel({
   onOpenAsset,
 }: InventorySchedulePanelProps) {
-  const [due, setDue] = useState<"" | "over" | "soon">("");
+  const [searchParams] = useSearchParams();
+  // ?due=over|soon (e.g. from the Relyable panel) opens filtered.
+  const [due, setDue] = useState<"" | "over" | "soon">(() => {
+    const param = searchParams.get("due");
+    return param === "over" || param === "soon" ? param : "";
+  });
   const [checkType, setCheckType] = useState("");
 
   const params = useMemo(
@@ -105,7 +111,7 @@ export function InventorySchedulePanel({
               {rows.map((row) => (
                 <EntityTableRow
                   key={`${row.assetId}-${row.checkName}`}
-                  onOpen={() => onOpenAsset(row.assetId, "checks")}
+                  onOpen={() => onOpenAsset(row.assetId, "checks", row.checkName)}
                 >
                   <td>
                     <div className="font-medium">

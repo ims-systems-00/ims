@@ -5,6 +5,7 @@ import { UserDetailsSheet } from "@/modules/users";
 import { useUserQuery } from "@/modules/users/hooks/use-users";
 import { useFunctionalUnitQuery } from "@/modules/functional-units/hooks/use-functional-units";
 import { CategoryLabel } from "@/modules/tags-and-categories";
+import { useInventoryAssetQuery } from "@/modules/inventory/hooks/use-inventory";
 import { useState, type ReactNode } from "react";
 import {
   useMarkRiskReviewedMutation,
@@ -13,11 +14,28 @@ import {
 import { RiskScoreAssessment } from "./risk-score-assessment";
 import { RiskScoreBadge, RiskStatusBadge } from "./risk-badges";
 import type { Risk } from "../types";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { formatDate } from "@/shared/lib/format-date";
 
+/** Related equipment as "NE-0012 Forklift" (R7); older links name the old register. */
+function RelatedEquipment({ assetId }: { assetId?: string | null }) {
+  const query = useInventoryAssetQuery(assetId ?? undefined);
+  if (!assetId) return <>—</>;
+  if (query.isLoading) return <>…</>;
+  if (query.data) return <>{`${query.data.tag} ${query.data.name}`}</>;
+  return <span className="text-muted-foreground">Old register asset (not in Inventory)</span>;
+}
+
 /** Next review date with a one-click "Mark reviewed" (ISO 6.1). */
-function ReviewDue({ risk }: { risk: Risk }) {
+function ReviewDue({
+  risk,
+  onActionDone,
+}: {
+  risk: Risk;
+  onActionDone?: () => void;
+}) {
   const markReviewed = useMarkRiskReviewedMutation();
+  const action = useSheetAction();
   const overdue =
     risk.nextReviewDate !== null &&
     risk.nextReviewDate.slice(0, 10) < new Date().toISOString().slice(0, 10);
@@ -35,14 +53,18 @@ function ReviewDue({ risk }: { risk: Risk }) {
         size="sm"
         variant="outline"
         className="h-7"
-        disabled={markReviewed.isPending}
+        disabled={markReviewed.isPending || action.pending}
         onClick={() =>
-          markReviewed.mutate(risk.id, {
-            onSuccess: (next) =>
-              notify.success(
-                `Reviewed. Next review ${formatDate(next.nextReviewDate)}`
-              ),
-            onError: (error) => notify.fromError(error, "Unable to mark reviewed"),
+          void action.run("risk.review", {
+            save: () => markReviewed.mutateAsync(risk.id),
+            record: { ref: risk.reference, wasOverdue: overdue },
+            fromSaved: (next) => ({
+              next: next.nextReviewDate ? formatDate(next.nextReviewDate) : undefined,
+            }),
+            subtitle: risk.title,
+            close: onActionDone,
+            errorMessage: "Unable to mark reviewed",
+            stay: true,
           })
         }
       >
@@ -94,7 +116,14 @@ function BusinessUnitLabel({ id }: { id?: string }) {
   return <>{query.data?.name ?? id}</>;
 }
 
-export function RiskDetails({ risk }: { risk: Risk }) {
+export function RiskDetails({
+  risk,
+  onActionDone,
+}: {
+  risk: Risk;
+  /** Closes the panel after a one-click action (e.g. Mark reviewed). */
+  onActionDone?: () => void;
+}) {
   const [ownerSheetId, setOwnerSheetId] = useState<string | null>(null);
   const removeAttachment = useRemoveRiskAttachmentMutation(risk.id);
 
@@ -153,7 +182,7 @@ export function RiskDetails({ risk }: { risk: Risk }) {
               />
             }
           />
-          <Item label="Asset" value={risk.assetId ?? "—"} />
+          <Item label="Related equipment" value={<RelatedEquipment assetId={risk.assetId} />} />
           <Item
             label="Category"
             value={<CategoryLabel categoryId={risk.categoryId} showPrefix={false} />}
@@ -161,7 +190,7 @@ export function RiskDetails({ risk }: { risk: Risk }) {
           <Item label="Area" value={risk.area || "—"} />
           <Item
             label="Next review"
-            value={<ReviewDue risk={risk} />}
+            value={<ReviewDue risk={risk} onActionDone={onActionDone} />}
           />
           <Item label="Last reviewed" value={formatDate(risk.lastReviewedOn)} />
           <Item label="Raised" value={formatDate(risk.raisedOn)} />
@@ -175,7 +204,10 @@ export function RiskDetails({ risk }: { risk: Risk }) {
         </dl>
       </section>
 
-      <section className="space-y-3">
+      <section
+        className="space-y-3 rounded-md"
+        data-celebrate-id={`risk-assessment:${risk.id}`}
+      >
         <h3 className="ims-text-section border-b border-border-subtle pb-2">
           Assessment
         </h3>

@@ -8,6 +8,7 @@
  * Go Live activates customer status, licence pools, and system dates.
  */
 
+import { durableLogoSrc } from "../lib/logo-url";
 import {
   DEV_STUB_ORGANIZATION_ID,
   type Authorizer,
@@ -36,6 +37,7 @@ import {
   nl2br,
   renderEmail,
   resolveOrganisationEmailBranding,
+  type EmailBranding,
 } from "../../../infrastructure/email/templates";
 import {
   ORGANISATION_RESOURCE,
@@ -56,6 +58,7 @@ import {
   type UpdateOrganisationEmailBrandingInput,
   type UpdateOrganisationLogoInput,
   type UpdateOrganisationProfileInput,
+  isMembershipAccessExpired,
 } from "../types";
 
 function requireIdentity(identity: SecurityIdentity | null | undefined): {
@@ -85,6 +88,11 @@ export type OrganisationServiceDeps = {
   /** Optional — Compose Mail to org members. */
   composeMailEmail?: OrganisationComposeMailEmailPort;
   usersLookup?: OrganisationUsersLookupPort;
+  /**
+   * Optional: signs a fresh logo URL for Compose Mail (L32). Without it the
+   * stored logoSrc is used, minus any expiring signed URL.
+   */
+  resolveEmailBranding?: (organizationId: string) => Promise<EmailBranding>;
 };
 
 export type OrganisationService = ReturnType<typeof createOrganisationService>;
@@ -139,6 +147,11 @@ export function createOrganisationService(deps: OrganisationServiceDeps) {
     if (membership.accessStatus === "Blocked") {
       throw new ForbiddenError(
         "Your access to this organisation has been blocked"
+      );
+    }
+    if (isMembershipAccessExpired(membership.accessExpiresAt)) {
+      throw new ForbiddenError(
+        "Your access period for this organisation has ended"
       );
     }
   }
@@ -490,7 +503,8 @@ export function createOrganisationService(deps: OrganisationServiceDeps) {
         .map((option) => ({ option, org: byId.get(option.organizationId) }))
         .filter(
           (row): row is { option: (typeof options)[number]; org: Organisation } =>
-            row.org !== undefined
+            row.org !== undefined &&
+            (!row.org.status || row.org.status === "Running")
         );
       const defaultId =
         ordered.find((row) => row.option.isDefault)?.org.id ??
@@ -766,7 +780,8 @@ export function createOrganisationService(deps: OrganisationServiceDeps) {
 
       const updated = await organisations.updateLogo(
         authed.organizationId,
-        input.logoSrc ?? null,
+        // L32: never persist an expiring signed URL; logoStorage re-signs.
+        durableLogoSrc(input.logoSrc),
         input.logoStorage ?? null
       );
       if (!updated) {
@@ -828,7 +843,7 @@ export function createOrganisationService(deps: OrganisationServiceDeps) {
       const branding = input.enabled
         ? resolveOrganisationEmailBranding({
             name: org.name,
-            logoSrc: input.logoUrl?.trim() || org.logoSrc,
+            logoSrc: input.logoUrl?.trim() || durableLogoSrc(org.logoSrc),
             emailBranding: {
               enabled: true,
               themeId: input.themeId ?? "custom",
@@ -998,11 +1013,13 @@ export function createOrganisationService(deps: OrganisationServiceDeps) {
         throw new NotFoundError("Organisation not found");
       }
 
-      const branding = resolveOrganisationEmailBranding({
-        name: org.name,
-        logoSrc: org.logoSrc,
-        emailBranding: org.emailBranding,
-      });
+      const branding = deps.resolveEmailBranding
+        ? await deps.resolveEmailBranding(org.id)
+        : resolveOrganisationEmailBranding({
+            name: org.name,
+            logoSrc: durableLogoSrc(org.logoSrc),
+            emailBranding: org.emailBranding,
+          });
       const bodyHtml = `<p style="margin:0;font-size:15px;line-height:1.65;color:#334155;">${nl2br(
         escapeHtml(input.body)
       )}</p>`;

@@ -1,17 +1,12 @@
-import { useUserQuery } from "@/modules/users/hooks/use-users";
+import { UserLabel } from "@/modules/users";
 import { OfiStatusBadge } from "./ofi-badges";
 import type { Ofi } from "../types";
 import { formatDateTime } from "@/shared/lib/format-date";
+import { LifecycleStepDot } from "@/shared/celebrate";
 
 type OfiLifecyclePanelProps = {
   ofi: Ofi;
 };
-
-function ActorLabel({ userId }: { userId?: string | null }) {
-  const query = useUserQuery(userId ?? undefined, Boolean(userId));
-  if (!userId) return <span className="text-muted-foreground">—</span>;
-  return <>{query.data?.user.name ?? userId.slice(0, 8)}</>;
-}
 
 type LifecycleStep = {
   id: string;
@@ -67,14 +62,7 @@ export function OfiLifecyclePanel({ ofi }: OfiLifecyclePanelProps) {
       <ol className="relative space-y-0 border-l border-border-subtle pl-4">
         {steps.map((step) => (
           <li key={step.id} className="relative pb-5 last:pb-0">
-            <span
-              className={
-                step.done
-                  ? "absolute -left-[1.3rem] top-1 size-2.5 rounded-full bg-foreground"
-                  : "absolute -left-[1.3rem] top-1 size-2.5 rounded-full border border-border bg-surface"
-              }
-              aria-hidden
-            />
+            <LifecycleStepDot done={step.done} />
             <div className="space-y-1">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                 <p
@@ -96,7 +84,7 @@ export function OfiLifecyclePanel({ ofi }: OfiLifecyclePanelProps) {
               </div>
               {step.done && step.by ? (
                 <p className="text-sm text-muted-foreground">
-                  By <ActorLabel userId={step.by} />
+                  By <UserLabel userId={step.by} emptyLabel="—" />
                 </p>
               ) : null}
             </div>

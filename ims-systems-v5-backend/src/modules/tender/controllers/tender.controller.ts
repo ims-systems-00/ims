@@ -18,6 +18,7 @@ import {
   setAnswerBodySchema,
   setPricingBodySchema,
   standaloneDraftBodySchema,
+  previewBodySchema,
   submitBodySchema,
   updateBidBodySchema,
   updateFactsBodySchema,
@@ -92,6 +93,8 @@ export type TenderController = {
   setPricing: RequestHandler;
   getGate: RequestHandler;
   getBid: RequestHandler;
+  previewSubmission: RequestHandler;
+  releaseSend: RequestHandler;
   submit: RequestHandler;
   draftQuestionnaire: RequestHandler;
   setAnswer: RequestHandler;
@@ -671,6 +674,35 @@ export function createTenderController(
     }
   };
 
+  const previewSubmission: RequestHandler = async (req, res, next) => {
+    try {
+      const { id } = parseWithSchema(idParamSchema, req.params);
+      const body = parseWithSchema(previewBodySchema, req.body ?? {});
+      sendSuccess(
+        res,
+        await service.previewSubmission(req.identity, id, body.certificateIds),
+        200,
+        req.correlationId
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const releaseSend: RequestHandler = async (req, res, next) => {
+    try {
+      const { id } = parseWithSchema(idParamSchema, req.params);
+      sendSuccess(
+        res,
+        await service.releaseSend(req.identity, id),
+        200,
+        req.correlationId
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
   const submit: RequestHandler = async (req, res, next) => {
     try {
       const { id } = parseWithSchema(idParamSchema, req.params);
@@ -868,6 +900,8 @@ export function createTenderController(
     setPricing,
     getGate,
     getBid,
+    previewSubmission,
+    releaseSend,
     submit,
     draftQuestionnaire,
     setAnswer,

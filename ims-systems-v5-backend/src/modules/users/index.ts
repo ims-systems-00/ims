@@ -54,3 +54,5 @@ export {
   SYSTEM_ACCESS_STATUSES,
   USERS_RESOURCE,
 } from "./types";
+export { createDisplayNameResolver } from "./lib/display-name-resolver";
+export type { DisplayNameResolver } from "./lib/display-name-resolver";

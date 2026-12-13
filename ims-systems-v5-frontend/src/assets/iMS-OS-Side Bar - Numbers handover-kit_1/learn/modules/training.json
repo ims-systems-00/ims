@@ -1,0 +1,70 @@
+{
+  "id": "training",
+  "title": "Training and competency",
+  "route": "/training",
+  "module": "Training",
+  "clauses": [
+    "7.2",
+    "7.3"
+  ],
+  "what": "Each role lists the competencies it needs; people inherit them. The matrix shows who holds what, and staff acknowledge policies themselves.",
+  "score": "Training carries 167 points: mandatory competencies in date and inductions. Nothing counts until roles list the competencies they need.",
+  "tabs": {
+    "Overview": "Headline figures and audit readiness.",
+    "Matrix": "People against competencies.",
+    "People": "Everyone and their roles.",
+    "Training plan": "What to book next.",
+    "Sessions": "Planned and completed sessions.",
+    "Courses": "Your course catalogue.",
+    "Roles": "Roles and the competencies they need.",
+    "Auditor pack": "Evidence export.",
+    "Settings": "Reminders and rules.",
+    "Change log": "Every change, for auditors."
+  },
+  "statuses": {
+    "Not set up": "No roles or competencies defined yet.",
+    "Fully compliant": "Holds every competency their roles need, all in date.",
+    "Due soon": "Expires within 30 days.",
+    "Expired": "Past its date; renew it.",
+    "Missing": "Required by a role, never recorded."
+  },
+  "tips": [
+    "Matrix CSV exports the whole matrix."
+  ],
+  "video": "iMS-OS-guide-training.mp4",
+  "start": {
+    "label": "Set up roles and competencies",
+    "target": "training.roles"
+  },
+  "guideSteps": [
+    {
+      "h": "What it does",
+      "body": "Each role lists the competencies it needs; people inherit them. The matrix shows who holds what, and staff acknowledge policies themselves."
+    },
+    {
+      "h": "Standards it covers",
+      "clauses": [
+        "7.2",
+        "7.3"
+      ]
+    },
+    {
+      "h": "How it scores",
+      "body": "Training carries 167 points: mandatory competencies in date and inductions. Nothing counts until roles list the competencies they need."
+    },
+    {
+      "h": "Start here",
+      "action": {
+        "label": "Set up roles and competencies",
+        "target": "training.roles"
+      }
+    }
+  ],
+  "howTo": [
+    "Open Training, then Roles. Add each role and the competencies it needs.",
+    "Go to People and give each person their role(s).",
+    "Record who holds each competency, with dates, or import them.",
+    "Plan sessions for the gaps in Training plan and Sessions.",
+    "Use Auditor pack to export evidence for clauses 7.2 and 7.3."
+  ]
+}

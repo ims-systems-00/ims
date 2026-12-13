@@ -92,13 +92,6 @@ function toDomain(doc: UserDocument): User {
   };
 }
 
-export type SoftDeletePayload = {
-  name: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-};
-
 export type UserIdentitySummary = {
   id: string;
   name: string;
@@ -169,7 +162,6 @@ export type UserRepository = {
     input: AddWorkingLocationInput
   ) => Promise<User | null>;
   removeLocation: (id: string, locationId: string) => Promise<User | null>;
-  softDelete: (id: string, payload: SoftDeletePayload) => Promise<User | null>;
   setAccessPolicies: (
     id: string,
     accessPolicies: AccessPolicyBinding[]
@@ -351,6 +343,13 @@ export function createUserRepository(): UserRepository {
               firstName: input.firstName,
               lastName: input.lastName,
               name: input.name,
+              ...(input.phone !== undefined
+                ? {
+                    phone: input.phone,
+                    // A changed number must be re-verified.
+                    phoneVerified: { status: "pending", on: null },
+                  }
+                : {}),
             },
           },
           { returnDocument: "after" }
@@ -458,32 +457,6 @@ export function createUserRepository(): UserRepository {
         .findOneAndUpdate(
           { _id: id, deletedAt: null },
           { $pull: { locations: { _id: locationId } } },
-          { returnDocument: "after" }
-        )
-        .exec();
-      return doc ? toDomain(doc) : null;
-    },
-
-    async softDelete(id, payload) {
-      const doc = await model
-        .findOneAndUpdate(
-          { _id: id, deletedAt: null },
-          {
-            $set: {
-              name: payload.name,
-              firstName: payload.firstName,
-              lastName: payload.lastName,
-              email: payload.email,
-              accessPolicies: [],
-              systemAccess: {
-                status: "Deactivated",
-                period: "Full time",
-                expires: null,
-                updatedOn: new Date(),
-              },
-              deletedAt: new Date(),
-            },
-          },
           { returnDocument: "after" }
         )
         .exec();

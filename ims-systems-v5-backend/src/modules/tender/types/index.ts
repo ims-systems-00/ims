@@ -99,6 +99,46 @@ export const TENDER_QUESTIONNAIRE_SOURCES = [
 export type TenderQuestionnaireSource =
   (typeof TENDER_QUESTIONNAIRE_SOURCES)[number];
 
+export const TENDER_OUTCOME_RESULTS = [
+  "won",
+  "lost",
+  "withdrawn",
+  "no-award",
+] as const;
+export type TenderOutcomeResult = (typeof TENDER_OUTCOME_RESULTS)[number];
+
+/** Result of a bid. Separate from `status`, which derives from questions. */
+export type TenderOutcome = {
+  result: TenderOutcomeResult;
+  /** YYYY-MM-DD */
+  date: string;
+  reason?: string;
+};
+
+export const TENDER_CERTIFICATE_KINDS = [
+  "certificate",
+  "insurance",
+  "accreditation",
+] as const;
+export type TenderCertificateKind = (typeof TENDER_CERTIFICATE_KINDS)[number];
+
+/** Relyable evidence a company certificate proves. Mirrored in the frontend. */
+export const CERTIFICATE_EVIDENCE_TYPES = [
+  "cert.iso9001",
+  "cert.iso14001",
+  "cert.iso45001",
+  "cert.ssip",
+  "cert.cyberessentials",
+  "cert.regulator",
+  "fin.insurance.el",
+  "fin.insurance.pl",
+  "fire.risk.assessment",
+  "food.hygiene",
+  "fleet.olicence",
+] as const;
+export type CertificateEvidenceType =
+  (typeof CERTIFICATE_EVIDENCE_TYPES)[number];
+
 /* ---------------- history / log / file meta ---------------- */
 
 export type TenderHistoryEntry = {
@@ -125,6 +165,8 @@ export type TenderFileMeta = {
 /* ---------------- settings & facts ---------------- */
 
 export type TenderSettings = {
+  /** v2 (N4): this organisation opted in to Tender v2. */
+  v2?: boolean;
   reviewMonths: number;
   approvers: string[];
   tone: string;
@@ -176,6 +218,16 @@ export type TenderLibraryAnswer = {
 export type TenderCertificate = {
   id: string;
   name: string;
+  /** Absent on older records: treat as "certificate". */
+  kind?: TenderCertificateKind;
+  /** What this proves for the Relyable rating. Absent: not scored. */
+  evidenceType?: CertificateEvidenceType;
+  /** Insurance only, e.g. "Employers' liability". */
+  coverType?: string;
+  coverAmount?: number | null;
+  currency?: string;
+  /** Accreditation level, e.g. "Gold". */
+  grade?: string;
   body?: string;
   number?: string;
   standard?: string;
@@ -269,6 +321,9 @@ export type TenderSourceHit = {
   id: string;
   label: string;
   score: number;
+  /** Where the record can be opened, and the day it was read. */
+  href?: string;
+  asOf?: string;
 };
 
 export type TenderQuestionMeta = {
@@ -295,6 +350,10 @@ export type TenderQuestion = {
   approvedBy?: string;
   approvedAt?: string;
   hist: TenderHistoryEntry[];
+  /** Set while the answer is the text taken from live records. */
+  live?: { answer: string; key: string } | null;
+  /** Why a person is needed. */
+  gap?: string | null;
   meta?: TenderQuestionMeta;
   docId?: string;
 };
@@ -396,6 +455,19 @@ export type TenderExportRecord = {
   format: string;
   questions: number;
   approved: number;
+  /** v2 (N4): SHA-256 of the exact file handed out, so it can be proved later. */
+  sha256?: string;
+  name?: string;
+};
+
+/** v2 (N4): the director's sign-off, recorded by the server from the session. */
+export type TenderSignOff = {
+  by: string;
+  name: string;
+  at: string;
+  /** Questionnaire version signed. */
+  rev: number;
+  note?: string;
 };
 
 /* ---------------- questionnaire / bid ---------------- */
@@ -417,6 +489,11 @@ export type TenderQuestionnaire = {
   owner: string;
   status: TenderQuestionnaireStatus | string;
   notes?: string;
+  /** Total contract value in GBP, when known. */
+  contractValue?: number | null;
+  outcome?: TenderOutcome | null;
+  /** Set only by server code that starts a bid from a public notice. */
+  sourceNoticeId?: string;
   questions: TenderQuestion[];
   documents: TenderPackDocument[];
   requirements: TenderRequirement[];
@@ -437,6 +514,14 @@ export type TenderQuestionnaire = {
     id?: string;
   };
   hist: TenderHistoryEntry[];
+  /** Version, raised on every save. Absent on a questionnaire not yet saved. */
+  rev?: number;
+  /** Present while an email is being sent. */
+  sending?: { id: string; t: string; by: string } | null;
+  /** v2 (N4): set by POST /sign-off; answers are locked while it stands. */
+  signoff?: TenderSignOff | null;
+  /** v2 (N4): gap key → task id, so a gap never gets two tasks. */
+  gapTasks?: Record<string, string>;
 };
 
 /* ---------------- library health, stats, gate ---------------- */
@@ -455,6 +540,8 @@ export type TenderLibraryHealth = {
 export type TenderStats = {
   open: number;
   dueSoon: number;
+  /** Open questionnaires due today or already past due (subset of dueSoon). */
+  dueNow: number;
   questions: number;
   approved: number;
   accepted: number;

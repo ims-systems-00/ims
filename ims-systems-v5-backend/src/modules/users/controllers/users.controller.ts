@@ -6,6 +6,7 @@ import {
   changePasswordBodySchema,
   lineManagersBodySchema,
   updateEmploymentBodySchema,
+  accessPeriodBodySchema,
   createUserBodySchema,
   expiredUsersBodySchema,
   idParamSchema,
@@ -34,11 +35,11 @@ export type UsersController = {
   updateSignature: RequestHandler;
   addLocation: RequestHandler;
   removeLocation: RequestHandler;
-  remove: RequestHandler;
   blockExpired: RequestHandler;
   assignToolkits: RequestHandler;
   setLineManagers: RequestHandler;
   updateEmployment: RequestHandler;
+  setAccessPeriod: RequestHandler;
   resendVerification: RequestHandler;
   checkOwnership: RequestHandler;
   transferOwnership: RequestHandler;
@@ -206,21 +207,6 @@ export function createUsersController(
     }
   };
 
-  const remove: RequestHandler = async (req, res, next) => {
-    try {
-      const { id } = parseWithSchema(idParamSchema, req.params);
-      await service.softDelete(req.identity, id);
-      sendSuccess(
-        res,
-        { message: "User deleted successfully" },
-        200,
-        req.correlationId
-      );
-    } catch (error) {
-      next(error);
-    }
-  };
-
   const blockExpired: RequestHandler = async (req, res, next) => {
     try {
       const body = parseWithSchema(expiredUsersBodySchema, req.body);
@@ -269,6 +255,21 @@ export function createUsersController(
       const { id } = parseWithSchema(idParamSchema, req.params);
       const body = parseWithSchema(updateEmploymentBodySchema, req.body);
       const data = await service.updateEmployment(req.identity, id, body);
+      sendSuccess(res, data, 200, req.correlationId);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  const setAccessPeriod: RequestHandler = async (req, res, next) => {
+    try {
+      const { id } = parseWithSchema(idParamSchema, req.params);
+      const body = parseWithSchema(accessPeriodBodySchema, req.body);
+      const data = await service.setAccessPeriod(
+        req.identity,
+        id,
+        body.accessExpiresAt
+      );
       sendSuccess(res, data, 200, req.correlationId);
     } catch (error) {
       next(error);
@@ -345,11 +346,11 @@ export function createUsersController(
     updateSignature,
     addLocation,
     removeLocation,
-    remove,
     blockExpired,
     assignToolkits,
     setLineManagers,
     updateEmployment,
+    setAccessPeriod,
     resendVerification,
     checkOwnership,
     transferOwnership,

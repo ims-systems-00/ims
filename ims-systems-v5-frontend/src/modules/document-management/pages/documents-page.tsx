@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/shared/layout";
+import { BinnedDocumentsPanel } from "../components/binned-documents-panel";
 import { DocumentsOverviewPanel } from "../components/documents-overview-panel";
 import { DocumentsTabs } from "../components/documents-tabs";
 import { RepositoriesPanel } from "../components/repositories-panel";
@@ -45,7 +46,12 @@ export function DocumentsPage() {
       <DocumentsTabs value={tab} onChange={setTab} />
       {tab === "overview" ? <DocumentsOverviewPanel /> : null}
       {tab === "repositories" ? <RepositoriesPanel /> : null}
-      {tab === "recycle" ? <RepositoriesPanel deleted /> : null}
+      {tab === "recycle" ? (
+        <div className="space-y-8">
+          <BinnedDocumentsPanel />
+          <RepositoriesPanel deleted />
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -42,6 +42,31 @@ export function evidenceIdempotencyKey(
   ].join("|");
 }
 
+/** True when a stored row states exactly what `input` states. */
+function sameStatement(
+  row: RelyableEvidenceDocument,
+  input: EmitEvidenceInput
+): boolean {
+  const stored = row as unknown as {
+    status: string;
+    payload?: Record<string, unknown> | null;
+    level: number;
+    validUntil?: Date | string | null;
+    observedAt: string;
+    source: string;
+  };
+  const until = (v: Date | string | null | undefined) =>
+    v == null ? null : new Date(v).toISOString();
+  return (
+    stored.source === input.source &&
+    stored.observedAt === input.observedAt &&
+    stored.status === input.status &&
+    stored.level === input.level &&
+    until(stored.validUntil) === until(input.validUntil) &&
+    hashItem(stored.payload ?? {}) === hashItem(input.payload ?? {})
+  );
+}
+
 function hashItem(payload: Record<string, unknown>): string {
   return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 }
@@ -113,13 +138,12 @@ export function createRelyableEvidenceRepository() {
         })
           .sort({ observedAt: -1, at: -1, _id: -1 })
           .lean();
-        if (
-          latest &&
-          String((latest as { _id: unknown })._id) ===
-            String((existing as { _id: unknown })._id)
-        ) {
+        // Compare what the latest row says, not which row it is: after one
+        // reaffirm the latest is a copy with a different key, and matching on
+        // ids would append another copy on every later identical emit.
+        if (latest && sameStatement(latest as RelyableEvidenceDocument, input)) {
           return {
-            item: toDomain(existing as RelyableEvidenceDocument),
+            item: toDomain(latest as RelyableEvidenceDocument),
             duplicate: true,
           };
         }

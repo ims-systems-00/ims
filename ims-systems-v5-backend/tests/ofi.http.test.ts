@@ -152,6 +152,16 @@ describe("OFI HTTP", () => {
     expect(get.status).toBe(404);
   });
 
+  it("refuses to clear the owner, and stats count unowned (L31)", async () => {
+    const created = await request(ctx!.app).post("/api/v1/ofi").send(createPayload);
+    const id = created.body.data.id as string;
+    const cleared = await request(ctx!.app).patch(`/api/v1/ofi/${id}`).send({ ownerId: null });
+    expect(cleared.status).toBe(400);
+    expect(cleared.body.error.message).toMatch(/must have an owner/);
+    const stats = await request(ctx!.app).get("/api/v1/ofi/stats");
+    expect(stats.body.data).toMatchObject({ unowned: 0, stale: 0 });
+  });
+
   it("GET /stats returns aggregates", async () => {
     await request(ctx!.app).post("/api/v1/ofi").send(createPayload);
     const stats = await request(ctx!.app).get("/api/v1/ofi/stats");

@@ -163,6 +163,31 @@ function contrastForeground(bg: string, light = "#FAFAFA", dark = "#111827") {
   return hexLuminance(bg) > 0.45 ? dark : light;
 }
 
+function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [hexLuminance(a), hexLuminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}
+
+/** Shift `color` until it reaches `ratio` against `bg` (WCAG). */
+export function ensureContrast(color: string, bg: string, ratio: number): string {
+  const target =
+    contrastRatio("#FFFFFF", bg) >= contrastRatio("#000000", bg) ? "#FFFFFF" : "#000000";
+  for (let amount = 0; amount < 1; amount += 0.05) {
+    const candidate = mixHex(color, target, amount);
+    if (contrastRatio(candidate, bg) >= ratio) return candidate;
+  }
+  return target;
+}
+
+/** Status colours for the sidebar, legible on whatever colour it has. */
+function sidebarStatusTokens(sidebar: string): Record<string, string> {
+  return {
+    "--sidebar-good": ensureContrast("#7FE0B0", sidebar, 4.5),
+    "--sidebar-warn": ensureContrast("#F0BE62", sidebar, 4.5),
+    "--sidebar-bad": ensureContrast("#F28A85", sidebar, 4.5),
+  };
+}
+
 /**
  * Map brand shades onto V5 design tokens.
  * Dark appearance also remaps page surfaces so text/icons invert with the
@@ -222,6 +247,7 @@ export function buildThemeTokensFromColors(
       "--sidebar-accent-foreground": onPrimary,
       "--sidebar-border": mixHex(background, "#FFFFFF", 0.1),
       "--sidebar-primary": primaryLight,
+      ...sidebarStatusTokens(background),
       "--info": primaryLight,
       "--info-foreground": contrastForeground(primaryLight),
     };
@@ -249,6 +275,7 @@ export function buildThemeTokensFromColors(
     "--sidebar-accent-foreground": onPrimary,
     "--sidebar-border": mixHex(primaryDark, "#000000", 0.12),
     "--sidebar-primary": primaryLight,
+    ...sidebarStatusTokens(primaryDark),
   };
 }
 
@@ -290,6 +317,9 @@ export const CUSTOM_THEME_CSS_VARS = [
   "--sidebar-accent-foreground",
   "--sidebar-border",
   "--sidebar-primary",
+  "--sidebar-good",
+  "--sidebar-warn",
+  "--sidebar-bad",
   "--info",
   "--info-foreground",
 ] as const;

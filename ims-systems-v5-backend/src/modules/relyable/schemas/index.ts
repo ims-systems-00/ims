@@ -74,6 +74,30 @@ export const emitBatchBodySchema = z.object({
   items: z.array(emitEvidenceBodySchema).min(1).max(500),
 });
 
+const daySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD")
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return (
+      !Number.isNaN(date.getTime()) &&
+      date.toISOString().slice(0, 10) === value
+    );
+  }, "Invalid date");
+
+export const dayRangeQuerySchema = z
+  .object({ from: daySchema, to: daySchema })
+  .refine((v) => v.from <= v.to, {
+    path: ["to"],
+    message: "to must be on or after from",
+  });
+
+export const forecastQuerySchema = z.object({
+  days: z.coerce.number().int().min(1).max(90).default(90),
+});
+
+export const asOfQuerySchema = z.object({ asOf: daySchema });
+
 export const listEvidenceQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(1000).optional(),
 });

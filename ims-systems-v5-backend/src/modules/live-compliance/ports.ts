@@ -89,10 +89,4 @@ export type LiveComplianceEmailPort = {
     dedupeKey: string;
     data: ComplianceAlertEmailData;
   }): Promise<void>;
-  sendDigest(input: {
-    organizationId: string;
-    to: string;
-    dedupeKey: string;
-    data: ComplianceDigestEmailData;
-  }): Promise<void>;
 };

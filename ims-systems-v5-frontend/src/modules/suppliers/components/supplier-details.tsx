@@ -4,6 +4,7 @@ import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
 import { UserDetailsSheet } from "@/modules/users";
 import { useUserQuery } from "@/modules/users/hooks/use-users";
+import { displayUserLabel } from "@/modules/users/lib/display-user";
 import { useFunctionalUnitQuery } from "@/modules/functional-units/hooks/use-functional-units";
 import {
   useAddSupplierContractFilesMutation,
@@ -44,7 +45,12 @@ function UserLabel({
 }) {
   const query = useUserQuery(userId ?? undefined, Boolean(userId));
   if (!userId) return <>—</>;
-  const name = query.data?.user.name ?? userId;
+  const name = displayUserLabel({
+    userId,
+    name: query.data?.user.name,
+    loading: query.isLoading,
+    missing: query.isError,
+  });
   const canOpen = /^[a-fA-F0-9]{24}$/.test(userId);
   if (!canOpen) return <span>{name}</span>;
   return (

@@ -1,0 +1,3 @@
+const { chromium } = require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:400,height:900}});await p.goto('file://'+process.cwd()+'/ims-os-fix-kit.html');await p.waitForTimeout(800);
+console.log(JSON.stringify(await p.evaluate(()=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();if(r.right<=401||r.width===0)return false;let a=e.parentElement;while(a&&a!==document.body){const o=getComputedStyle(a).overflowX;if(o==='auto'||o==='hidden'||o==='scroll'||o==='clip')return false;a=a.parentElement}return true}).map(e=>e.tagName+'.'+e.className+'#'+e.id+' '+Math.round(e.getBoundingClientRect().right)).slice(0,10))));await b.close()})();

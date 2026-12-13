@@ -8,6 +8,10 @@ import {
   listLiveActivity,
   runAdviceAction,
   snoozeAdvice,
+  unsnoozeAdvice,
+  listSnoozedAdvice,
+  getTopIssues,
+  verifyAdviceFix,
 } from "../api/live-compliance";
 import { isLiveStreamConnected } from "../lib/live-stream";
 import type { LiveModule, LiveStandard } from "../types";
@@ -31,7 +35,30 @@ export const liveComplianceKeys = {
   activity: (limit: number) => [...liveComplianceKeys.all, "activity", limit] as const,
   actionCentre: (scope: "mine" | "all") =>
     [...liveComplianceKeys.all, "action-centre", scope] as const,
+  topIssues: () => [...liveComplianceKeys.all, "action-centre", "top"] as const,
 };
+
+/** Action Centre v2: the top issues for the signed-in user. */
+export function useTopIssuesQuery(enabled = true) {
+  return useQuery({
+    queryKey: liveComplianceKeys.topIssues(),
+    queryFn: getTopIssues,
+    enabled,
+    refetchInterval: liveRefetchInterval,
+  });
+}
+
+/** Action Centre v2: what a guided fix changed (re-evaluates on the server). */
+export function useVerifyFixMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, clause }: { id: string; clause?: string | null }) =>
+      verifyAdviceFix(id, clause),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: liveComplianceKeys.all });
+    },
+  });
+}
 
 /** Everything the signed-in user should act on, grouped by urgency. */
 export function useActionCentreQuery(scope: "mine" | "all" = "mine", enabled = true) {
@@ -70,10 +97,11 @@ export function useAdviceQuery(module?: LiveModule, limit = 3, enabled = true) {
   });
 }
 
-export function useLiveActivityQuery(limit = 6) {
+export function useLiveActivityQuery(limit = 6, enabled = true) {
   return useQuery({
     queryKey: liveComplianceKeys.activity(limit),
     queryFn: () => listLiveActivity(limit),
+    enabled,
     refetchInterval: liveRefetchInterval,
   });
 }
@@ -89,8 +117,25 @@ async function invalidateLive(queryClient: ReturnType<typeof useQueryClient>) {
 export function useSnoozeAdviceMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { id: string; days?: number }) => snoozeAdvice(input.id, input.days),
+    mutationFn: (input: { id: string; reason: string; until: string }) =>
+      snoozeAdvice(input.id, { reason: input.reason, until: input.until }),
     onSuccess: () => invalidateLive(queryClient),
+  });
+}
+
+export function useUnsnoozeAdviceMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => unsnoozeAdvice(id),
+    onSuccess: () => invalidateLive(queryClient),
+  });
+}
+
+export function useSnoozedAdviceQuery(enabled = true) {
+  return useQuery({
+    queryKey: [...liveComplianceKeys.all, "snoozed"] as const,
+    queryFn: listSnoozedAdvice,
+    enabled,
   });
 }
 

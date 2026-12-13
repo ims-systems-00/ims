@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from "../types";
 const tenderSettingsSchema = new Schema(
   {
     organizationId: { type: String, required: true, unique: true, index: true },
+    v2: { type: Boolean, default: false },
     reviewMonths: { type: Number, default: DEFAULT_SETTINGS.reviewMonths },
     approvers: { type: [String], default: [] },
     tone: { type: String, default: DEFAULT_SETTINGS.tone },

@@ -7,6 +7,7 @@ export { createTenderModule } from "./routes/tender.routes";
 export type { TenderRouterDeps } from "./routes/tender.routes";
 export { createTenderService } from "./services/tender.service";
 export type { TenderService } from "./services/tender.service";
+export { createTenderLiveEvidenceAdapter } from "./adapters/live-evidence";
 export {
   createTenderAliceAdapter,
   createTenderEmailAdapter,

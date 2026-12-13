@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { Button } from "@/shared/components/ui/button";
 import { PageHeader } from "@/shared/layout";
 import { loadPublicEnv } from "@/shared/lib/env";
 import {
@@ -45,7 +46,8 @@ function parseBidTab(value: string | null): TenderBidTab {
 export function TenderHubPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const view = parseView(searchParams.get("view"));
-  const questionnaireId = searchParams.get("q");
+  // `bid` is what tender gap links (and older brief links) use for `q`.
+  const questionnaireId = searchParams.get("q") ?? searchParams.get("bid");
   const bidTab = parseBidTab(searchParams.get("tab"));
   const [importOpen, setImportOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -71,6 +73,7 @@ export function TenderHubPage() {
     const params = new URLSearchParams(paramsBase);
     params.set("view", next);
     params.delete("q");
+    params.delete("bid");
     params.delete("tab");
     setSearchParams(params);
   }
@@ -88,6 +91,7 @@ export function TenderHubPage() {
   function closeSheet() {
     const params = new URLSearchParams(paramsBase);
     params.delete("q");
+    params.delete("bid");
     params.delete("tab");
     setSearchParams(params);
   }
@@ -103,6 +107,11 @@ export function TenderHubPage() {
       <PageHeader
         title="Tender Autopilot"
         description="Create tenders, import questionnaires, draft answers from the library, price, gate and submit with auditor evidence."
+        actions={
+          <Button asChild variant="outline">
+            <Link to="/growth/tenders">Bids</Link>
+          </Button>
+        }
       />
 
       <div

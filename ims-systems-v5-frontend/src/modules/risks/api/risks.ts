@@ -29,6 +29,10 @@ function toQuery(params: ListRisksParams = {}): string {
   }
   if (params.raisedFrom) search.set("raisedFrom", params.raisedFrom);
   if (params.raisedTo) search.set("raisedTo", params.raisedTo);
+  if (params.sourceModuleType) {
+    search.set("sourceModuleType", params.sourceModuleType);
+  }
+  if (params.sourceModuleId) search.set("sourceModuleId", params.sourceModuleId);
   if (params.sort) search.set("sort", params.sort);
   if (params.sortDir) search.set("sortDir", params.sortDir);
   const qs = search.toString();

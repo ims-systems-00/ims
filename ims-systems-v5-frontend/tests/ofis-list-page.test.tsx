@@ -504,7 +504,7 @@ describe("OfisListPage", () => {
 
 describe("OFI navigation", () => {
   it("is listed as a top-level workspace item", () => {
-    const ofi = navigationSections[0]!.items.find((item) => item.id === "ofi");
+    const ofi = navigationSections.flatMap((section) => section.items).find((item) => item.id === "ofi");
     expect(ofi?.href).toBe("/ofi");
     expect(breadcrumbsForPath("/ofi", navigationSections)).toEqual([
       { label: "Dashboard", href: "/" },

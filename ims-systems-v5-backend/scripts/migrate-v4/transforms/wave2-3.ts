@@ -93,16 +93,72 @@ function buId(doc: Record<string, unknown>): string | undefined {
   return asId(doc.group ?? doc.businessUnitId ?? doc.groupId) ?? undefined;
 }
 
-function lifecycleFlag(raw: unknown) {
+function lifecycleFlag(raw: unknown, userIdRemap?: Map<string, string>) {
   if (!raw || typeof raw !== "object") {
     return { status: false, by: null, on: null };
   }
   const r = raw as { status?: boolean | string; by?: unknown; on?: Date };
+  // L24: the decision keeps who made it (through the user remap) and when.
+  const by = userIdRemap ? resolveUserId(r.by, userIdRemap) : asId(r.by);
   return {
     status: Boolean(r.status),
-    by: asId(r.by),
+    by: by ?? null,
     on: r.on ?? null,
   };
+}
+
+/** 1–5, or 1 when missing or out of range. */
+function scorePart(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 1 && n <= 5 ? Math.round(n) : 1;
+}
+
+/**
+ * V4 risk scores are nested per stage: score.{likelihood,consequence,total}
+ * .{initial,current}. Already-flat shapes ({likelihood, consequence|impact})
+ * are accepted too. V5 stores {likelihood, consequence, total} (L13).
+ */
+export function mapRiskScores(doc: Record<string, unknown>): {
+  initialScore: { likelihood: number; consequence: number; total: number };
+  currentScore: { likelihood: number; consequence: number; total: number };
+} {
+  const stage = (value: unknown, which: "initial" | "current"): unknown =>
+    value && typeof value === "object" ? (value as Record<string, unknown>)[which] : value;
+  const fromV4 = (which: "initial" | "current") => {
+    const score = (doc.score ?? {}) as Record<string, unknown>;
+    const likelihood = scorePart(stage(score.likelihood, which));
+    const consequence = scorePart(stage(score.consequence ?? score.impact, which));
+    return { likelihood, consequence, total: likelihood * consequence };
+  };
+  const flat = (raw: unknown) => {
+    if (!raw || typeof raw !== "object") return null;
+    const r = raw as Record<string, unknown>;
+    if (r.likelihood === undefined) return null;
+    const likelihood = scorePart(r.likelihood);
+    const consequence = scorePart(r.consequence ?? r.impact);
+    return { likelihood, consequence, total: likelihood * consequence };
+  };
+  const initialScore = flat(doc.initialScore) ?? fromV4("initial");
+  // A V4 "current" left at the default 1 x 1 while the initial was scored
+  // means it was never re-scored: carry the initial score forward.
+  const v4Current = fromV4("current");
+  const v4CurrentSet = (() => {
+    const score = (doc.score ?? {}) as Record<string, unknown>;
+    const has = (v: unknown) => Boolean(v && typeof v === "object" && (v as Record<string, unknown>).current !== undefined);
+    return has(score.likelihood) || has(score.consequence);
+  })();
+  const currentScore =
+    flat(doc.currentScore) ??
+    (v4CurrentSet && !(v4Current.likelihood === 1 && v4Current.consequence === 1)
+      ? v4Current
+      : initialScore);
+  return { initialScore, currentScore };
+}
+
+function addMonthsUtc(date: Date, months: number): Date {
+  const next = new Date(date.getTime());
+  next.setUTCMonth(next.getUTCMonth() + months);
+  return next;
 }
 
 const RISK_TYPES = new Set([
@@ -387,12 +443,22 @@ export function transformRisk(
       doc.raisedBy ?? (doc.created as { by?: unknown })?.by,
       ctx.userIdRemap
     ) ?? "migration";
-  const initial = (doc.initialScore ?? doc.score ?? {
-    likelihood: 1,
-    impact: 1,
-    total: 1,
-  }) as Record<string, unknown>;
-  const current = (doc.currentScore ?? initial) as Record<string, unknown>;
+  const { initialScore, currentScore } = mapRiskScores(doc);
+  const raisedOn =
+    (doc.raisedOn as Date) ??
+    (doc.created as { on?: Date })?.on ??
+    (doc.createdAt as Date) ??
+    new Date();
+  const reviewIntervalMonths = Number(doc.reviewIntervalMonths) || 12;
+  const lastReviewedOn = (doc.lastReviewedOn as Date | undefined) ?? null;
+  // L24: every migrated risk gets a next review date (kit nextRiskReview).
+  const nextReviewDate =
+    (doc.nextReviewDate as Date | undefined) ??
+    addMonthsUtc(new Date(lastReviewedOn ?? raisedOn), reviewIntervalMonths);
+  const text = (value: unknown) => {
+    const plain = plainTextFromV4RichText(value) || (typeof value === "string" ? value : "");
+    return plain.trim() ? plain.trim() : undefined;
+  };
 
   return {
     _id: id,
@@ -407,40 +473,24 @@ export function transformRisk(
     categoryId: asId(doc.category ?? doc.categoryId ?? doc.tagsAndCategories),
     assetId: asId(doc.asset ?? doc.assetId),
     ownerId: resolveUserId(doc.owner ?? doc.ownerId, ctx.userIdRemap),
-    initialScore: {
-      likelihood: Number(initial.likelihood ?? 1),
-      impact: Number(initial.impact ?? 1),
-      total: Number(
-        initial.total ??
-          Number(initial.likelihood ?? 1) * Number(initial.impact ?? 1)
-      ),
-    },
-    currentScore: {
-      likelihood: Number(current.likelihood ?? 1),
-      impact: Number(current.impact ?? 1),
-      total: Number(
-        current.total ??
-          Number(current.likelihood ?? 1) * Number(current.impact ?? 1)
-      ),
-    },
-    mitigationText: doc.mitigationText ? String(doc.mitigationText) : undefined,
-    mitigated: lifecycleFlag(doc.mitigated),
-    acceptanceRationale: doc.acceptanceRationale
-      ? String(doc.acceptanceRationale)
-      : undefined,
-    decisionMaker: doc.decisionMaker ? String(doc.decisionMaker) : undefined,
-    accepted: lifecycleFlag(doc.accepted),
-    escalated: lifecycleFlag(doc.escalated),
+    initialScore,
+    currentScore,
+    reviewIntervalMonths,
+    lastReviewedOn,
+    nextReviewDate,
+    // V4 names: controlsAndMitigation, acceptanceRational (sic) (L24).
+    mitigationText: text(doc.mitigationText ?? doc.controlsAndMitigation),
+    mitigated: lifecycleFlag(doc.mitigated, ctx.userIdRemap),
+    acceptanceRationale: text(doc.acceptanceRationale ?? doc.acceptanceRational),
+    decisionMaker: text(doc.decisionMaker),
+    accepted: lifecycleFlag(doc.accepted, ctx.userIdRemap),
+    escalated: lifecycleFlag(doc.escalated, ctx.userIdRemap),
     attachments: mapAttachments(doc.attachments, raisedBy),
     complianceLinks: mapComplianceLinks(doc.complianceLinks ?? doc.compliance),
     source: mapSource(doc.source),
     activity: Array.isArray(doc.activity) ? doc.activity : [],
     raisedBy,
-    raisedOn:
-      (doc.raisedOn as Date) ??
-      (doc.created as { on?: Date })?.on ??
-      (doc.createdAt as Date) ??
-      new Date(),
+    raisedOn,
     updatedBy: resolveUserId(
       doc.updatedBy ?? (doc.updated as { by?: unknown })?.by,
       ctx.userIdRemap
@@ -475,8 +525,8 @@ export function transformIncident(
     businessUnitId: buId(doc),
     categoryId: asId(doc.category ?? doc.categoryId),
     ownerId: resolveUserId(doc.owner ?? doc.ownerId, ctx.userIdRemap),
-    resolved: lifecycleFlag(doc.resolved),
-    escalated: lifecycleFlag(doc.escalated),
+    resolved: lifecycleFlag(doc.resolved, ctx.userIdRemap),
+    escalated: lifecycleFlag(doc.escalated, ctx.userIdRemap),
     attachments: mapAttachments(doc.attachments, raisedBy),
     complianceLinks: mapComplianceLinks(doc.complianceLinks ?? doc.compliance),
     source: mapSource(doc.source),
@@ -607,7 +657,7 @@ export function transformAudit(
     ofis: asIdList(doc.cips ?? doc.ofis),
     attachments: mapAttachments(doc.attachments, createdBy),
     complianceLinks: mapComplianceLinks(doc.complianceLinks ?? doc.compliance),
-    completed: lifecycleFlag(doc.completed),
+    completed: lifecycleFlag(doc.completed, ctx.userIdRemap),
     createdBy: resolveUserId(createdBy, ctx.userIdRemap) ?? createdBy,
     createdOn,
     deletedAt: null,
@@ -625,12 +675,22 @@ export function transformActivity(
     moduleType: mapModuleType(String(doc.moduleType ?? "")) ?? "tasks",
     moduleId: asId(doc.module ?? doc.moduleId) ?? "unknown",
     groupId: buId(doc),
-    assignedTo: resolveUserId(doc.assignedTo, ctx.userIdRemap),
-    message: doc.message ?? doc.activity ?? "",
-    createdBy: resolveUserId(
-      (doc.created as { by?: unknown })?.by ?? doc.createdBy,
+    // V4 keeps assignment as `assigned.{to,on}`.
+    assignedTo: resolveUserId(
+      (doc.assigned as { to?: unknown } | null)?.to ?? doc.assignedTo,
       ctx.userIdRemap
     ),
+    assignedOn: (doc.assigned as { on?: Date } | null)?.on ?? null,
+    // V5 reads `value` (V4's field); writing `message` left every row blank.
+    value: String(doc.value ?? doc.message ?? doc.activity ?? "").trim() || "(no text)",
+    isAutomated: doc.isAutomated === true,
+    iconSrc: typeof doc.iconSrc === "string" ? doc.iconSrc : null,
+    // A null creator means an automated/external event in V4.
+    createdBy:
+      resolveUserId(
+        (doc.created as { by?: unknown })?.by ?? doc.createdBy,
+        ctx.userIdRemap
+      ) ?? "system",
     createdOn:
       (doc.created as { on?: Date })?.on ??
       (doc.createdAt as Date) ??
@@ -930,20 +990,80 @@ export function transformDocumentTree(
   };
 }
 
+/**
+ * V4 `documentsignatures` → V5 DocumentSignature.
+ * V4 shape: `node`, `repository`, `user.{internalRef,externalEmail}`,
+ * `data.{name,font,jobTitle,organisation,signedCopy,signatureLocations}`.
+ * V4 kept no version/hash/signer evidence, so records are marked legacy.
+ * Throws (counted as a failed row) when the document or signer is missing:
+ * a signature that is not tied to both is not migrated.
+ */
 export function transformDocumentSignature(
   doc: Record<string, unknown>,
   organizationId: string,
   ctx: MigrateContext
 ): Record<string, unknown> {
+  const documentNodeId = asId(doc.node ?? doc.document ?? doc.documentNodeId);
+  if (!documentNodeId) {
+    throw new Error("signature has no document (v4 `node` is empty)");
+  }
+  const v4User = (doc.user ?? {}) as {
+    internalRef?: unknown;
+    externalEmail?: unknown;
+  };
+  const data = (doc.data ?? {}) as Record<string, unknown>;
+  const userId = resolveUserId(v4User.internalRef, ctx.userIdRemap);
+  const externalEmail = String(v4User.externalEmail ?? "").trim().toLowerCase();
+  if (!userId && !externalEmail) {
+    throw new Error("signature has no signer (no internal user or e-mail)");
+  }
+  const inviteeType = userId ? "user" : "email";
+  const signedName = String(data.name ?? data.signature ?? "").trim();
+  const status = String(doc.status ?? "Pending");
+  const signedAt = (doc.signedAt as Date | undefined) ?? null;
+  const locations = Array.isArray(data.signatureLocations)
+    ? (data.signatureLocations as Record<string, unknown>[]).map((l) => ({
+        page: Math.max(1, Number(l.pageNumber ?? 1)),
+        x: Math.min(1, Math.max(0, Number(l.startX ?? 0.1))),
+        y: Math.min(1, Math.max(0, Number(l.startY ?? 0.85))),
+      }))
+    : [];
+  const signedCopy = data.signedCopy as Record<string, unknown> | undefined;
+
   return {
     _id: asId(doc._id)!,
     organizationId: orgId(doc, organizationId),
     repositoryId: asId(doc.repository ?? doc.repositoryId),
-    documentNodeId: asId(doc.document ?? doc.documentNodeId ?? doc.tree),
-    type: String(doc.type ?? "Internal"),
-    status: String(doc.status ?? "Pending"),
-    signerUserId: resolveUserId(doc.signer ?? doc.user, ctx.userIdRemap),
-    signedAt: doc.signedAt ?? null,
+    documentNodeId,
+    inviteeType,
+    userId: userId ?? undefined,
+    email: externalEmail || undefined,
+    // Internal names are filled from V5 users by backfill-signature-links.
+    displayName: signedName || externalEmail || "Internal user",
+    message: String(doc.message ?? ""),
+    status,
+    signatureLocations: locations,
+    signatureName: signedName || undefined,
+    signatureFont: data.font ? String(data.font) : undefined,
+    jobTitle: data.jobTitle ? String(data.jobTitle) : undefined,
+    organisation: data.organisation ? String(data.organisation) : undefined,
+    signedCopy: signedCopy?.Key || signedCopy?.key ? signedCopy : undefined,
+    lastOpenedAt: (doc.lastOpenedAt as Date | undefined) ?? null,
+    signedAt,
+    signer:
+      status === "Signed"
+        ? {
+            method: inviteeType === "user" ? "account" : "email-link",
+            userId: userId ?? null,
+            email: externalEmail || null,
+            name: signedName || externalEmail || "Unknown",
+            ip: null,
+            userAgent: null,
+          }
+        : null,
+    legacySource: "v4",
+    createdBy:
+      resolveUserId(doc.createdBy, ctx.userIdRemap) ?? userId ?? "system",
   };
 }
 

@@ -29,8 +29,25 @@ type RemoveUserDialogProps = {
 };
 
 /**
+ * The only offboarding action: users are never deleted. Removal ends their
+ * access to this organisation; their account and system access stay as is.
+ */
+const copy = {
+  title: "Remove from organisation",
+  description: (name: string) =>
+    `Remove ${name} from this organisation. Their seat is freed and they lose access to this organisation immediately. Their account is not deleted.`,
+  action: "Remove from organisation",
+  blocked: "Transfer ownership before removing them.",
+  clear: "No owned records blocking removal.",
+  success: "User removed from organisation",
+  failure: "Could not remove user from organisation",
+} as const;
+
+/**
  * Cautious Super Admin offboarding flow:
  * ownership check → optional transfer → typed name confirm → remove.
+ * Works for Super Admin targets too (the server keeps at least one Super
+ * Admin); their transfer also hands over the organisation's ownership.
  */
 export function RemoveUserDialog({
   open,
@@ -90,14 +107,14 @@ export function RemoveUserDialog({
     if (!nameMatches || hasOwnedData) return;
     try {
       await removeMutation.mutateAsync(userId);
-      notify.success("User removed from organisation");
+      notify.success(copy.success);
       onOpenChange(false);
       onRemoved?.();
     } catch (error) {
       notify.error(
         isApiClientError(error)
           ? error.message
-          : "Could not remove user from organisation"
+          : copy.failure
       );
     }
   }
@@ -117,12 +134,8 @@ export function RemoveUserDialog({
               <AlertTriangle className="size-4" aria-hidden />
             </span>
             <div className="space-y-1">
-              <DialogTitle>Remove from organisation</DialogTitle>
-              <DialogDescription>
-                Permanently remove {userName} from this organisation. Their
-                seat is freed and they lose access immediately. This does not
-                delete their global account.
-              </DialogDescription>
+              <DialogTitle>{copy.title}</DialogTitle>
+              <DialogDescription>{copy.description(userName)}</DialogDescription>
             </div>
           </div>
         </DialogHeader>
@@ -138,6 +151,14 @@ export function RemoveUserDialog({
               <dd className="font-medium">{userRole ?? "—"}</dd>
             </div>
           </dl>
+
+          {userRole === "Super Admin" ? (
+            <p className="text-muted-foreground">
+              This user is a Super Admin. Another Super Admin must remain, and
+              if they own the organisation, transferring ownership hands it to
+              the user you choose.
+            </p>
+          ) : null}
 
           {ownershipQuery.isLoading ? (
             <p className="flex items-center gap-2 text-muted-foreground">
@@ -162,7 +183,7 @@ export function RemoveUserDialog({
                   {(ownershipQuery.data?.modules ?? []).join(", ") ||
                     "one or more modules"}
                 </strong>
-                . Transfer ownership before removing them.
+                . {copy.blocked}
               </p>
               <label className="block space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">
@@ -197,7 +218,7 @@ export function RemoveUserDialog({
             </div>
           ) : ownershipQuery.isSuccess ? (
             <p className="text-muted-foreground">
-              No owned records blocking removal.
+              {copy.clear}
             </p>
           ) : null}
 
@@ -233,7 +254,7 @@ export function RemoveUserDialog({
             {removeMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" />
             ) : null}
-            Remove from organisation
+            {copy.action}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -3,6 +3,8 @@ import request from "supertest";
 import { createTestApp, type TestContext } from "./helpers/create-test-app";
 import { getCalendarEventModel } from "../src/modules/calendar/repositories/calendar-event.model";
 import { DEV_STUB_ORGANIZATION_ID } from "../src/security";
+import { getRiskModel } from "../src/modules/risks/repositories/risk.model";
+import { getTaskModel } from "../src/modules/tasks/repositories/task.model";
 
 const otherOrgId = "000000000000000000000099";
 
@@ -201,5 +203,58 @@ describe("Calendar HTTP", () => {
       (item: { systemEventId: string | null }) => item.systemEventId === taskId
     );
     expect(stillThere).toBeUndefined();
+  });
+
+  it("shows module dates live for the range, without duplicating stored events (L28)", async () => {
+    await getRiskModel().deleteMany({});
+    await getTaskModel().deleteMany({});
+    const risk = await request(ctx!.app).post("/api/v1/risks").send({
+      title: "Forklift collision",
+      description: "Warehouse aisle 3",
+      type: "Premise",
+      likelihood: 3,
+      consequence: 4,
+      nextReviewDate: "2026-10-12T00:00:00.000Z",
+    });
+    expect(risk.status).toBe(201);
+    const task = await request(ctx!.app).post("/api/v1/tasks").send({
+      name: "Renew fire certificate",
+      description: "Book the inspector",
+      dueDate: "2026-10-20T17:00:00.000Z",
+      priority: "High",
+      teamPriority: false,
+      assigneeIds: [],
+    });
+    expect(task.status).toBe(201);
+    const taskId = task.body.data.id as string;
+
+    const range = { from: "2026-10-01T00:00:00.000Z", to: "2026-10-31T23:59:59.999Z", pageSize: 500 };
+    const listed = await request(ctx!.app).get("/api/v1/calendar").query(range);
+    expect(listed.status).toBe(200);
+    const items = listed.body.data.items as Array<Record<string, unknown>>;
+    expect(items.find((e) => e.systemEventId === risk.body.data.id)).toMatchObject({
+      eventReference: "risk",
+      projected: true,
+      href: `/risks?risk=${risk.body.data.id}`,
+      title: expect.stringContaining("Risk review"),
+    });
+    // The task has a stored event: it appears once, as the stored one.
+    const taskRows = items.filter((e) => e.systemEventId === taskId);
+    expect(taskRows).toHaveLength(1);
+    expect(taskRows[0]!.projected).toBeUndefined();
+
+    // Records synced before the calendar existed (migrated): projected instead.
+    await getCalendarEventModel().deleteMany({ systemEventId: taskId });
+    const again = await request(ctx!.app).get("/api/v1/calendar").query(range);
+    const projectedTask = (again.body.data.items as Array<Record<string, unknown>>).find(
+      (e) => e.systemEventId === taskId
+    );
+    expect(projectedTask).toMatchObject({ eventReference: "task", projected: true, href: `/tasks?task=${taskId}` });
+
+    // Outside the range: nothing projected.
+    const empty = await request(ctx!.app)
+      .get("/api/v1/calendar")
+      .query({ from: "2027-01-01T00:00:00.000Z", to: "2027-01-31T00:00:00.000Z" });
+    expect(empty.body.data.items.some((e: { projected?: boolean }) => e.projected)).toBe(false);
   });
 });

@@ -29,6 +29,7 @@ const paramsSchema = new Schema(
   {
     id: { type: String, default: null },
     businessUnitId: { type: String, default: null },
+    href: { type: String, default: null },
   },
   { _id: false }
 );

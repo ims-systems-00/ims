@@ -1,6 +1,7 @@
 /**
  * Training & Competency application service.
  */
+import type { ActivityNotifier } from "../../../shared/notify/activity-notifier";
 import { randomUUID } from "node:crypto";
 import type { Authorizer, SecurityIdentity } from "../../../security";
 import {
@@ -31,9 +32,11 @@ import {
   personSummary,
   plan,
   readiness,
+  isTrainingSetUp,
   remindersDue,
   slug,
   validateCompetencyInput,
+  needsVerification,
   validatePerson,
   validateRecord,
   validateSettingsInput,
@@ -105,8 +108,9 @@ function requireOrgIdentity(identity: SecurityIdentity | null | undefined): {
   };
 }
 
+/** Who did it, as people read it: the user's name, never their email (L17). */
 function actorName(identity: SecurityIdentity): string {
-  return identity.email?.trim() || identity.subjectId || "System";
+  return identity.displayName?.trim() || (identity.subjectId ? "A team member" : "System");
 }
 
 function histEntry(what: string, by: string, now?: Date): TrainingHistoryEntry {
@@ -145,6 +149,8 @@ export type TrainingServiceDeps = {
   org: TrainingOrgPort;
   users: TrainingUsersPort;
   notifications: TrainingNotificationPort;
+  /** Notifications for completed actions (L26). */
+  activity?: ActivityNotifier;
   documents: DocumentModuleLibraryPort;
   clientUrl: string;
   tokenSecret: string;
@@ -160,6 +166,31 @@ export type TrainingLibrarySyncResult = {
 };
 
 export function createTrainingService(deps: TrainingServiceDeps) {
+  async function resolveVerifier(
+    organizationId: string,
+    verifierId: string | null | undefined,
+    who: { actorId: string; traineeUserId: string | null }
+  ): Promise<{ userId: string; name: string } | null> {
+    const id = verifierId?.trim();
+    if (!id) return null;
+    if (id === who.actorId) {
+      throw new ValidationAppError(
+        "Pick someone else to verify it. You can't verify your own entry"
+      );
+    }
+    if (who.traineeUserId && id === who.traineeUserId) {
+      throw new ValidationAppError(
+        "The person trained can't verify their own result"
+      );
+    }
+    const members = await deps.users.listOrgMembers(organizationId);
+    const member = members.find((m) => m.userId === id);
+    if (!member) {
+      throw new ValidationAppError("The verifier is not a member of this organisation");
+    }
+    return { userId: member.userId, name: member.name || member.email };
+  }
+
   async function registerTrainingFile(input: {
     organizationId: string;
     createdBy: string;
@@ -1131,6 +1162,12 @@ export function createTrainingService(deps: TrainingServiceDeps) {
       const { date, comp } = validateRecord(M, { ...input, cid });
       const who = actorName(actor);
       const result = input.result || "Pass";
+      const trainee = await deps.people.findById(organizationId, input.personId);
+      // R2: never verified by the person entering it; someone else, or later.
+      const verifier = await resolveVerifier(organizationId, input.verifierId, {
+        actorId: actor.subjectId,
+        traineeUserId: trainee?.userId ?? null,
+      });
       const record = await deps.records.create(organizationId, {
         personId: input.personId,
         cid,
@@ -1140,7 +1177,10 @@ export function createTrainingService(deps: TrainingServiceDeps) {
         ref: input.ref,
         fileId: input.fileId,
         note: input.note,
-        verifiedBy: who,
+        verifiedBy: verifier?.name ?? "",
+        verifiedById: verifier?.userId ?? null,
+        verifiedAt: verifier ? new Date() : null,
+        enteredById: actor.subjectId,
         toVerify: false,
         t: histStamp(),
       });
@@ -1152,7 +1192,7 @@ export function createTrainingService(deps: TrainingServiceDeps) {
         }`,
         who
       );
-      const person = await deps.people.findById(organizationId, input.personId);
+      const person = trainee;
       const fileName =
         storageInfoFromFileId(input.fileId)?.Name || "evidence";
       queueTrainingFile({
@@ -1164,6 +1204,17 @@ export function createTrainingService(deps: TrainingServiceDeps) {
         sourceLabel: person?.name || null,
         folderName: "Records",
       });
+      // L26: the person hears their result; without an account, the admins.
+      await deps.activity?.notify({
+        organizationId,
+        actorId: actor.subjectId,
+        to: person?.userId ? [person.userId] : "admins",
+        title: `${person?.name || "Training"}: ${comp.name} ${result}`,
+        message: `Recorded for ${date}${input.provider ? ` · ${input.provider}` : ""}`,
+        href: `/training?person=${input.personId}&record=${cid}`,
+        referenceType: "notifications",
+        referenceModuleId: record.id,
+      });
       return record;
     },
 
@@ -1174,10 +1225,25 @@ export function createTrainingService(deps: TrainingServiceDeps) {
       const { identity: actor, organizationId } = requireOrgIdentity(identity);
       await assertAllowed(actor, "create");
       const existing = await requireRecord(organizationId, id);
+      // R2: only an unverified record, and only by someone else.
+      if (!needsVerification(existing)) {
+        throw new ValidationAppError("This result is already verified");
+      }
+      const trainee = await deps.people.findById(organizationId, existing.personId);
+      if (trainee?.userId && trainee.userId === actor.subjectId) {
+        throw new ForbiddenError("You can't verify your own training result");
+      }
+      if (existing.enteredById && existing.enteredById === actor.subjectId) {
+        throw new ForbiddenError(
+          "Someone other than the person who entered this result verifies it"
+        );
+      }
       const who = actorName(actor);
       const updated = await deps.records.update(organizationId, id, {
         toVerify: false,
         verifiedBy: who,
+        verifiedById: actor.subjectId,
+        verifiedAt: new Date(),
       });
       if (!updated) throw new NotFoundError("Record not found");
       const comp = await deps.competencies.findById(
@@ -1218,7 +1284,10 @@ export function createTrainingService(deps: TrainingServiceDeps) {
         result: "Pass",
         provider: "Self-service",
         ref: `ack ${date}`,
-        verifiedBy: who,
+        // A policy acknowledgement is self-attested, not verified (R2).
+        verifiedBy: "",
+        acknowledged: true,
+        enteredById: actor.subjectId,
         toVerify: false,
         t: histStamp(),
       });
@@ -1280,8 +1349,10 @@ export function createTrainingService(deps: TrainingServiceDeps) {
         createdBy: subjectId,
         status: "Planned",
       });
+      const attendeeUsers: string[] = [];
       for (const pid of attendees) {
         const p = await deps.people.findById(organizationId, pid);
+        if (p?.userId) attendeeUsers.push(p.userId);
         if (p) {
           await appendPersonHist(
             organizationId,
@@ -1293,6 +1364,19 @@ export function createTrainingService(deps: TrainingServiceDeps) {
           );
         }
       }
+      // L26: attendees with an account hear they are booked.
+      await deps.activity?.notify({
+        organizationId,
+        actorId: subjectId,
+        to: attendeeUsers,
+        title: `${comp.name} booked for ${session.date}`,
+        message: `${attendees.length} attendee${attendees.length === 1 ? "" : "s"}${
+          session.provider ? ` · ${session.provider}` : ""
+        }`,
+        href: `/training?view=sessions&session=${session.id}`,
+        referenceType: "notifications",
+        referenceModuleId: session.id,
+      });
       return session;
     },
 
@@ -1437,7 +1521,9 @@ export function createTrainingService(deps: TrainingServiceDeps) {
           ref: o.ref || `session ${session.id}`,
           fileId,
           note: o.note,
-          verifiedBy: who,
+          // R2: the person completing the session doesn't verify it.
+          verifiedBy: "",
+          enteredById: actor.subjectId,
           toVerify: false,
           t: histStamp(),
         });
@@ -1710,9 +1796,9 @@ export function createTrainingService(deps: TrainingServiceDeps) {
       const ppl = activePeople(M);
       const g = gaps(M);
       const RD = readiness(M);
-      const compliantPeople = ppl.filter(
-        (p) => personSummary(M, p).compliant
-      ).length;
+      const compliantPeople = isTrainingSetUp(M)
+        ? ppl.filter((p) => personSummary(M, p).compliant).length
+        : 0;
       return {
         peopleActive: ppl.length,
         peopleLeavers: M.people.filter((p) => p.status === "Leaver").length,
@@ -1908,7 +1994,8 @@ export function createTrainingService(deps: TrainingServiceDeps) {
         result: "Pass",
         provider: "Self-service",
         ref: `ack ${date}`,
-        verifiedBy: person.name,
+        verifiedBy: "",
+        acknowledged: true,
         toVerify: false,
         t: histStamp(),
       });
@@ -2114,7 +2201,8 @@ export function createTrainingService(deps: TrainingServiceDeps) {
           M.org = "Organisation";
         }
       }
-      const due = remindersDue(M);
+      // Automated email is for expired competence only.
+      const due = remindersDue(M).filter((d) => d.kind === "expired");
       let sessionReminders = 0;
       let expiring = 0;
       let expired = 0;
@@ -2156,6 +2244,8 @@ export function createTrainingService(deps: TrainingServiceDeps) {
               html: mail.html,
               text: pendingNote + (mail.text || inv.text),
               organizationId,
+              automated: true,
+              dedupeKey: `training:session:${person.id}:${session.id}:${session.date}:${d.days}`,
               attachments: [
                 {
                   filename: "invite.ics",
@@ -2192,6 +2282,9 @@ export function createTrainingService(deps: TrainingServiceDeps) {
               html: mail.html,
               text: mail.text,
               organizationId,
+              automated: true,
+              // The scheduler also runs on every boot: one per day at most.
+              dedupeKey: `training:${d.kind}:${person.id}:${d.cid}:${new Date().toISOString().slice(0, 10)}`,
             });
             if (d.kind === "expiring") expiring += 1;
             else expired += 1;

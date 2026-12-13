@@ -15,20 +15,23 @@ import {
   FilePreview,
   FilePreviewModal,
   getFilePreviewKind,
+  previewNameOf,
   ONLYOFFICE_EDITABLE_KINDS,
   useDownloadFileMutation,
   useFileViewUrlQuery,
   type FilePreviewKind,
+  type SignedFileSource,
 } from "@/modules/files";
 import {
   useCreateDocumentEditorSessionMutation,
   useInvalidateDocumentQueries,
 } from "../hooks/use-document-management";
-import type { DocumentEditorSession, DocumentFileMeta } from "../types";
+import type { DocumentEditorSession } from "../types";
 import { DocumentOfficeEditor } from "./document-office-editor";
 
 type DocumentPreviewPanelProps = {
-  storageInfo: DocumentFileMeta | null | undefined;
+  /** Signed-URL source (lib/document-files); null when there is no file. */
+  file: SignedFileSource | null | undefined;
   title: string;
   repositoryId?: string;
   nodeId?: string;
@@ -58,13 +61,15 @@ function isOnlyOfficeConfigured(): boolean {
 
 /**
  * In-app document preview panel (document detail page). Delegates the
- * rendering to the shared File Handler preview (react-pdf, docx-preview,
- * SheetJS, PapaParse, native media, or text). When OnlyOffice is configured
+ * rendering to the shared File Handler preview (the app's pdf.js viewer —
+ * Office files as their server-made PDF copy — Word files in Microsoft's
+ * Office Online viewer, SheetJS,
+ * PapaParse, native media, or text). When OnlyOffice is configured
  * and the node is published DOCX / Excel / PDF, Edit opens a WYSIWYG session;
  * saves create a new pending/published version.
  */
 export function DocumentPreviewPanel({
-  storageInfo,
+  file,
   title,
   repositoryId,
   nodeId,
@@ -75,15 +80,10 @@ export function DocumentPreviewPanel({
   const [editorSession, setEditorSession] =
     useState<DocumentEditorSession | null>(null);
 
-  const storageKey = storageInfo?.Key || storageInfo?.key || "";
-  const keyBase = storageKey.split(/[\\/]/).pop() || storageKey;
-  // Prefer a name that still carries the object extension so kind detection
-  // works for module-mirrored docs whose Name was a display label.
-  const fileName =
-    getFilePreviewKind(storageInfo?.Name || "") !== "unsupported"
-      ? storageInfo?.Name || title
-      : keyBase || storageInfo?.Name || title;
-  const hasFile = Boolean(storageInfo?.Bucket && storageInfo.Key);
+  // The API adds the stored extension when the Name is a display label, so
+  // kind detection still works for module-mirrored docs.
+  const fileName = file ? previewNameOf(file) : title;
+  const hasFile = Boolean(file);
   const kind = getFilePreviewKind(fileName);
   const onlyOfficeReady = isOnlyOfficeConfigured();
   const showEdit =
@@ -92,7 +92,7 @@ export function DocumentPreviewPanel({
     onlyOfficeReady &&
     Boolean(repositoryId && nodeId);
 
-  const viewQuery = useFileViewUrlQuery(storageInfo, hasFile);
+  const viewQuery = useFileViewUrlQuery(file, hasFile);
   const downloadMutation = useDownloadFileMutation();
   const editorMutation = useCreateDocumentEditorSessionMutation(
     repositoryId ?? ""
@@ -179,7 +179,7 @@ export function DocumentPreviewPanel({
           </span>
         </div>
 
-        {hasFile && storageInfo ? (
+        {hasFile && file ? (
           <div className="flex shrink-0 items-center gap-1">
             {showEdit ? (
               editing ? (
@@ -240,7 +240,7 @@ export function DocumentPreviewPanel({
                   title="Download"
                   disabled={downloadMutation.isPending}
                   onClick={() =>
-                    downloadMutation.mutate(storageInfo, {
+                    downloadMutation.mutate(file, {
                       onError: () =>
                         notify.error("Could not download this file"),
                     })
@@ -278,8 +278,8 @@ export function DocumentPreviewPanel({
               onOutdatedVersion={handleOutdatedVersion}
             />
           </ErrorBoundary>
-        ) : hasFile && storageInfo ? (
-          <FilePreview file={storageInfo} />
+        ) : hasFile && file ? (
+          <FilePreview file={file} viewerDownload={false} />
         ) : (
           <div className="flex flex-1 items-center justify-center p-8 text-center text-[0.8125rem] text-muted-foreground">
             File metadata missing for this document.
@@ -287,9 +287,9 @@ export function DocumentPreviewPanel({
         )}
       </div>
 
-      {storageInfo && !editing ? (
+      {file && !editing ? (
         <FilePreviewModal
-          file={storageInfo}
+          file={file}
           open={expanded}
           onOpenChange={setExpanded}
         />

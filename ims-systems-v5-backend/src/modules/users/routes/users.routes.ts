@@ -84,6 +84,7 @@ export function createUsersModule(deps: UsersRouterDeps): {
   router.put("/:id/compliance-tools", controller.assignToolkits);
   router.put("/:id/line-managers", controller.setLineManagers);
   router.put("/:id/employment", controller.updateEmployment);
+  router.put("/:id/access-period", controller.setAccessPeriod);
   router.post("/:id/resend-verification", controller.resendVerification);
   router.post("/:id/ownership-checks", controller.checkOwnership);
   router.post("/:id/ownership-transfer", controller.transferOwnership);
@@ -91,7 +92,7 @@ export function createUsersModule(deps: UsersRouterDeps): {
 
   router.patch("/:id", controller.updateProfile);
   router.put("/:id", controller.updateProfile);
-  router.delete("/:id", controller.remove);
+  // No route deletes a user: offboarding is "remove-from-organisation" only.
   router.get("/:id", controller.getClassified);
 
   return { service, router, memberships };

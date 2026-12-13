@@ -1,0 +1,333 @@
+{
+ "_note": "Synthetic releases in the Find a Tender / Contracts Finder OCDS shape, for tests and the prototype. Not real notices.",
+ "uri": "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages",
+ "version": "1.1",
+ "publisher": {
+  "name": "Cabinet Office",
+  "scheme": "GB-GOR",
+  "uid": "D2"
+ },
+ "license": "http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+ "releases": [
+  {
+   "ocid": "ocds-h6vhtk-04a1b2",
+   "id": "041234-2026",
+   "date": "2026-12-03T09:12:00Z",
+   "tag": [
+    "tender"
+   ],
+   "buyer": {
+    "id": "GB-PPON-BCC",
+    "name": "Birmingham City Council"
+   },
+   "parties": [
+    {
+     "id": "GB-PPON-BCC",
+     "name": "Birmingham City Council",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKG31",
+      "postalCode": "B1 1BB"
+     }
+    }
+   ],
+   "tender": {
+    "id": "BCC-LIFT-26",
+    "title": "Lifting equipment inspection and maintenance framework",
+    "status": "active",
+    "mainProcurementCategory": "services",
+    "description": "Thorough examination under LOLER and planned maintenance of lifting equipment across council depots. Bidders must hold ISO 9001 certification. Public liability insurance of not less than \u00a310 million and employers' liability insurance of \u00a35m are mandatory. Suppliers must provide a Carbon Reduction Plan in line with PPN 06/21 and a Modern Slavery statement. Social value carries 10% of the evaluation.",
+    "classification": {
+     "scheme": "CPV",
+     "id": "50532000",
+     "description": "Repair and maintenance services of electrical machinery"
+    },
+    "items": [
+     {
+      "id": "1",
+      "deliveryAddresses": [
+       {
+        "region": "UKG31"
+       }
+      ],
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "71631300"
+       }
+      ]
+     }
+    ],
+    "value": {
+     "amountGross": 1200000,
+     "currency": "GBP"
+    },
+    "tenderPeriod": {
+     "endDate": "2027-01-19T12:00:00Z"
+    },
+    "datePublished": "2026-12-03T09:12:00Z",
+    "documents": [
+     {
+      "id": "d1",
+      "title": "Invitation to tender",
+      "url": "https://example.org/bcc/itt.pdf",
+      "format": "application/pdf"
+     }
+    ]
+   }
+  },
+  {
+   "ocid": "ocds-h6vhtk-04a1b2",
+   "id": "040999-2026",
+   "date": "2026-11-20T10:00:00Z",
+   "tag": [
+    "planning"
+   ],
+   "buyer": {
+    "id": "GB-PPON-BCC",
+    "name": "Birmingham City Council"
+   },
+   "parties": [
+    {
+     "id": "GB-PPON-BCC",
+     "name": "Birmingham City Council",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKG31",
+      "postalCode": "B1 1BB"
+     }
+    }
+   ],
+   "tender": {
+    "title": "Lifting equipment inspection (pipeline)",
+    "communication": {
+     "futureNoticeDate": "2026-12-01T00:00:00Z"
+    }
+   }
+  },
+  {
+   "ocid": "ocds-h6vhtk-05c3d4",
+   "id": "042100-2026",
+   "date": "2026-12-04T07:40:00Z",
+   "tag": [
+    "planning"
+   ],
+   "buyer": {
+    "id": "GB-NR",
+    "name": "Network Rail"
+   },
+   "parties": [
+    {
+     "id": "GB-NR",
+     "name": "Network Rail",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKI41",
+      "postalCode": "N1 9AG"
+     }
+    }
+   ],
+   "tender": {
+    "title": "Overhead crane maintenance, three depots",
+    "description": "Pipeline notice. Planned and reactive maintenance of overhead cranes. ISO 45001 and SSIP (CHAS or equivalent) will be required.",
+    "classification": {
+     "scheme": "CPV",
+     "id": "50531200"
+    },
+    "items": [
+     {
+      "id": "1",
+      "deliveryAddresses": [
+       {
+        "region": "TLG24"
+       },
+       {
+        "region": "TLI41"
+       }
+      ]
+     }
+    ],
+    "value": {
+     "amount": 640000,
+     "currency": "GBP"
+    },
+    "communication": {
+     "futureNoticeDate": "2027-02-02T00:00:00Z"
+    }
+   }
+  },
+  {
+   "ocid": "ocds-h6vhtk-06e5f6",
+   "id": "042250-2026",
+   "date": "2026-12-04T11:05:00Z",
+   "tag": [
+    "tender"
+   ],
+   "buyer": {
+    "id": "GB-EA",
+    "name": "Environment Agency"
+   },
+   "parties": [
+    {
+     "id": "GB-EA",
+     "name": "Environment Agency",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKK11",
+      "postalCode": "BS1 5AH"
+     }
+    }
+   ],
+   "tender": {
+    "title": "Engineering services dynamic purchasing system",
+    "description": "Mechanical and lifting engineering services. Suppliers must hold ISO 14001 and ISO 9001. Cyber Essentials is required.",
+    "classification": {
+     "scheme": "CPV",
+     "id": "71300000"
+    },
+    "items": [
+     {
+      "id": "1",
+      "deliveryAddresses": [
+       {
+        "region": "UK"
+       }
+      ]
+     }
+    ],
+    "value": {
+     "amountGross": 3400000,
+     "currency": "GBP"
+    },
+    "tenderPeriod": {
+     "endDate": "2027-01-30T17:00:00Z"
+    }
+   }
+  },
+  {
+   "ocid": "ocds-h6vhtk-03a9b8",
+   "id": "031777-2024",
+   "date": "2024-07-01T09:00:00Z",
+   "tag": [
+    "award",
+    "contract"
+   ],
+   "buyer": {
+    "id": "GB-SSW",
+    "name": "South Staffs Water"
+   },
+   "parties": [
+    {
+     "id": "GB-SSW",
+     "name": "South Staffs Water",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKG24",
+      "postalCode": "WS2 7PD"
+     }
+    },
+    {
+     "id": "GB-COH-0999",
+     "name": "Midlands Lifting Services Ltd",
+     "roles": [
+      "supplier"
+     ]
+    }
+   ],
+   "tender": {
+    "title": "Lifting and load testing at water treatment works",
+    "classification": {
+     "scheme": "CPV",
+     "id": "50532000"
+    },
+    "items": [
+     {
+      "id": "1",
+      "deliveryAddresses": [
+       {
+        "region": "UKG24"
+       }
+      ]
+     }
+    ]
+   },
+   "awards": [
+    {
+     "id": "a1",
+     "status": "active",
+     "date": "2024-06-20",
+     "value": {
+      "amount": 380000,
+      "currency": "GBP"
+     },
+     "suppliers": [
+      {
+       "id": "GB-COH-0999",
+       "name": "Midlands Lifting Services Ltd"
+      }
+     ]
+    }
+   ],
+   "contracts": [
+    {
+     "id": "c1",
+     "awardID": "a1",
+     "period": {
+      "startDate": "2024-07-01",
+      "endDate": "2027-06-30"
+     }
+    }
+   ]
+  },
+  {
+   "ocid": "ocds-b5fd17-7f1e2a90-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
+   "id": "ocds-b5fd17-7f1e2a90-3c4d-4e5f-8a9b-0c1d2e3f4a5b-ra900001",
+   "date": "2026-12-02T14:00:00Z",
+   "tag": [
+    "tender"
+   ],
+   "buyer": {
+    "id": "GB-UOW",
+    "name": "University of Warwick"
+   },
+   "parties": [
+    {
+     "id": "GB-UOW",
+     "name": "University of Warwick",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKG13",
+      "postalCode": "CV4 7AL"
+     }
+    }
+   ],
+   "tender": {
+    "title": "Hoist and winch servicing",
+    "description": "Annual servicing and LOLER thorough examination of hoists and winches. Cyber Essentials certification required. Public liability \u00a35m.",
+    "classification": {
+     "scheme": "CPV",
+     "id": "50532000"
+    },
+    "value": {
+     "amount": 210000,
+     "currency": "GBP"
+    },
+    "tenderPeriod": {
+     "endDate": "2026-12-22T12:00:00Z"
+    }
+   }
+  }
+ ]
+}

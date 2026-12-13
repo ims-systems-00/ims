@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/shared/components/ui/button";
 import { UserDetailsSheet } from "@/modules/users";
 import { useUserQuery } from "@/modules/users/hooks/use-users";
+import { displayUserLabel } from "@/modules/users/lib/display-user";
 import { useFunctionalUnitQuery } from "@/modules/functional-units/hooks/use-functional-units";
 import { CategoryLabel } from "@/modules/tags-and-categories";
 import {
@@ -14,12 +15,19 @@ import {
   type Incident,
 } from "../types";
 import { useStartInvestigationMutation } from "../hooks/use-incidents";
-import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import { formatDate, formatDateTime } from "@/shared/lib/format-date";
 
 /** Investigation status with one-click start (ISO 10.2). */
-function InvestigationStatusValue({ incident }: { incident: Incident }) {
+function InvestigationStatusValue({
+  incident,
+  onActionDone,
+}: {
+  incident: Incident;
+  onActionDone?: () => void;
+}) {
   const start = useStartInvestigationMutation();
+  const action = useSheetAction();
   const { status } = incident.investigation;
   const canStart = status === "not_started" && !incident.resolved.status;
   return (
@@ -35,12 +43,15 @@ function InvestigationStatusValue({ incident }: { incident: Incident }) {
           size="sm"
           variant="outline"
           className="h-7"
-          disabled={start.isPending}
+          disabled={start.isPending || action.pending}
           onClick={() =>
-            start.mutate(incident.id, {
-              onSuccess: () => notify.success("Investigation started"),
-              onError: (error) =>
-                notify.fromError(error, "Unable to start investigation"),
+            void action.run("incident.investigate", {
+              save: () => start.mutateAsync(incident.id),
+              record: { ref: incident.reference },
+              subtitle: incident.title,
+              close: onActionDone,
+              errorMessage: "Unable to start investigation",
+              stay: true,
             })
           }
         >
@@ -69,7 +80,12 @@ function UserLabel({
 }) {
   const query = useUserQuery(userId ?? undefined, Boolean(userId));
   if (!userId) return <>—</>;
-  const name = query.data?.user.name ?? userId;
+  const name = displayUserLabel({
+    userId,
+    name: query.data?.user.name,
+    loading: query.isLoading,
+    missing: query.isError,
+  });
   const canOpen = /^[a-fA-F0-9]{24}$/.test(userId);
   if (!canOpen) return <span>{name}</span>;
   return (
@@ -90,6 +106,8 @@ function BusinessUnitLabel({ id }: { id?: string }) {
 }
 
 type IncidentDetailsProps = {
+  /** Closes the panel after a one-click action (e.g. Start investigation). */
+  onActionDone?: () => void;
   incident: Incident;
   onRemoveAttachment?: (attachmentId: string) => void;
   removingAttachmentId?: string | null;
@@ -102,15 +120,21 @@ export function IncidentDetails({
   incident,
   onRemoveAttachment,
   removingAttachmentId,
+  onActionDone,
 }: IncidentDetailsProps) {
   const [userSheetId, setUserSheetId] = useState<string | null>(null);
   const isResolved = incident.resolved.status;
 
   return (
     <div className="space-y-6">
-      <section className="space-y-3">
+      <section
+        className="space-y-3 rounded-md"
+        data-celebrate-id={`incident-header:${incident.id}`}
+      >
         <div className="flex flex-wrap items-center gap-2">
-          <IncidentStatusBadge status={incident.displayStatus} />
+          <span data-celebrate-status className="inline-flex">
+            <IncidentStatusBadge status={incident.displayStatus} />
+          </span>
           <IncidentPriorityBadge priority={incident.priority} />
           <span className="ims-text-meta font-mono">{incident.reference}</span>
         </div>
@@ -157,10 +181,18 @@ export function IncidentDetails({
           <Item label="Area" value={incident.area || "—"} />
           <Item
             label="Investigation"
-            value={<InvestigationStatusValue incident={incident} />}
+            value={
+              <InvestigationStatusValue
+                incident={incident}
+                onActionDone={onActionDone}
+              />
+            }
           />
           {incident.investigation.rootCause ? (
             <Item label="Root cause" value={incident.investigation.rootCause} />
+          ) : null}
+          {incident.investigation.lessonsLearned ? (
+            <Item label="Lessons learned" value={incident.investigation.lessonsLearned} />
           ) : null}
           <Item label="Raised" value={formatDate(incident.raisedOn)} />
           <Item label="Updated" value={formatDate(incident.updatedOn)} />

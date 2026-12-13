@@ -125,6 +125,8 @@ export type TenderFileMeta = {
 };
 
 export type TenderSettings = {
+  /** Tender v2: this organisation opted in. */
+  v2?: boolean;
   reviewMonths: number;
   approvers: string[];
   tone: string;
@@ -165,9 +167,35 @@ export type TenderLibraryAnswer = {
   hist: TenderHistoryEntry[];
 };
 
+export const TENDER_CERTIFICATE_KINDS = [
+  "certificate",
+  "insurance",
+  "accreditation",
+] as const;
+export type TenderCertificateKind = (typeof TENDER_CERTIFICATE_KINDS)[number];
+
+export const TENDER_OUTCOME_RESULTS = [
+  "won",
+  "lost",
+  "withdrawn",
+  "no-award",
+] as const;
+export type TenderOutcomeResult = (typeof TENDER_OUTCOME_RESULTS)[number];
+
+export type TenderOutcome = {
+  result: TenderOutcomeResult;
+  date: string;
+  reason?: string;
+};
+
 export type TenderCertificate = {
   id: string;
   name: string;
+  kind?: TenderCertificateKind;
+  coverType?: string;
+  coverAmount?: number | null;
+  currency?: string;
+  grade?: string;
   body?: string;
   number?: string;
   standard?: string;
@@ -240,9 +268,32 @@ export type UpsertAnswerInput = {
   evidence?: TenderEvidenceRef[];
 };
 
+/** Relyable evidence a company certificate proves. Mirrors the backend. */
+export const CERTIFICATE_EVIDENCE_TYPES = [
+  "cert.iso9001",
+  "cert.iso14001",
+  "cert.iso45001",
+  "cert.ssip",
+  "cert.cyberessentials",
+  "cert.regulator",
+  "fin.insurance.el",
+  "fin.insurance.pl",
+  "fire.risk.assessment",
+  "food.hygiene",
+  "fleet.olicence",
+] as const;
+export type CertificateEvidenceType =
+  (typeof CERTIFICATE_EVIDENCE_TYPES)[number];
+
 export type UpsertCertificateInput = {
   id?: string;
   name: string;
+  kind?: TenderCertificateKind;
+  evidenceType?: CertificateEvidenceType;
+  coverType?: string;
+  coverAmount?: number | null;
+  currency?: string;
+  grade?: string;
   body?: string;
   number?: string;
   standard?: string;
@@ -303,6 +354,8 @@ export type TenderSourceHit = {
   id: string;
   label: string;
   score: number;
+  href?: string;
+  asOf?: string;
 };
 
 export type TenderResponseLimit = {
@@ -331,6 +384,10 @@ export type TenderQuestion = {
   approvedBy?: string;
   approvedAt?: string;
   hist: TenderHistoryEntry[];
+  /** Set while the answer is the text taken from live records. */
+  live?: { answer: string; key: string } | null;
+  /** Why a person is needed. */
+  gap?: string | null;
   docId?: string;
 };
 
@@ -419,6 +476,63 @@ export type TenderExportRecord = {
   format: string;
   questions: number;
   approved: number;
+  /** Tender v2: SHA-256 of the exact file handed out. */
+  sha256?: string;
+  name?: string;
+};
+
+/* ---------------- Tender v2 (N4) ---------------- */
+
+export type TenderFlags = {
+  tender_v2: boolean;
+  reason: "kill-switch" | "classic-requested" | "env" | "setting" | "off";
+};
+
+export type TenderSignOff = {
+  by: string;
+  name: string;
+  at: string;
+  rev: number;
+  note?: string;
+};
+
+export type TenderGap = {
+  key: string;
+  kind: "requirement" | "answer" | "certificate";
+  ref: string;
+  text: string;
+  severity: "blocker" | "warn";
+  fixHref: string;
+  taskId: string | null;
+};
+
+export type TenderAliceBidTask = "decision" | "review" | "summary";
+
+export type TenderBidDecision = {
+  verdict: "bid" | "review" | "no-bid";
+  headline: string;
+  reasons: string[];
+  engine: "alice" | "rules";
+};
+
+export type TenderBidReview = {
+  ok: boolean;
+  issues: Array<{ sev: "bad" | "warn"; text: string }>;
+  suggestions: string[];
+  engine: "alice" | "rules";
+};
+
+export type TenderBidSummary = {
+  executiveSummary: string;
+  coverLetter: string;
+  winThemes: string[];
+  engine: "alice" | "rules";
+};
+
+export type TenderAliceBidResult = {
+  decision: TenderBidDecision;
+  review: TenderBidReview;
+  summary: TenderBidSummary;
 };
 
 export type TenderQuestionnaire = {
@@ -438,6 +552,8 @@ export type TenderQuestionnaire = {
   owner: string;
   status: TenderQuestionnaireStatus | string;
   notes?: string;
+  contractValue?: number | null;
+  outcome?: TenderOutcome | null;
   questions: TenderQuestion[];
   documents: TenderPackDocument[];
   requirements: TenderRequirement[];
@@ -449,6 +565,11 @@ export type TenderQuestionnaire = {
   submitted?: string;
   submittedVia?: string;
   hist: TenderHistoryEntry[];
+  rev?: number;
+  sending?: { id: string; t: string; by: string } | null;
+  /** Tender v2: the director's sign-off; answers are locked while it stands. */
+  signoff?: TenderSignOff | null;
+  gapTasks?: Record<string, string>;
 };
 
 export type UpdateBidInput = {
@@ -461,6 +582,8 @@ export type UpdateBidInput = {
   due?: string | null;
   owner?: string;
   notes?: string;
+  contractValue?: number | null;
+  outcome?: TenderOutcome | null;
   kind?: string;
   status?: string;
 };
@@ -492,30 +615,23 @@ export type CreateQuestionnaireInput = {
 
 export type ParseUploadInput = {
   name: string;
-  data: string;
+  data?: string;
+  storageKey?: string;
 };
 
 export type ParseUploadResult = {
-  questions?: TenderQuestion[];
-  header?: number;
-  answerCol?: number;
-  name?: string;
-  source?: string;
-  kind?: string;
-  criteria?: TenderCriterion[];
-  dates?: TenderDates;
-  requirements?: TenderRequirement[];
-  pricing?: {
-    lines: TenderPricingLine[];
-    header?: number;
-    cols?: Record<string, number>;
+  source: string;
+  parsed: {
+    questions: TenderQuestion[];
+    header: number;
+    answerCol: number;
   };
-  [key: string]: unknown;
 };
 
 export type AddDocumentInput = {
   name?: string;
   data?: string;
+  storageKey?: string;
   doc?: Record<string, unknown>;
   draft?: boolean;
   fileId?: string | null;
@@ -537,6 +653,8 @@ export type SetPricingInput = Partial<TenderPricing> & {
 
 export type SetAnswerInput = {
   answer?: string;
+  /** Text the editor started from; refused if it changed meanwhile. */
+  baseAnswer?: string;
   status?: TenderQuestionStatus;
   type?: TenderQuestionType;
   assignee?: string | null;
@@ -555,6 +673,22 @@ export type ApproveInput = {
 export type SubmitInput = {
   force?: boolean;
   cc?: string;
+  certificateIds?: string[];
+  /** Version that was reviewed. */
+  rev?: number;
+};
+
+export type TenderSubmissionPreview = {
+  rev: number;
+  to: string;
+  cc: string;
+  subject: string;
+  body: string;
+  attachments: string[];
+  errors: string[];
+  canSend: boolean;
+  sending: { id: string; t: string; by: string } | null;
+  status: string;
 };
 
 export type MarkSubmittedInput = {
@@ -573,10 +707,8 @@ export type FileUploadUrlInput = {
 };
 
 export type FileUploadUrlResult = {
-  uploadUrl?: string;
-  fileId?: string;
-  key?: string;
-  [key: string]: unknown;
+  url: string;
+  storageInfo: TenderFileMeta;
 };
 
 export type TenderLibraryHealth = {

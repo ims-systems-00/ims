@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { FileText } from "lucide-react";
 import { FileDropZone } from "@/modules/files";
 import { EmptyState } from "@/shared/components/empty-state";
@@ -32,6 +33,8 @@ import type {
 } from "../types";
 import { TrainingCellBadge } from "./training-badges";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { celebrate } from "@/shared/celebrate";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 
 type TrainingMatrixPanelProps = {
   onOpenPerson: (id: string) => void;
@@ -88,9 +91,11 @@ function MatrixCellButton({
   comp,
   onOpen,
   onTip,
+  celebrateId,
 }: {
   cell: MatrixCell;
   comp: TrainingCompetency;
+  celebrateId?: string;
   onOpen: () => void;
   onTip: (tip: TipState | null) => void;
 }) {
@@ -104,6 +109,7 @@ function MatrixCellButton({
   return (
     <button
       type="button"
+      data-celebrate-id={celebrateId}
       aria-label={tipText(comp.name, cell)}
       className={cn(
         "training-cellb relative inline-grid size-[26px] place-items-center rounded-lg border-0 font-bold text-white transition-transform duration-100 hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
@@ -202,6 +208,7 @@ export function TrainingMatrixPanel({
   const matrixQuery = useTrainingMatrixQuery();
   const createRecord = useCreateRecordMutation();
   const setExempt = useSetExemptionMutation();
+  const action = useSheetAction();
   const clearExempt = useClearExemptionMutation();
 
   const [pick, setPick] = useState<CellPick | null>(null);
@@ -217,7 +224,9 @@ export function TrainingMatrixPanel({
   const [tip, setTip] = useState<TipState | null>(null);
   const [siteFilter, setSiteFilter] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
-  const [gapsOnly, setGapsOnly] = useState(false);
+  const [searchParams] = useSearchParams();
+  // ?gaps=1 (e.g. from the Relyable panel) opens on people with gaps.
+  const [gapsOnly, setGapsOnly] = useState(() => searchParams.get("gaps") === "1");
   const [hl, setHl] = useState<{ row?: string; col?: string }>({});
 
   const data = matrixQuery.data;
@@ -308,22 +317,46 @@ export function TrainingMatrixPanel({
       notify.error("Certificate courses need a reference or uploaded file");
       return;
     }
-    try {
-      await createRecord.mutateAsync({
-        personId: pick.personId,
-        cid: pick.cid,
-        date,
+    const recorded = pick;
+    const passed = result !== "Fail";
+    await action.run("training.result", {
+      save: () =>
+        createRecord.mutateAsync({
+          personId: recorded.personId,
+          cid: recorded.cid,
+          date,
+          result,
+          provider: provider.trim() || undefined,
+          ref: ref.trim() || undefined,
+          fileId,
+        }),
+      record: {
+        name: recorded.personName,
+        title: recorded.cell.req.comp.name,
         result,
-        provider: provider.trim() || undefined,
-        ref: ref.trim() || undefined,
-        fileId,
-      });
-      notify.success("Result recorded");
-      setPick(null);
-      setFileId(null);
-    } catch (error) {
-      notify.fromError(error, "Unable to record result");
-    }
+        date: formatDate(date),
+        competent: passed,
+        failed: !passed,
+        needsVerify: true,
+      },
+      subtitle: recorded.personName,
+      close: () => {
+        setPick(null);
+        setFileId(null);
+      },
+      // After the popup (or with the toast): the cell pulses as it turns green, with a tick.
+      afterOutcome: () => {
+        if (!passed) return;
+        void celebrate.nextFrame().then(() => {
+          const cellEl = celebrate.target(
+            `training-cell:${recorded.personId}:${recorded.cid}`
+          );
+          if (cellEl) celebrate.pulse(cellEl);
+          celebrate.small(cellEl);
+        });
+      },
+      errorMessage: "Unable to record result",
+    });
   }
 
   async function markNa() {
@@ -332,18 +365,22 @@ export function TrainingMatrixPanel({
       notify.error("A reason is required for N/A");
       return;
     }
-    try {
-      await setExempt.mutateAsync({
-        id: pick.personId,
-        cid: pick.cid,
-        reason: naReason.trim(),
-      });
-      notify.success("Marked N/A");
-      setPick(null);
-      setNaReason("");
-    } catch (error) {
-      notify.fromError(error, "Unable to mark N/A");
-    }
+    const target = pick;
+    await action.run("training.exempt", {
+      save: () =>
+        setExempt.mutateAsync({
+          id: target.personId,
+          cid: target.cid,
+          reason: naReason.trim(),
+        }),
+      record: { name: target.personName, title: target.cell.req.comp.name },
+      subtitle: target.personName,
+      close: () => {
+        setPick(null);
+        setNaReason("");
+      },
+      errorMessage: "Unable to mark N/A",
+    });
   }
 
   async function restore() {
@@ -590,6 +627,7 @@ export function TrainingMatrixPanel({
                           <MatrixCellButton
                             cell={cell}
                             comp={c}
+                            celebrateId={`training-cell:${row.person.id}:${c.id}`}
                             onOpen={() => openCell(row, c.id, cell)}
                             onTip={setTip}
                           />
