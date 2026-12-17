@@ -16,6 +16,7 @@ import { inventoryFor } from "../tools/inventory-tools";
 import { suppliersFor } from "../tools/supplier-tools";
 import { legalFor } from "../tools/legal-tools";
 import { reviewsFor } from "../tools/review-tools";
+import { tasksFor } from "../tools/task-tools";
 import { trainingFor } from "../tools/training-tools";
 
 const TTL_MS = 10 * 60 * 1000;
@@ -205,6 +206,19 @@ export async function buildOrgContextBlock(input: {
     if (rv?.objectives) {
       lines.push(
         `KPIs & objectives (visible to this user): ${rv.objectives.total} recorded; compliance strip: ${rv.objectives.clause62}`
+      );
+    }
+  }
+
+  if (input.registers) {
+    // Only for users who can open the Tasks page, and only the tasks they can see there.
+    const tk = await tasksFor(input.registers).snapshot(input.identity, input.organizationId).catch(() => null);
+    if (tk) {
+      lines.push(
+        `Tasks (${tk.manage ? "every task: this user manages tasks" : "visible to this user: ones they created or are assigned to"}): ` +
+          `${tk.open} open · ${tk.overdue} overdue · ${tk.dueInNext7Days} due in the next 7 days; ` +
+          `assigned to this user: ${tk.assignedToMe} open (${tk.assignedToMeOverdue} overdue), ${tk.awaitingMyAcceptance} awaiting their acceptance` +
+          (tk.capped ? " (first 2000 tasks only)" : "")
       );
     }
   }

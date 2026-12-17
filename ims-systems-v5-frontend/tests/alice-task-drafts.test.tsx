@@ -256,7 +256,7 @@ describe("Tasks page with an ALICE draft", () => {
         })
       )
     );
-    expect(w.create.mock.calls[0]![0].dueDate.slice(0, 10)).toBe("2027-05-20");
+    expect(w.create.mock.calls[0]![0].dueDate?.slice(0, 10)).toBe("2027-05-20");
     await waitFor(() => expect(savedRef(DRAFTS.create!)).toBe("TSK-199"));
   });
 

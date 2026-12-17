@@ -42,6 +42,7 @@ export const ALICE_TASK_TOOLS: GptToolDefinition[] = [
           mine: { type: "string", enum: [...TASK_MINE], description: "From the asking user's side. mine = created by or assigned to them." },
           assigneeName: { type: "string", description: "An assignee's name." },
           createdByName: { type: "string", description: "The creator's name." },
+          unitName: { type: "string", description: "A functional unit: team tasks for that unit." },
           declined: { type: "boolean", description: "true: tasks an assignee declined." },
           awaitingAcceptance: { type: "boolean", description: "true: open tasks with an assignee who has not accepted or declined yet." },
           dueWithinDays: { type: "integer", minimum: 1, maximum: 365, description: "Open tasks due from today up to N days ahead (this week = 7)." },

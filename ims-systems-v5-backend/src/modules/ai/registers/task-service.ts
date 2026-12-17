@@ -481,6 +481,13 @@ export function createAliceTasks(deps: { registers: AliceRegisters }) {
     if (!L) return forbidden();
     let assigneeIds: string[] | null = null;
     let creatorIds: string[] | null = null;
+    let unitIds: string[] | null = null;
+    if (args.unitName) {
+      const r = await resolveName(organizationId, "unit", "unitName", args.unitName);
+      if ("clarify" in r) return clarify(r.clarify);
+      if ("none" in r) return { status: "zero_results", payload: { status: "zero_results", message: r.none }, cards: [] };
+      unitIds = r.ids;
+    }
     for (const [label, value] of [
       ["assigneeName", args.assigneeName],
       ["createdByName", args.createdByName],
@@ -516,6 +523,7 @@ export function createAliceTasks(deps: { registers: AliceRegisters }) {
       if (args.mine === "awaiting_my_acceptance" && !(mine?.acceptance === "Pending" && isOpen(t))) return false;
       if (assigneeIds && !t.assignees.some((a) => assigneeIds!.includes(a.userId))) return false;
       if (creatorIds && !creatorIds.includes(t.createdBy)) return false;
+      if (unitIds && !(t.teamPriority && t.businessUnitId && unitIds.includes(t.businessUnitId))) return false;
       if (args.declined !== undefined && t.assignees.some((a) => a.acceptance === "Declined") !== args.declined) return false;
       if (args.awaitingAcceptance !== undefined && (isOpen(t) && t.assignees.some((a) => a.acceptance === "Pending")) !== args.awaitingAcceptance) return false;
       if (windowEnd && !(isOpen(t) && t.dueDate && t.dueDate >= todayStart && t.dueDate < windowEnd)) return false;
@@ -803,5 +811,36 @@ export function createAliceTasks(deps: { registers: AliceRegisters }) {
     }
   }
 
-  return { queryTasks, getTask, analytics };
+  // ── Chat context ─────────────────────────────────────────────────────────
+
+  /** Whether the user can open the Tasks page at all. */
+  async function canRead(identity: SecurityIdentity): Promise<boolean> {
+    return (await resolveTaskAccess(authorizer, identity)).read;
+  }
+
+  /**
+   * The org line's figures, for the tasks this user can see (everything for a
+   * manager, else what they created or are assigned to). Null without read.
+   */
+  async function snapshot(identity: SecurityIdentity, organizationId: string) {
+    const L = await load(identity, organizationId);
+    if (!L) return null;
+    const at = now();
+    const me = identity.subjectId;
+    const weekEnd = new Date(startOfUtcDay(at).getTime() + 8 * DAY);
+    const open = L.tasks.filter(isOpen);
+    const mineOpen = open.filter((t) => t.assignees.some((a) => a.userId === me && a.acceptance !== "Declined"));
+    return {
+      manage: L.access.manage,
+      capped: L.capped,
+      open: open.length,
+      overdue: open.filter((t) => isOverdue(t, at)).length,
+      dueInNext7Days: open.filter((t) => !isOverdue(t, at) && !!t.dueDate && t.dueDate < weekEnd).length,
+      assignedToMe: mineOpen.length,
+      assignedToMeOverdue: mineOpen.filter((t) => isOverdue(t, at)).length,
+      awaitingMyAcceptance: open.filter((t) => t.assignees.some((a) => a.userId === me && a.acceptance === "Pending")).length,
+    };
+  }
+
+  return { queryTasks, getTask, analytics, canRead, snapshot };
 }

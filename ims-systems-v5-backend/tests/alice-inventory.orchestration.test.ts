@@ -65,7 +65,8 @@ describe("forced inventory tools for clear asks", () => {
     expect(forced("Which audits are overdue?")).toMatchObject({ name: "query_audits" });
     expect(forced("What does our calibration procedure say?")).toBeNull();
     expect(forced("Can Pat review the risk?")).toBeNull();
-    expect(forced("Which tasks are overdue?")).toBeNull();
+    // Tasks have their own forced view (Tasks Phase 4), never an inventory one.
+    expect(forced("Which tasks are overdue?")).toMatchObject({ name: "analytics_tasks", view: "overdue" });
     expect(forced("Who are our biggest stockholders?")).toBeNull();
   });
 

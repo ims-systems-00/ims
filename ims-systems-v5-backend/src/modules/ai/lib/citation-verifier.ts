@@ -16,7 +16,13 @@ const REF_PATTERNS = [
   SUPPLIER_REF_RE(),
   // Management reviews and objectives, in capitals like the app: MR-LXYZ12-AB3C, KPI-LXYZ12-AB3C.
   REVIEW_REF_RE(),
+  // Tasks, in capitals like the app: TSK-MB2K8A-7TQD.
+  TASK_REF_RE(),
 ];
+
+function TASK_REF_RE(): RegExp {
+  return /\bTSK-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/g;
+}
 
 function REVIEW_REF_RE(): RegExp {
   return /\b(?:MR|KPI)-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/g;
@@ -71,6 +77,8 @@ export function verifyAliceCitations(
     tagPrefixes?: string[];
     /** The user's own message: a tag they typed may be repeated back. */
     alsoAllowed?: string;
+    /** Live tool results: a task reference they name (a workload row, a review's actions) is real. */
+    toolText?: string;
   } = {}
 ): CitationVerifyResult {
   const tagPrefixes = opts.tagPrefixes ?? [];
@@ -86,6 +94,9 @@ export function verifyAliceCitations(
     ...(opts.alsoAllowed ? (opts.alsoAllowed.toUpperCase().match(SUPPLIER_REF_RE()) ?? []) : []),
     // Likewise a review or objective reference ("MR-X is not one of ours").
     ...(opts.alsoAllowed ? (opts.alsoAllowed.toUpperCase().match(REVIEW_REF_RE()) ?? []) : []),
+    // And a task reference ("TSK-999 is not one you can see").
+    ...(opts.alsoAllowed ? (opts.alsoAllowed.toUpperCase().match(TASK_REF_RE()) ?? []) : []),
+    ...(opts.toolText ? (opts.toolText.match(TASK_REF_RE()) ?? []) : []),
   ]);
   const invented = claimed.filter((ref) => {
     if (userTyped.has(ref)) return false;
@@ -115,6 +126,8 @@ const TRAINING_LINK_RE = /(?:https?:\/\/[^\s)\]]+)?\/training\?[^\s)\]]*?\b(pers
 /** A management review link (review=) or a KPIs & objectives link (objective=). */
 const REVIEW_LINK_RE = /(?:https?:\/\/[^\s)\]]+)?\/management-reviews\?[^\s)\]]*?\b(review)=([A-Za-z0-9_-]{6,64})[^\s)\]]*/g;
 const OBJECTIVE_LINK_RE = /(?:https?:\/\/[^\s)\]]+)?\/kpi-objectives\?[^\s)\]]*?\b(objective)=([A-Za-z0-9_-]{6,64})[^\s)\]]*/g;
+/** A Tasks page link naming one task (task=). */
+const TASK_LINK_RE = /(?:https?:\/\/[^\s)\]]+)?\/tasks\?[^\s)\]]*?\b(task)=([A-Za-z0-9_-]{6,64})[^\s)\]]*/g;
 /** A legal register link naming one duty. */
 const LEGAL_LINK_RE = /(?:https?:\/\/[^\s)\]]+)?\/compliance\/legal-register\?[^\s)\]]*?\b(duty)=([A-Za-z0-9_-]{6,64})[^\s)\]]*/g;
 
@@ -199,6 +212,20 @@ export function verifyReviewLinks(answer: string, cards: AiContextCard[], toolTe
     openFrom: "Open objectives from the cited records above.",
   });
   return { text: objectives.text, invented: [...reviews.invented, ...objectives.invented] };
+}
+
+/**
+ * Tasks (task=). Their references are checked by verifyAliceCitations; the
+ * link carries the id, so a real reference with an invented link is caught
+ * here, and a link to a task the user cannot see is never written.
+ */
+export function verifyTaskLinks(answer: string, cards: AiContextCard[], toolText = ""): IdLinkResult {
+  return verifyIdLinks(answer, cards, toolText, {
+    path: "/tasks?",
+    re: TASK_LINK_RE,
+    noun: "task",
+    openFrom: "Open tasks from the cited records above.",
+  });
 }
 
 // ── Document quotes and citation locations ──────────────────────────────────

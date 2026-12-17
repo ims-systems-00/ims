@@ -49,8 +49,9 @@ const MODULE_PATTERNS: Array<{ module: AiIntentModule; re: RegExp }> = [
     re: /\b(management reviews?|management review meetings?|9\.3(?:\.\d)?|MR-[A-Z0-9][A-Z0-9-]*|(?<!suppliers?\s|vendors?\s)kpis?|key performance indicators?|KPI-[A-Z0-9][A-Z0-9-]*|6\.2|9\.1\.1|(?:our|organisational|business unit|quality|environmental|safety|strategic) objectives?|objectives? (?:are |is )?(?:off|on|behind) (?:track|target)|(?:our|the) (?:(?!audit\b|training\b|course\b|learning\b|lesson\b|session\b)[\w-]+ ){1,3}objectives?\b(?! of\b)|(?:have|got) (?:an?|any) objectives?|(?:add|create|draft|record) (?:an?|a new|new|another) objective\b(?!s? (?:to|for|in) (?:the |this |our |an? )?(?:audit|training|course|session)))\b/i,
   },
   {
+    // Before the other modules: "actions from RK-014" and "TSK-…" are tasks.
     module: "tasks",
-    re: /\b(tasks?|to-?dos?|action items?|assignees?|due date|asap)\b/i,
+    re: /\b(tasks?|to-?dos?|action items?|assignees?|due date|asap|TSK-[A-Z0-9][A-Z0-9-]*|on my plate|my (?:work|workload)|assigned to me|actions? (?:(?:are|is|still|open|outstanding|left) ){0,3}(?:from|on|for|raised (?:from|on|against)|linked to) (?:RK|INC|AUD|OFI|SUP)-[A-Z0-9-]+)\b/i,
   },
   {
     module: "incidents",

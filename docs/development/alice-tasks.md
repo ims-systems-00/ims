@@ -79,7 +79,7 @@ Other facts:
 | 1 | Visibility fix, fixture, read tools | Done (2026-12-17) | See "Phase 1 delivered" below. Plan as written: **One shared rule** (`taskVisibility(identity)`: everything for Super Admin / manage, else created-by or assigned-to) applied to all six leaking paths, with a leak test per path, and the 2 stale tests updated to the manager rule (plus a test that a non-manager is still hidden). Fixture `alice-tasks-fixture.ts` (created / assigned / team / declined / overdue / complete / deleted / linked to several modules, another organisation, injected text). Read tools (kept to 3): `query_tasks` (text, status, overdue, due window, priority, assignee, created by me / assigned to me, awaiting my acceptance, declined, source module / record reference, team or individual), `get_task` (by reference or page id: assignees with acceptance, source record with its reference and link, attachments by name, recent activity), `analytics_tasks` (views: `my_work`, `overview` with the page's status counts, `overdue`, `by_assignee` (manager only), `by_source`, `declined_or_unaccepted`, `stale`). `list_tasks` stays as an alias or is retired (decision 5). |
 | 2 | Drafts | Done (2026-12-17) | See "Phase 2 delivered" below. Plan as written: As decided: create (name, description, due date, priority, assignees or team unit, optional source record), edit (creator-only fields refused for others), and any of complete / nudge / accept / decline chosen in the decisions. Never delete. Server side only until Phase 3. |
 | 3 | UI | Done (2026-12-17) | See "Phase 3 delivered" below. Plan as written: Card kinds on `alice-register-proposal-card.tsx`; tasks page `?create=1` prefill (including due date, priority, assignees, team, source), `?task=<id>&edit=1`, and confirm entry points for the chosen actions; outcome keys reused (`task.*`). Replace the old `create_task` card. |
-| 4 | Prompt and orchestration | Not started | `TASK_RULES`, forced tools (my work, overdue, a TSK- reference, "actions from <reference>"), router, page context and prompts, org line ("Tasks (visible to this user): …"), follow-ups, reference and link checks. |
+| 4 | Prompt and orchestration | Done (2026-12-17) | See "Phase 4 delivered" below. Plan as written: `TASK_RULES`, forced tools (my work, overdue, a TSK- reference, "actions from <reference>"), router, page context and prompts, org line ("Tasks (visible to this user): …"), follow-ups, reference and link checks. |
 | 5 | Evals and docs | Not started | `golden-questions-tasks.ts`, `pnpm eval:alice --set=tasks` with the same cost controls as reviews (`--dry-run`, `--smoke`, `--max-tokens`), scripted-model agent test with a whole-database snapshot. Live eval only when you say so. |
 
 ## Phase 1 delivered (2026-12-17)
@@ -121,6 +121,51 @@ Other facts:
   - Accept and decline stay on the page, with no draft (decision 4).
 - **Tests:** frontend `tests/alice-task-drafts.test.tsx` (12). Backend: `alice-tasks.proposals.test.ts` (22) now asserts that the drafts are offered, that the old tool is hidden, and that a call to it becomes the checked create draft. `alice-reviews.orchestration.test.ts` no longer pins the exact prompt version.
 - **Checks:** backend tsc is clean (src and tests). Full backend run: 2,875 pass, with the same 4 known unrelated failures. Frontend tsc shows only the 7 known `audits-list-page.test.tsx` errors. Full frontend run: 865 pass, 28 fail. The same 28 fail on the code without this phase, including `tasks-list-page.test.tsx`, which looks for empty-state text the page no longer shows.
+
+## Phase 4 delivered (2026-12-17)
+
+- **Rules:** `TASK_RULES` in `ai-chat.service.ts` go only to users who can open the Tasks page. They cover:
+  - which tool answers each kind of question
+  - the page's visibility rule, with `by_assignee` for managers only
+  - the page's words: statuses, acceptance, priorities, and overdue meaning not Complete and due before today
+  - no progress figures and no recounting
+  - citing by TSK- reference with the tool's link
+  - the four drafts, which ask for the due date and assignees rather than guessing
+  - what ALICE never does: delete, accept or decline for someone, touch files, or reopen
+  - fenced text
+  - Prompt version `alice-chat-2026-12-17-tasks`.
+- **`list_tasks` retired:** it is in `LEGACY_REGISTER_TOOL_NAMES`, so it is hidden when the query layer is on. Any call is translated to `query_tasks`: incomplete becomes state `open`, overdue becomes state `overdue`, and priority, assignee, unit and limit carry over; `updatedSinceDays` has no equivalent and is dropped. This includes the person filter's forced `list_tasks`. `query_tasks` gained a `unitName` filter (team tasks for that unit) so the old unit filter keeps working. Without the query layer, `list_tasks` is still offered.
+- **Forced tools** (`resolveTaskForcedTool`, in `resolveRegisterForcedTool` right after reviews). They run only for users who can read tasks; otherwise the chat falls back as other modules do. An empty task answer is final.
+  - **A TSK- reference:** `get_task`, also before a change, so the draft starts from the task.
+  - **Other change asks** (create, assign, complete, nudge, delete…) force nothing; the model drafts or refuses.
+  - **"Actions / tasks from RK- / INC- / AUD- / OFI- / SUP-…":** `query_tasks sourceReference`, with state `open` when the ask says open, still or left.
+  - **Someone else's tasks** ("assigned to Tom", "Dana's tasks") go to the person filter, which now runs `query_tasks assigneeName`.
+  - **Views:**
+    - my_work: "on my plate", "my tasks", "what should I chase"
+    - overdue
+    - declined_or_unaccepted, or `query_tasks mine=awaiting_my_acceptance` for "waiting for me to accept"
+    - stale: "gone quiet"
+    - by_assignee: "workload by person"
+    - by_source: "across modules"
+    - overview: "how many"
+  - **Queries:** "due this week / in the next N days" → `query_tasks dueWithinDays`; "high priority / ASAP" → `query_tasks priority=High`; "tasks I created" → `query_tasks mine=created_by_me`.
+  - On the Tasks page plain asks are enough ("what's overdue?", "who hasn't accepted yet?").
+  - Corrective actions stay with audits, and management review actions stay with reviews.
+- **Router:** TSK- references, "on my plate", "my work", "assigned to me" and "actions … from RK-…" route to tasks.
+- **Org line:** a manager's line is labelled "every task: this user manages tasks"; everyone else's is "visible to this user: ones they created or are assigned to". It gives open, overdue and due in the next 7 days, then for the user: assigned open (overdue) and awaiting their acceptance. Built from the page's own rule (`tasksFor(...).snapshot`).
+- **Follow-ups and the open task:** tasks cited earlier are remembered as "TSK-… name (task)" and read with `get_task`. The open task on the Tasks page is named "a task (read it with get_task id=…)".
+- **Reference and link checks:**
+  - TSK- references are checked like the other modules' references. One that a live tool listed counts as real even without a card (a workload row, a review's actions), as does one the user typed.
+  - `verifyTaskLinks` removes `/tasks?task=` links that no tool returned.
+- **Frontend:** the Tasks page suggestions are now "What's on my plate this week?", "Which tasks are overdue?", "Who hasn't accepted their tasks yet?", "Which tasks have gone quiet?" and "What should I chase today?". The open task was already passed as page context.
+- **Tests:**
+  - New: backend `alice-tasks.orchestration.test.ts` (42), frontend `alice-tasks-page-context.test.ts` (3).
+  - `alice-inventory.orchestration.test.ts` now expects "Which tasks are overdue?" to run the tasks overdue view; it previously forced nothing.
+  - Fixed a type error in the Phase 3 frontend test.
+- **Checks:**
+  - Backend: tsc clean (src and tests). Full run 2,917 pass, with the same 4 known unrelated failures.
+  - Frontend: tsc shows only the 7 known `audits-list-page.test.tsx` errors. Full run 868 pass, 28 fail: the same 28 in the same 16 files as on the code before this work.
+  - No live eval.
 
 ## Decisions (accepted 2026-12-17, all as recommended)
 

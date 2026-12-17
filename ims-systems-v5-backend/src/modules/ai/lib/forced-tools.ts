@@ -19,6 +19,7 @@ export type AliceAnalyticsKind =
   | "training_view"
   | "legal_view"
   | "review_view"
+  | "task_view"
   | null;
 
 export type ForcedAliceTool = {
@@ -195,7 +196,7 @@ export function emptyRetryTool(
   intent: AiChatIntent
 ): ForcedAliceTool | null {
   // An empty inventory or supplier answer is an answer; never fall back to risks.
-  if (forced?.analyticsKind === "inventory_view" || forced?.analyticsKind === "supplier_view" || forced?.analyticsKind === "training_view" || forced?.analyticsKind === "legal_view") return null;
+  if (forced?.analyticsKind === "inventory_view" || forced?.analyticsKind === "supplier_view" || forced?.analyticsKind === "training_view" || forced?.analyticsKind === "legal_view" || forced?.analyticsKind === "task_view") return null;
   if (forced?.analyticsKind === "person_filter") {
     const name =
       (typeof forced.args.raisedByName === "string" &&
@@ -348,6 +349,9 @@ export function resolveRegisterForcedTool(message: string, pageHint?: string): F
   if (review) return review;
   // "Change KPI-NF-002's wording" is a draft ask, not asset NF-002.
   if (isReviewChangeAsk(text, pageHint)) return null;
+  // Before suppliers, audits and the register views: "actions from SUP-010 / RK-014", "overdue tasks".
+  const task = resolveTaskForcedTool(text, pageHint);
+  if (task) return task;
   const supplier = resolveSupplierForcedTool(text);
   if (supplier) return supplier;
   // Before training, documents, audits and inventory: "is the legal register ready for the audit".
@@ -751,4 +755,83 @@ export function resolveReviewForcedTool(message: string, pageHint?: string): For
   // "Objectives for the workshop" needs a unit the model fills in.
   if (/\b(?:objectives?|kpis?)\b.*\b(?:for|in|at|of) (?:the )?(?!us\b|our\b|this\b|track\b|target\b)[a-z]/i.test(text)) return null;
   return { name: "query_objectives", args: {}, analyticsKind: "review_view" };
+}
+
+// ── Tasks ───────────────────────────────────────────────────────────────────
+
+const TASK_REF = /\bTSK-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/i;
+/** Words that make an ask about tasks wherever it is asked ("actions" alone needs a record reference). */
+const TASK_WORDS =
+  /\b(tasks?|to-?dos?|action items?|TSK-[A-Z0-9][A-Z0-9-]*|on my plate|my (?:work|workload|actions)|assigned to me|what should i (?:do|chase|work on)|(?:should|do) i chase|chase (?:today|this week))\b/i;
+/** Corrective actions are audit findings, not the Tasks page. */
+const NOT_TASK_WORDS = /\bcorrective actions?\b/i;
+/** On the Tasks page these are enough on their own ("what's overdue?", "who hasn't accepted?"). */
+const TASK_PAGE_CUES =
+  /\b(overdue|late|due|accept(?:ed|ance)?|declin(?:e|ed)|stale|quiet|plate|my work|priority|urgent|how many|chase|workload|assignees?)\b/i;
+/** A draft ask ("create a task…", "complete TSK-…", "nudge Tom"): the model drafts or refuses. */
+const TASK_CHANGE_ASK =
+  /^(?:(?:hey |hi )?alice,?\s+)?(?:please\s+|can you\s+|could you\s+|would you\s+)?(create|add|raise|make|set up|log|assign|reassign|change|move|update|rename|extend|push back|bring forward|complete|finish|mark|close|nudge|remind|chase up|delete|remove|accept|decline|reopen)\b/i;
+/** Records a task can be raised from, by the references people cite. */
+const SOURCE_REF = /\b((?:RK|INC|AUD|OFI|SUP)-[A-Z0-9]+(?:-[A-Z0-9]+)*|ASL-[A-Z0-9]{4,10}-[A-Z0-9]{3,8})\b/i;
+/** Someone else's tasks: the person filter (list_tasks → query_tasks assigneeName) answers it. */
+const OTHER_PERSON = /\b(?:assigned to|given to|for)\s+(?!me\b|us\b|the\b|this\b|today\b|tomorrow\b|next\b)[A-Z][a-z]+\b|\b(?!My\b|Our\b)[A-Z][a-z]+'s (?:tasks|work|workload|actions|to-?dos?)\b/;
+
+const taskView = (view: string, extra: Record<string, unknown> = {}): ForcedAliceTool => ({
+  name: "analytics_tasks",
+  args: { view, ...extra },
+  analyticsKind: "task_view",
+});
+const taskQuery = (args: Record<string, unknown>): ForcedAliceTool => ({ name: "query_tasks", args, analyticsKind: "task_view" });
+
+/** An ask about tasks (task words, or a cue on the Tasks page), whatever the tool. */
+export function isTaskAsk(message: string, pageHint?: string): boolean {
+  const text = message.trim();
+  if (NOT_TASK_WORDS.test(text)) return false;
+  if (TASK_WORDS.test(text)) return true;
+  if (/\bactions?\b/i.test(text) && SOURCE_REF.test(text)) return true;
+  return pageHint === "tasks" && TASK_PAGE_CUES.test(text);
+}
+
+/**
+ * Clear task asks that always need the same tool first. The chat service
+ * keeps them only for users who can read tasks. A TSK- reference is read with
+ * get_task (also before a change, so the draft starts from the task); other
+ * change asks go to the model, which drafts or refuses. "Actions from RK-014"
+ * are the tasks raised from that record. Someone else's tasks go to the
+ * person filter.
+ *
+ * @param pageHint the sidebar's module hint (page surface only).
+ */
+export function resolveTaskForcedTool(message: string, pageHint?: string): ForcedAliceTool | null {
+  const text = message.trim();
+  if (!isTaskAsk(text, pageHint)) return null;
+
+  const ref = TASK_REF.exec(text);
+  if (ref) return { name: "get_task", args: { task: ref[0].toUpperCase() }, analyticsKind: "task_view" };
+  if (TASK_CHANGE_ASK.test(text)) return null;
+
+  const source = SOURCE_REF.exec(text);
+  if (source && /\b(tasks?|actions?|to-?dos?)\b/i.test(text)) {
+    return taskQuery({ sourceReference: source[1]!.toUpperCase(), ...(/\b(open|outstanding|still|left|remaining)\b/i.test(text) ? { state: "open" } : {}) });
+  }
+  if (OTHER_PERSON.test(text)) return null;
+
+  if (/\b(workload|who has the most|by (?:person|assignee|people)|per (?:person|assignee)|each person|everyone'?s)\b/i.test(text)) return taskView("by_assignee");
+  if (/\b(by (?:module|source|record)|across (?:the |all )?modules|which modules?|where (?:do|are) (?:our |the )?tasks come from)\b/i.test(text)) return taskView("by_source");
+  if (/\b(stale|gone quiet|no (?:activity|updates?|progress)|not (?:been )?(?:touched|updated)|stuck|dormant)\b/i.test(text)) return taskView("stale");
+  if (/\b(?:accept|declin)/i.test(text)) {
+    if (/\b(?:waiting (?:for|on) me|for me to accept|(?:i|me) (?:need|have) to accept|my acceptance)\b/i.test(text)) return taskQuery({ mine: "awaiting_my_acceptance", sort: "due_asc" });
+    return taskView("declined_or_unaccepted");
+  }
+  if (/\b(on my plate|my (?:tasks|work|workload|to-?dos?|actions)|assigned to me|what should i (?:do|chase|work on)|(?:should|do) i chase|chase (?:today|this week)|i(?:'ve| have) got)\b/i.test(text)) return taskView("my_work");
+  if (/\b(i (?:created|raised|set|assigned)|created by me|i(?:'ve| have) (?:created|raised|set|assigned))\b/i.test(text)) return taskQuery({ mine: "created_by_me", state: "open", sort: "due_asc" });
+  if (/\b(overdue|late|past (?:their |the )?due|missed (?:the |their )?(?:due date|deadline))\b/i.test(text)) return taskView("overdue");
+  const within = /\bdue (?:in the next|within) (\d{1,3}) days?\b/i.exec(text);
+  if (within || /\bdue (?:this week|soon|next week|today|tomorrow)\b/i.test(text)) {
+    const days = within ? Number(within[1]) : /\bnext week\b/i.test(text) ? 14 : /\btoday\b/i.test(text) ? 1 : 7;
+    return taskQuery({ state: "open", dueWithinDays: Math.min(Math.max(days, 1), 365), sort: "due_asc" });
+  }
+  if (/\b(high[- ]priority|urgent|asap)\b/i.test(text)) return taskQuery({ state: "open", priority: "High", sort: "due_asc" });
+  if (/\b(how many|count|overview|summary|summari[sz]e|status of|breakdown)\b/i.test(text)) return taskView("overview");
+  return null;
 }

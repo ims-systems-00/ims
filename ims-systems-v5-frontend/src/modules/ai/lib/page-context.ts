@@ -200,9 +200,11 @@ export function suggestedPromptsForModule(
       ];
     case "tasks":
       return [
-        "Show high priority tasks that need attention ASAP",
-        "Which incomplete tasks are overdue?",
-        "Summarise my open tasks by priority",
+        "What's on my plate this week?",
+        "Which tasks are overdue?",
+        "Who hasn't accepted their tasks yet?",
+        "Which tasks have gone quiet?",
+        "What should I chase today?",
       ];
     case "suppliers":
       return [

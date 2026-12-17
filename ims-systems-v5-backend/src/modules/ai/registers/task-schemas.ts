@@ -51,6 +51,8 @@ export const queryTasksArgsSchema = z.object({
   assigneeName: text(120),
   /** The creator's name. */
   createdByName: text(120),
+  /** A functional unit's name: team tasks for that unit. */
+  unitName: text(120),
   /** Tasks with at least one assignee who declined. */
   declined: z.boolean().optional(),
   /** Tasks with at least one assignee who has not accepted or declined yet. */

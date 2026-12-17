@@ -112,6 +112,8 @@ export const LEGACY_REGISTER_TOOL_NAMES = new Set([
   "propose_create_ofi",
   // Replaced by propose_task_create (checked draft that opens the task form).
   "propose_create_task",
+  // Replaced by query_tasks / analytics_tasks (the Tasks page's visibility rule).
+  "list_tasks",
 ]);
 
 const nameProps = {
@@ -483,6 +485,21 @@ export function translateLegacyRegisterCall(name: string, args: Args): { name: s
     const title = typeof args.title === "string" ? args.title : "";
     const description = typeof args.description === "string" && args.description.trim() ? args.description : title;
     return { name: "propose_raise_ofi", args: { title, opportunityForImprovement: description } };
+  }
+  if (name === "list_tasks") {
+    // Incomplete by default, as list_tasks was; updatedSinceDays has no equivalent.
+    const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : undefined);
+    return {
+      name: "query_tasks",
+      args: {
+        state: args.overdue ? "overdue" : args.incomplete === false ? undefined : "open",
+        ...(str(args.priority) ? { priority: args.priority } : {}),
+        ...(str(args.assigneeName) ? { assigneeName: args.assigneeName } : {}),
+        ...(str(args.unitName) ? { unitName: args.unitName } : {}),
+        sort: "due_asc",
+        ...(args.limit ? { limit: args.limit } : {}),
+      },
+    };
   }
   if (name === "propose_create_task") {
     // The old tool had no assignees: the new draft asks for who it is for.
