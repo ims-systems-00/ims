@@ -211,6 +211,81 @@ const moduleOfType = (moduleType: string): TaskSourceModule | null =>
 
 export type SourceInfo = { kind: string; reference: string | null; title: string | null; href: string | null };
 
+type Lookup = {
+  /** The permission that module checks for read. */
+  resource: string;
+  /** Records by filter, inside the user's scope for that module. */
+  find: (filter: Row) => Promise<Row[]>;
+  /** Fields that hold the reference people cite. */
+  refFields: string[];
+  info: (d: Row) => Omit<SourceInfo, "kind">;
+};
+
+/** How each source module is read, scoped as that module scopes it. */
+function sourceLookups(organizationId: string, scope: RegisterScope): Record<string, Lookup> {
+  const model = <M>(m: M) => m as unknown as { find: (f: Row, p: Row) => { limit: (n: number) => { lean: () => Promise<Row[]> } } };
+  const live = (filter: Row) => ({ organizationId, deletedAt: null, ...filter });
+  const read = <M>(m: () => M, fields: Row, wrap: (f: Row) => Row = (f) => f) => (filter: Row) =>
+    model(m()).find(wrap(live(filter)), fields).limit(200).lean();
+  const unit = (f: Row) => withScope(f, scope);
+  return {
+    risks: {
+      resource: "risks",
+      find: read(getRiskModel, { reference: 1, title: 1 }, unit),
+      refFields: ["reference"],
+      info: (d) => ({ reference: str(d.reference), title: plain(d.title, 80), href: riskHref(str(d._id)) }),
+    },
+    incidents: {
+      resource: "incidents",
+      find: read(getIncidentModel, { reference: 1, title: 1 }, unit),
+      refFields: ["reference"],
+      info: (d) => ({ reference: str(d.reference), title: plain(d.title, 80), href: incidentHref(str(d._id)) }),
+    },
+    audits: {
+      resource: "audits",
+      find: read(getAuditModel, { reference: 1, title: 1, type: 1 }, unit),
+      refFields: ["reference"],
+      info: (d) => ({ reference: str(d.reference), title: plain(d.title, 80), href: auditHref(d) }),
+    },
+    cips: {
+      resource: "ofi",
+      find: read(getOfiModel, { reference: 1, title: 1 }, unit),
+      refFields: ["reference"],
+      info: (d) => ({ reference: str(d.reference), title: plain(d.title, 80), href: ofiHref(str(d._id)) }),
+    },
+    managementreviews: {
+      resource: "management-reviews",
+      find: read(getManagementReviewModel, { reference: 1, title: 1 }, (f) => withPrivacyScope(f, scope, "reviews")),
+      refFields: ["reference"],
+      info: (d) => ({ reference: str(d.reference), title: plain(d.title, 80), href: reviewHref(str(d._id)) }),
+    },
+    suppliers: {
+      resource: "suppliers",
+      find: read(getAslSupplierModel, { reference: 1, name: 1 }),
+      refFields: ["reference"],
+      info: (d) => ({ reference: str(d.reference) || null, title: plain(d.name, 80), href: supplierHref(str(d._id)) }),
+    },
+    customers: {
+      resource: "customers",
+      find: read(getCustomerModel, { reference: 1, name: 1 }),
+      refFields: ["reference"],
+      info: (d) => ({ reference: str(d.reference) || null, title: plain(d.name, 80), href: `/customers?customer=${encodeURIComponent(str(d._id))}` }),
+    },
+    inventory: {
+      resource: "inventory",
+      find: async (filter) => [
+        ...(await read(getInventoryAssetModel, { tag: 1, name: 1 })(filter)),
+        ...(await read(getInventoryStockModel, { code: 1, name: 1 })(filter)),
+      ],
+      refFields: ["tag", "code"],
+      info: (d) =>
+        d.tag
+          ? { reference: str(d.tag), title: plain(d.name, 80), href: assetHref(str(d._id)) }
+          : { reference: str(d.code), title: plain(d.name, 80), href: STOCK_HREF },
+    },
+  };
+}
+
 /**
  * Name the records tasks came from, only where the user may see them: the
  * module's read permission and, for risks, incidents, audits, OFIs and
@@ -230,67 +305,11 @@ async function sourceInfo(
   }
   const out = new Map<string, SourceInfo>();
   const key = (type: string, id: string) => `${type}:${id}`;
-  type Lookup = {
-    resource: string;
-    find: (ids: string[]) => Promise<Row[]>;
-    info: (d: Row) => Omit<SourceInfo, "kind">;
-  };
-  const model = <M>(m: M) => m as unknown as { find: (f: Row, p: Row) => { lean: () => Promise<Row[]> } };
-  const lookups: Record<string, Lookup> = {
-    risks: {
-      resource: "risks",
-      find: (ids) => model(getRiskModel()).find(withScope({ organizationId, deletedAt: null, _id: { $in: ids } }, scope), { reference: 1, title: 1 }).lean(),
-      info: (d) => ({ reference: str(d.reference), title: plain(d.title, 80), href: riskHref(str(d._id)) }),
-    },
-    incidents: {
-      resource: "incidents",
-      find: (ids) => model(getIncidentModel()).find(withScope({ organizationId, deletedAt: null, _id: { $in: ids } }, scope), { reference: 1, title: 1 }).lean(),
-      info: (d) => ({ reference: str(d.reference), title: plain(d.title, 80), href: incidentHref(str(d._id)) }),
-    },
-    audits: {
-      resource: "audits",
-      find: (ids) => model(getAuditModel()).find(withScope({ organizationId, deletedAt: null, _id: { $in: ids } }, scope), { reference: 1, title: 1, type: 1 }).lean(),
-      info: (d) => ({ reference: str(d.reference), title: plain(d.title, 80), href: auditHref(d) }),
-    },
-    cips: {
-      resource: "ofi",
-      find: (ids) => model(getOfiModel()).find(withScope({ organizationId, deletedAt: null, _id: { $in: ids } }, scope), { reference: 1, title: 1 }).lean(),
-      info: (d) => ({ reference: str(d.reference), title: plain(d.title, 80), href: ofiHref(str(d._id)) }),
-    },
-    managementreviews: {
-      resource: "management-reviews",
-      find: (ids) =>
-        model(getManagementReviewModel())
-          .find(withPrivacyScope({ organizationId, deletedAt: null, _id: { $in: ids } }, scope, "reviews"), { reference: 1, title: 1 })
-          .lean(),
-      info: (d) => ({ reference: str(d.reference), title: plain(d.title, 80), href: reviewHref(str(d._id)) }),
-    },
-    suppliers: {
-      resource: "suppliers",
-      find: (ids) => model(getAslSupplierModel()).find({ organizationId, deletedAt: null, _id: { $in: ids } }, { reference: 1, name: 1 }).lean(),
-      info: (d) => ({ reference: str(d.reference) || null, title: plain(d.name, 80), href: supplierHref(str(d._id)) }),
-    },
-    customers: {
-      resource: "customers",
-      find: (ids) => model(getCustomerModel()).find({ organizationId, deletedAt: null, _id: { $in: ids } }, { reference: 1, name: 1 }).lean(),
-      info: (d) => ({ reference: str(d.reference) || null, title: plain(d.name, 80), href: `/customers?customer=${encodeURIComponent(str(d._id))}` }),
-    },
-    inventory: {
-      resource: "inventory",
-      find: async (ids) => [
-        ...(await model(getInventoryAssetModel()).find({ organizationId, deletedAt: null, _id: { $in: ids } }, { tag: 1, name: 1 }).lean()),
-        ...(await model(getInventoryStockModel()).find({ organizationId, deletedAt: null, _id: { $in: ids } }, { code: 1, name: 1 }).lean()),
-      ],
-      info: (d) =>
-        d.tag
-          ? { reference: str(d.tag), title: plain(d.name, 80), href: assetHref(str(d._id)) }
-          : { reference: str(d.code), title: plain(d.name, 80), href: STOCK_HREF },
-    },
-  };
+  const lookups = sourceLookups(organizationId, scope);
   for (const [type, ids] of byType) {
     const lookup = lookups[type === "ofi" ? "cips" : type];
     if (!lookup || !(await allows(authorizer, identity, lookup.resource))) continue;
-    const docs = await lookup.find([...new Set(ids)]).catch(() => [] as Row[]);
+    const docs = await lookup.find({ _id: { $in: [...new Set(ids)] } }).catch(() => [] as Row[]);
     for (const d of docs) out.set(key(type, str(d._id)), { kind: sourceLabel(type), ...lookup.info(d) });
   }
   // Every task with a source gets an entry: named, or only its kind.
@@ -300,6 +319,35 @@ async function sourceInfo(
     if (!out.has(k)) out.set(k, { kind: sourceLabel(t.source.moduleType), reference: null, title: null, href: null });
   }
   return out;
+}
+
+export type FoundSource = SourceInfo & { moduleType: string; moduleId: string };
+
+/**
+ * The record a new task is raised from, by the reference people cite (RK-014,
+ * INC-003, AUD-001, OFI-001, MR-…, an asset tag or stock code, a supplier's
+ * reference), among the records this user can see. Several matches get a
+ * question.
+ */
+export async function findSourceRecord(
+  authorizer: Authorizer,
+  identity: SecurityIdentity,
+  organizationId: string,
+  scope: RegisterScope,
+  reference: string
+): Promise<{ found: FoundSource } | { clarify: string[] } | null> {
+  const ref = reference.trim();
+  if (!ref) return null;
+  const exact = { $regex: `^${ref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" };
+  const hits: FoundSource[] = [];
+  for (const [type, lookup] of Object.entries(sourceLookups(organizationId, scope))) {
+    if (!(await allows(authorizer, identity, lookup.resource))) continue;
+    const docs = await lookup.find({ $or: lookup.refFields.map((f) => ({ [f]: exact })) }).catch(() => [] as Row[]);
+    for (const d of docs) hits.push({ kind: sourceLabel(type), moduleType: type, moduleId: str(d._id), ...lookup.info(d) });
+  }
+  if (hits.length === 1) return { found: hits[0]! };
+  if (hits.length > 1) return { clarify: hits.slice(0, 8).map((h) => `${h.kind} ${h.reference}${h.title ? ` ${h.title}` : ""}`) };
+  return null;
 }
 
 const sourceOf = (t: TaskLean, sources: Map<string, SourceInfo>) =>

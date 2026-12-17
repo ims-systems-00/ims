@@ -186,10 +186,15 @@ export type RegisterDraftKind =
   | "review_action_task"
   | "create_kpi_objective"
   | "update_kpi_objective"
-  | "kpi_objective_measures";
+  | "kpi_objective_measures"
+  // Tasks (task-proposals.ts)
+  | "create_task"
+  | "update_task"
+  | "complete_task"
+  | "nudge_task";
 
 /** Modules a draft can target. */
-export type DraftModule = RegisterModule | "audits" | "ofi" | "inventory" | "suppliers" | "training" | "legal_register" | "management_reviews" | "kpi_objectives";
+export type DraftModule = RegisterModule | "audits" | "ofi" | "inventory" | "suppliers" | "training" | "legal_register" | "management_reviews" | "kpi_objectives" | "tasks";
 
 export type RegisterDraftChange = { field: string; label: string; before: string | null; after: string };
 

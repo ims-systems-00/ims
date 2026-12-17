@@ -64,7 +64,7 @@ import {
 } from "./training-tools";
 import { ALICE_LEGAL_DRAFT_TOOLS, ALICE_LEGAL_TOOLS, LEGAL_PROPOSAL_TOOLS, LEGAL_QUERY_TOOL_NAMES, runLegalProposal, runLegalQuery } from "./legal-tools";
 import { ALICE_REVIEW_DRAFT_TOOLS, ALICE_REVIEW_TOOLS, REVIEW_PROPOSAL_TOOLS, REVIEW_QUERY_TOOL_NAMES, runReviewProposal, runReviewQuery } from "./review-tools";
-import { ALICE_TASK_TOOLS, runTaskQuery, TASK_QUERY_TOOL_NAMES } from "./task-tools";
+import { ALICE_TASK_TOOLS, runTaskProposal, runTaskQuery, TASK_PROPOSAL_TOOLS, TASK_QUERY_TOOL_NAMES } from "./task-tools";
 import { catalogueClauses } from "../registers/readiness";
 
 /** Draft tools → proposals method. */
@@ -98,6 +98,7 @@ export const REGISTER_TOOL_NAMES = new Set([
   ...REVIEW_QUERY_TOOL_NAMES,
   ...REVIEW_PROPOSAL_TOOLS.keys(),
   ...TASK_QUERY_TOOL_NAMES,
+  ...TASK_PROPOSAL_TOOLS.keys(),
 ]);
 
 /** Legacy tools replaced by the query layer when it is on. */
@@ -555,10 +556,13 @@ export async function executeRegisterTool(
     SUPPLIER_PROPOSAL_TOOLS.has(name) ||
     TRAINING_PROPOSAL_TOOLS.has(name) ||
     LEGAL_PROPOSAL_TOOLS.has(name) ||
-    REVIEW_PROPOSAL_TOOLS.has(name)
+    REVIEW_PROPOSAL_TOOLS.has(name) ||
+    TASK_PROPOSAL_TOOLS.has(name)
   ) {
     const result = proposalMethod
       ? await createRegisterProposals({ authorizer: registers.authorizer, registers })[proposalMethod](identity, organizationId, args)
+      : TASK_PROPOSAL_TOOLS.has(name)
+        ? await runTaskProposal(name, args, { identity, organizationId, registers })
       : REVIEW_PROPOSAL_TOOLS.has(name)
         ? await runReviewProposal(name, args, { identity, organizationId, registers })
       : LEGAL_PROPOSAL_TOOLS.has(name)

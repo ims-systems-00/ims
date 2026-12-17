@@ -12,6 +12,7 @@ import type { SecurityIdentity } from "../../../security";
 import { TASK_PRIORITIES } from "../../tasks/types";
 import type { AliceRegisters, RegisterResult } from "../registers/service";
 import { TASK_MINE, TASK_SOURCE_MODULE_NAMES, TASK_STATES, TASK_VIEWS } from "../registers/task-schemas";
+import { createTaskProposals, type TaskProposals } from "../registers/task-proposals";
 import { createAliceTasks, type AliceTasks } from "../registers/task-service";
 import type { GptToolDefinition } from "../types";
 
@@ -123,4 +124,92 @@ export async function runTaskQuery(
     default:
       return tasks.analytics(ctx.identity, ctx.organizationId, args);
   }
+}
+
+// ── Drafts ─────────────────────────────────────────────────────────────────
+
+export const TASK_PROPOSAL_TOOLS = new Map<string, keyof TaskProposals>([
+  ["propose_task_create", "createTask"],
+  ["propose_task_update", "updateTask"],
+  ["propose_task_complete", "completeTask"],
+  ["propose_task_nudge", "nudgeTask"],
+]);
+
+const taskDraftNote =
+  "Drafts only: nothing is saved or sent. The user checks the draft on the Tasks page and confirms it. Use the user's " +
+  "own words: never choose a task name, due date or assignee for them; ask instead. ALICE never deletes a task, never " +
+  "accepts or declines one for anyone, never adds or removes files and never reopens a completed task: the user does " +
+  "those on the page. Never claim the change was made.";
+
+const ts = (description: string) => ({ type: "string", description });
+const taskWhy = ts("One line on why, shown on the draft.");
+const taskKeyProps = {
+  task: ts("The task: its TSK- reference or name words."),
+  id: ts("Internal id, only when the page context gives one. Never show it."),
+};
+const nameList = (description: string) => ({ type: "array", items: { type: "string" }, description });
+const taskDraft = (name: string, description: string, properties: Record<string, unknown>, required: string[] = []): GptToolDefinition => ({
+  type: "function",
+  function: { name, description: `${description} ${taskDraftNote}`, parameters: { type: "object", properties, ...(required.length ? { required } : {}) } },
+});
+
+/**
+ * Draft tools: each returns a register_draft that the chat card opens on the
+ * Tasks page. Not offered to the model until Phase 3 adds the card kinds.
+ */
+export const ALICE_TASK_DRAFT_TOOLS: GptToolDefinition[] = [
+  taskDraft(
+    "propose_task_create",
+    "Draft a new task: name and due date from the user (always ask for the due date: without one the app makes it due " +
+      "today), priority, and either named assignees or a team (every member of one business unit), optionally linked " +
+      "to the record it is raised from (RK-…, INC-…, AUD-…, OFI-…, MR-…, an asset tag).",
+    {
+      name: ts("What the task is, in the user's words."),
+      description: ts("More detail, if the user gave it."),
+      dueDate: day("Due date"),
+      priority: { type: "string", enum: [...TASK_PRIORITIES] },
+      assigneeNames: nameList("Who it is for."),
+      teamUnitName: ts("Instead of assignees: a business unit, for a team task."),
+      sourceReference: ts("The record it is raised from, by reference."),
+      reason: taskWhy,
+    }
+  ),
+  taskDraft(
+    "propose_task_update",
+    "Draft a change to one open task the user created or is assigned to: name or description (creator or assignee); " +
+      "due date, priority, assignees or team (creator only). Changing the assignees resets everyone's acceptance.",
+    {
+      ...taskKeyProps,
+      name: ts("New name."),
+      description: ts("New description."),
+      dueDate: day("New due date"),
+      priority: { type: "string", enum: [...TASK_PRIORITIES] },
+      assigneeNames: nameList("Replace the assignees with exactly these people."),
+      addAssigneeNames: nameList("People to add."),
+      removeAssigneeNames: nameList("People to take off."),
+      teamUnitName: ts("Make it a team task for this business unit."),
+      reason: taskWhy,
+    }
+  ),
+  taskDraft(
+    "propose_task_complete",
+    "Draft marking one open task complete (the user must be its creator or an assignee). Completing locks the task and " +
+      "notifies its creator.",
+    { ...taskKeyProps, reason: taskWhy }
+  ),
+  taskDraft(
+    "propose_task_nudge",
+    "Draft a reminder (nudge) to the assignees of one open task the user created or is assigned to. Declined assignees " +
+      "are not nudged; one nudge per 24 hours.",
+    { ...taskKeyProps, reason: taskWhy }
+  ),
+];
+
+export function runTaskProposal(
+  name: string,
+  args: unknown,
+  ctx: { identity: SecurityIdentity; organizationId: string; registers: AliceRegisters }
+) {
+  const method = TASK_PROPOSAL_TOOLS.get(name)!;
+  return createTaskProposals({ registers: ctx.registers })[method](ctx.identity, ctx.organizationId, args);
 }
