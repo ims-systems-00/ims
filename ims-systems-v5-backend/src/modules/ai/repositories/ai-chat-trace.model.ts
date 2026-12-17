@@ -29,6 +29,11 @@ const traceSchema = new Schema(
     rounds: { type: Number, default: 0 },
     promptTokens: { type: Number, default: 0 },
     completionTokens: { type: Number, default: 0 },
+    /** Part of promptTokens read from the provider's prompt cache. */
+    cachedTokens: { type: Number, default: 0 },
+    /** Part of completionTokens spent on hidden reasoning. */
+    reasoningTokens: { type: Number, default: 0 },
+    costUsd: { type: Number, default: 0 },
     latencyMs: { type: Number, default: 0 },
     passages: { type: Number, default: 0 },
     citations: { type: Number, default: 0 },

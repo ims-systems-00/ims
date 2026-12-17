@@ -414,6 +414,15 @@ const envSchema = z
     ALICE_DOC_PROFILE_DAILY_CAP: z.coerce.number().int().min(0).default(200),
     /** Memory for in-app vector search across organisations (MB). */
     ALICE_VECTOR_CACHE_MB: z.coerce.number().int().min(16).default(256),
+    /**
+     * Daily ALICE spending limits in US dollars (UTC day, 0 = off): one user,
+     * one organisation, and everyone together. Alert at 80%, refused at 100%.
+     */
+    ALICE_DAILY_USD_USER: z.coerce.number().min(0).default(3),
+    ALICE_DAILY_USD_ORG: z.coerce.number().min(0).default(15),
+    ALICE_DAILY_USD_GLOBAL: z.coerce.number().min(0).default(50),
+    /** Gets the 80% and 100% alerts. Empty: alerts are only logged. */
+    ALICE_BUDGET_ALERT_EMAIL: z.string().trim().default(""),
     /** Groq API key when AI_PROVIDER=groq. */
     GROQ_API_KEY: z.string().default(""),
     /** Chat model when AI_PROVIDER=groq. */

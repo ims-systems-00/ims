@@ -36,6 +36,10 @@ export type {
 } from "./ports";
 export { createAiChatService } from "./services/ai-chat.service";
 export type { AiChatService } from "./services/ai-chat.service";
+export { createAiBudget } from "./services/ai-budget.service";
+export type { AiBudget, AiBudgetAlert } from "./services/ai-budget.service";
+export { createMeteredGpt } from "./lib/metered-gpt";
+export { aiUsageContextMiddleware } from "./lib/usage-context";
 export { createAiChatThreadRepository } from "./repositories/ai-chat-thread.repository";
 export type {
   AiResponse,

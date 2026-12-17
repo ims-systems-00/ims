@@ -120,3 +120,31 @@ describe("final answer turn", () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("token usage", () => {
+  const usage = {
+    prompt_tokens: 900,
+    completion_tokens: 50,
+    prompt_tokens_details: { cached_tokens: 768 },
+    completion_tokens_details: { reasoning_tokens: 20 },
+  };
+  const expected = { promptTokens: 900, completionTokens: 50, cachedTokens: 768, reasoningTokens: 20 };
+
+  it("is reported by single, streamed and chat calls", async () => {
+    create.mockImplementation(async (body: { stream?: boolean }) =>
+      body.stream
+        ? (async function* () {
+            yield { choices: [{ delta: { content: "Hi" }, finish_reason: "stop" }] };
+            yield { choices: [], usage };
+          })()
+        : { choices: [{ message: { content: "Hi" }, finish_reason: "stop" }], usage }
+    );
+    const seen: unknown[] = [];
+    const onUsage = (u: unknown) => seen.push(u);
+    await make("gpt-4o").generateText({ ...input, onUsage });
+    await make("gpt-4o").streamText({ ...input, onUsage }, () => undefined);
+    expect(seen).toEqual([expected, expected]);
+    expect(create.mock.calls[1]![0].stream_options).toEqual({ include_usage: true });
+    await expect(make("gpt-4o").completeTurn(turn)).resolves.toMatchObject({ usage: expected });
+  });
+});

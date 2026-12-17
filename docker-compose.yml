@@ -189,6 +189,10 @@ services:
       OPEN_AI_API_KEY: ${OPEN_AI_API_KEY:-}
       OPEN_AI_MODEL: ${OPEN_AI_MODEL:-gpt-4o-mini}
       OPEN_AI_CHAT_MODEL: ${OPEN_AI_CHAT_MODEL:-gpt-4o}
+      ALICE_DAILY_USD_USER: ${ALICE_DAILY_USD_USER:-3}
+      ALICE_DAILY_USD_ORG: ${ALICE_DAILY_USD_ORG:-15}
+      ALICE_DAILY_USD_GLOBAL: ${ALICE_DAILY_USD_GLOBAL:-50}
+      ALICE_BUDGET_ALERT_EMAIL: ${ALICE_BUDGET_ALERT_EMAIL:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
       # Growth Engine: each feature stays hidden until set (see Growth > Setup).

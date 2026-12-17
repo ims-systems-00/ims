@@ -134,6 +134,7 @@ export function createDocProfiler(deps: {
             `DOCUMENT TEXT:\n<<<\n${neutraliseExcerpt(text)}\n>>>`,
           conversation: [],
           maxTokens: 900,
+          usageContext: { organizationId },
         });
         try {
           const parsed = docProfileSchema.safeParse(extractJson(reply));

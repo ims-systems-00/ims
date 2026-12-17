@@ -37,6 +37,8 @@ export type AiRouterDeps = {
   knowledge?: import("../knowledge").AliceKnowledge | null;
   /** Risk + incident query layer. */
   registers?: import("../registers/service").AliceRegisters | null;
+  /** Daily spending limits. */
+  budget?: import("../services/ai-budget.service").AiBudget | null;
 };
 
 /**
@@ -65,6 +67,7 @@ export function createAiModule(deps: AiRouterDeps): {
     clientAppOrigin: deps.clientAppOrigin,
     knowledge: deps.knowledge ?? null,
     registers: deps.registers ?? null,
+    budget: deps.budget ?? null,
     traces: {
       async record(trace) {
         await getAiChatTraceModel().create(trace);

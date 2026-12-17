@@ -12,6 +12,7 @@ import type {
   GptGenerateInput,
   GptMessage,
   GptToolCall,
+  GptUsage,
 } from "../types";
 
 export const GROQ_OPENAI_COMPAT_BASE_URL = "https://api.groq.com/openai/v1";
@@ -74,6 +75,16 @@ function toAgentMessages(
       content: message.content ?? "",
     };
   });
+}
+
+function toUsage(usage: OpenAI.CompletionUsage | null | undefined): GptUsage | null {
+  if (!usage) return null;
+  return {
+    promptTokens: usage.prompt_tokens ?? 0,
+    completionTokens: usage.completion_tokens ?? 0,
+    cachedTokens: usage.prompt_tokens_details?.cached_tokens ?? 0,
+    reasoningTokens: usage.completion_tokens_details?.reasoning_tokens ?? 0,
+  };
 }
 
 function truncatedError(): AppError {
@@ -185,6 +196,7 @@ export function createOpenAiGptAdapter(
             messages: toChatMessages(input),
             ...modelParams({ maxTokens: input.maxTokens }),
             stream: true,
+            stream_options: { include_usage: true },
           },
           { signal }
         );
@@ -193,7 +205,10 @@ export function createOpenAiGptAdapter(
         let finishReason: string | null = null;
         for await (const part of stream) {
           if (signal?.aborted) break;
-          const choice = part.choices[0];
+          // The last part carries the usage and no choices.
+          const usage = toUsage(part.usage);
+          if (usage) input.onUsage?.(usage);
+          const choice = part.choices?.[0];
           finishReason = choice?.finish_reason ?? finishReason;
           const text = choice?.delta?.content ?? "";
           if (text.trim()) hasText = true;
@@ -213,6 +228,8 @@ export function createOpenAiGptAdapter(
           messages: toChatMessages(input),
           ...modelParams({ maxTokens: input.maxTokens }),
         });
+        const usage = toUsage(completion.usage);
+        if (usage) input.onUsage?.(usage);
         const choice = completion.choices[0];
         const text = choice?.message?.content ?? "";
         assertCompleteText(Boolean(text.trim()), choice?.finish_reason ?? null);
@@ -258,6 +275,8 @@ export function createOpenAiGptAdapter(
           completion = await request(false);
         }
 
+        const usage = toUsage(completion.usage);
+        if (usage) input.onUsage?.(usage);
         const choice = completion.choices[0];
         const message = choice?.message;
         const toolCalls: GptToolCall[] = (message?.tool_calls ?? []).map(
@@ -284,12 +303,7 @@ export function createOpenAiGptAdapter(
           content: message?.content ?? null,
           toolCalls,
           finishReason: choice?.finish_reason ?? null,
-          usage: completion.usage
-            ? {
-                promptTokens: completion.usage.prompt_tokens ?? 0,
-                completionTokens: completion.usage.completion_tokens ?? 0,
-              }
-            : null,
+          usage,
         };
       } catch (error) {
         if (signal?.aborted) {

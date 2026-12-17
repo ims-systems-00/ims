@@ -267,6 +267,9 @@ import {
   createHashingEmbedder,
   createOpenAiEmbedder,
   createOpenAiGptAdapter,
+  createAiBudget,
+  createMeteredGpt,
+  aiUsageContextMiddleware,
   GROQ_OPENAI_COMPAT_BASE_URL,
   NoOpAiGptAdapter,
 } from "../../../modules/ai";
@@ -376,6 +379,8 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     billing,
   } = deps;
   const router = Router();
+  // Every AI call in a request counts towards its user and organisation.
+  router.use(aiUsageContextMiddleware());
   router.use(createHealthRouter(mongo));
   router.use(
     "/security",
@@ -871,7 +876,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     // these run per request, after it exists.
     ai: {
       generate: ({ system, prompt }) =>
-        aiGpt.generateText({
+        meteredGpt("training").generateText({
           prompt,
           systemInstructions: [{ role: "system", content: system }],
           conversation: [],
@@ -1224,6 +1229,37 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
         })
       : aiGpt;
 
+  // Daily spending limits: every ALICE feature goes through meteredGpt.
+  const budgetAlertEmail = config?.ALICE_BUDGET_ALERT_EMAIL ?? "";
+  const aiBudget = createAiBudget({
+    limits: {
+      user: config?.ALICE_DAILY_USD_USER ?? 0,
+      org: config?.ALICE_DAILY_USD_ORG ?? 0,
+      global: config?.ALICE_DAILY_USD_GLOBAL ?? 0,
+    },
+    ...(logger ? { logger: { warn: (obj: Record<string, unknown>, msg?: string) => logger.warn(obj, msg) } } : {}),
+    onAlert: async (alert) => {
+      if (!email || !budgetAlertEmail) return;
+      const who =
+        alert.scope === "global" ? "the whole platform" : `${alert.scope === "org" ? "organisation" : "user"} ${alert.scopeId}`;
+      const text =
+        `ALICE has used $${alert.spentUsd.toFixed(2)} of the $${alert.limitUsd.toFixed(2)} daily limit for ${who} on ${alert.day} (UTC). ` +
+        (alert.level === "blocked"
+          ? "New requests are refused until tomorrow."
+          : "New requests will be refused when it reaches 100%.");
+      await email.sendTransactional({
+        to: budgetAlertEmail,
+        subject: alert.level === "blocked" ? "ALICE daily limit reached" : "ALICE daily limit at 80%",
+        html: `<p>${text}</p>`,
+        text,
+        category: "transactional",
+      });
+    },
+  });
+  const aiModelId = aiProvider === "groq" ? config?.GROQ_MODEL : config?.OPEN_AI_MODEL;
+  const meteredGpt = (feature: string, options: { background?: boolean } = {}) =>
+    createMeteredGpt(aiGpt, { budget: aiBudget, model: aiModelId, feature, ...options });
+
   // Tender and Growth store files the same way, in the organisation bucket.
   const tenderFiles = objectStorage
     ? createTenderFilesAdapter(objectStorage, {
@@ -1335,7 +1371,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     }),
     alice: createTenderAliceAdapter({
       generateText: async ({ prompt, systemInstructions }) =>
-        aiGpt.generateText({
+        meteredGpt("tender").generateText({
           prompt,
           systemInstructions: systemInstructions
             ? [{ role: "system", content: systemInstructions }]
@@ -1353,7 +1389,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     authorizer: security.authorizer,
     tender: createGrowthTenderAdapter(tender.service),
     alice: createGrowthAliceAdapter(({ prompt, systemInstructions }) =>
-      aiGpt.generateText({
+      meteredGpt("growth", { background: true }).generateText({
         prompt,
         systemInstructions: [{ role: "system", content: systemInstructions }],
         conversation: [],
@@ -1560,7 +1596,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     authorizer: security.authorizer,
     embedder: knowledgeEmbedder,
     files: knowledgeFiles,
-    profileGpt: aiProvider === "openai" && openAiKey ? aiGpt : null,
+    profileGpt: aiProvider === "openai" && openAiKey ? meteredGpt("document_profiles", { background: true }) : null,
     profileModel: config?.OPEN_AI_MODEL,
     listOrganizationIds: async () =>
       (await getOrganisationModel().find({}, { _id: 1 }).lean()).map((o) => String(o._id)),
@@ -1590,8 +1626,9 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
       authorizer: security.authorizer,
       ...(listScopes ? { recordScope: listScopes.businessUnitsWithUnassigned() } : {}),
     }),
-    gpt: aiGpt,
-    chatGpt: aiChatGpt,
+    gpt: meteredGpt("analysis"),
+    chatGpt: createMeteredGpt(aiChatGpt, { budget: aiBudget, model: chatModelId, feature: "chat" }),
+    budget: aiBudget,
     chatModelId,
     clientAppOrigin: clientAppUrl,
     activities: createAiActivityAdapter(activities.application),
@@ -1642,7 +1679,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     organisations: createDocumentReviewReminderOrgAdapter(),
     evidenceClassifier: createDocumentEvidenceClassifierAdapter(
       ({ prompt, systemInstructions }) =>
-        aiGpt.generateText({
+        meteredGpt("document_evidence").generateText({
           prompt,
           systemInstructions: [{ role: "system", content: systemInstructions }],
           conversation: [],
@@ -1820,7 +1857,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     // Phase 3: ALICE drafts; approved drafts are applied through each
     // module's own service (and its permission checks).
     alice: {
-      model: aiGpt,
+      model: meteredGpt("action_centre"),
       organisationName: async (organizationId) =>
         (await createOrganisationRepository().findById(organizationId))?.name ?? null,
       displayName: async (userId) => {

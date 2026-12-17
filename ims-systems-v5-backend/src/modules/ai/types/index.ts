@@ -58,6 +58,23 @@ export type GptToolDefinition = {
   };
 };
 
+/** Tokens one model call used, as the provider reported them. */
+export type GptUsage = {
+  /** All input tokens, including cached ones. */
+  promptTokens: number;
+  /** Output tokens, including hidden reasoning. */
+  completionTokens: number;
+  /** Part of promptTokens read from the provider's prompt cache. */
+  cachedTokens?: number;
+  /** Part of promptTokens stored in the cache, when the provider reports it. */
+  cacheWriteTokens?: number;
+  /** Part of completionTokens spent on hidden reasoning. */
+  reasoningTokens?: number;
+};
+
+/** Who a model call is counted towards. */
+export type GptUsageContext = { userId?: string | null; organizationId?: string | null };
+
 export type GptCompleteTurnInput = {
   messages: GptMessage[];
   tools?: GptToolDefinition[];
@@ -65,6 +82,10 @@ export type GptCompleteTurnInput = {
   temperature?: number;
   /** When true, force a final text answer (no more tools). */
   toolChoice?: "auto" | "none";
+  /** Overrides the request's user and organisation for the daily limits. */
+  usageContext?: GptUsageContext;
+  /** Called as soon as usage is known, also when the reply is then rejected. */
+  onUsage?: (usage: GptUsage) => void;
 };
 
 export type GptCompleteTurnResult = {
@@ -72,7 +93,7 @@ export type GptCompleteTurnResult = {
   toolCalls: GptToolCall[];
   finishReason: string | null;
   /** Provider token usage for this turn, when reported. */
-  usage?: { promptTokens: number; completionTokens: number } | null;
+  usage?: GptUsage | null;
 };
 
 export type AiReportSection = {
@@ -150,4 +171,8 @@ export type GptGenerateInput = {
   conversation: GptMessage[];
   /** Per-call override for provider max_tokens (e.g. lean chat). */
   maxTokens?: number;
+  /** Called with the tokens used, when the provider reports them. */
+  onUsage?: (usage: GptUsage) => void;
+  /** Overrides the request's user and organisation for the daily limits. */
+  usageContext?: GptUsageContext;
 };

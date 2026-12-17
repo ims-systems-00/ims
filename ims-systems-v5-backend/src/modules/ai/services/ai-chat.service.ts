@@ -48,7 +48,9 @@ import type { AiChatThreadRepository } from "../repositories/ai-chat-thread.repo
 import { executeAliceTool, pinnedCardsBlock } from "../tools/execute";
 import { aliceChatTools } from "../tools/registry";
 import { AI_RESOURCE } from "../types";
-import type { GptMessage, GptToolCall } from "../types";
+import type { GptCompleteTurnInput, GptMessage, GptToolCall, GptUsage } from "../types";
+import { costMicros } from "../lib/model-prices";
+import type { AiBudget } from "./ai-budget.service";
 import type {
   AiChatCitation,
   AiChatPinnedRecord,
@@ -565,6 +567,8 @@ export type AiChatServiceDeps = {
   traces?: { record(trace: Record<string, unknown>): Promise<void> };
   /** Risk + incident query layer (query_risks, query_incidents, ...). */
   registers?: AliceRegisters | null;
+  /** Daily spending limits, checked once before an answer starts. */
+  budget?: Pick<AiBudget, "check"> | null;
 };
 
 export type AiChatService = ReturnType<typeof createAiChatService>;
@@ -696,6 +700,7 @@ export function createAiChatService(deps: AiChatServiceDeps) {
 
       const message = input.message?.trim() ?? "";
       if (!message) throw new ValidationAppError("message is required");
+      await deps.budget?.check({ userId: actor.subjectId, organizationId });
 
       let threadId = input.threadId?.trim() || "";
       let recentDocsBlock = "";
@@ -834,11 +839,54 @@ export function createAiChatService(deps: AiChatServiceDeps) {
       let toolChars = 0;
       let duplicateCalls = 0;
       const toolTrace: Array<{ name: string; argKeys: string[]; status: string | null; results: number; ms: number }> = [];
-      const usage = { promptTokens: 0, completionTokens: 0 };
-      const addUsage = (u: { promptTokens: number; completionTokens: number } | null | undefined) => {
+      const usage = { promptTokens: 0, completionTokens: 0, cachedTokens: 0, reasoningTokens: 0 };
+      let spentMicros = 0;
+      const addUsage = (u: GptUsage | null | undefined) => {
         if (!u) return;
         usage.promptTokens += u.promptTokens;
         usage.completionTokens += u.completionTokens;
+        usage.cachedTokens += u.cachedTokens ?? 0;
+        usage.reasoningTokens += u.reasoningTokens ?? 0;
+        if (modelId) spentMicros += costMicros(modelId, u);
+      };
+      const recordTrace = (details: Record<string, unknown>) => {
+        void deps.traces
+          ?.record({
+            organizationId,
+            userId: actor.subjectId,
+            threadId,
+            model: modelId ?? null,
+            promptVersion: ALICE_CHAT_PROMPT_VERSION,
+            intentModule: intent.primaryModule,
+            tools: toolTrace,
+            rounds,
+            ...usage,
+            costUsd: spentMicros / 1_000_000,
+            latencyMs: Date.now() - started,
+            duplicateCalls,
+            ...details,
+          })
+          .catch(() => undefined);
+      };
+      // Rounds already paid for are still recorded when a later one fails.
+      const callModel = async (input: GptCompleteTurnInput) => {
+        let reported: GptUsage | null = null;
+        try {
+          const turn = await gpt.completeTurn(
+            {
+              ...input,
+              usageContext: { userId: actor.subjectId, organizationId },
+              onUsage: (u) => (reported = u),
+            },
+            signal
+          );
+          addUsage(turn.usage);
+          return turn;
+        } catch (err) {
+          addUsage(reported);
+          recordTrace({ outcome: "failed" });
+          throw err;
+        }
       };
       let rounds = 0;
       let assistantText = "";
@@ -1006,16 +1054,12 @@ export function createAiChatService(deps: AiChatServiceDeps) {
         rounds = round + 1;
         const forceFinal =
           round === MAX_TOOL_ROUNDS - 1 && retrievalSucceeded;
-        const turn = await gpt.completeTurn(
-          {
-            messages,
-            tools,
-            maxTokens: CHAT_MAX_TOKENS,
-            toolChoice: forceFinal ? "none" : "auto",
-          },
-          signal
-        );
-        addUsage(turn.usage);
+        const turn = await callModel({
+          messages,
+          tools,
+          maxTokens: CHAT_MAX_TOKENS,
+          toolChoice: forceFinal ? "none" : "auto",
+        });
 
         if (turn.toolCalls.length === 0) {
           assistantText = turn.content?.trim() || "";
@@ -1040,17 +1084,13 @@ export function createAiChatService(deps: AiChatServiceDeps) {
 
       // If the loop ended on tool_calls without a final text turn, force one.
       if (!assistantText && !signal?.aborted) {
-        const finalTurn = await gpt.completeTurn(
-          {
-            messages,
-            tools,
-            maxTokens: CHAT_MAX_TOKENS,
-            toolChoice: "none",
-          },
-          signal
-        );
+        const finalTurn = await callModel({
+          messages,
+          tools,
+          maxTokens: CHAT_MAX_TOKENS,
+          toolChoice: "none",
+        });
         assistantText = finalTurn.content?.trim() || "";
-        addUsage(finalTurn.usage);
         rounds += 1;
       }
 
@@ -1152,34 +1192,20 @@ export function createAiChatService(deps: AiChatServiceDeps) {
         }
       );
 
-      void deps.traces
-        ?.record({
-          organizationId,
-          userId: actor.subjectId,
-          threadId,
-          model: modelId ?? null,
-          promptVersion: ALICE_CHAT_PROMPT_VERSION,
-          intentModule: intent.primaryModule,
-          tools: toolTrace,
-          rounds,
-          promptTokens: usage.promptTokens,
-          completionTokens: usage.completionTokens,
-          latencyMs: Date.now() - started,
-          passages: passageTexts.length,
-          citations: citations.length,
-          inventedRefs: verified.invented.length + trainingLinks.invented.length + legalLinks.invented.length + reviewLinks.invented.length + taskLinks.invented.length,
-          unverifiedQuotes: quoteCheck.unverifiedQuotes.length,
-          unverifiedCites: quoteCheck.unverifiedCites.length,
-          duplicateCalls,
-          outcome: signal?.aborted
-            ? "aborted"
-            : toolErrors.length && collectedCards.length === 0
-              ? "tool_error"
-              : collectedCards.length === 0
-                ? "no_results"
-                : "answered",
-        })
-        .catch(() => undefined);
+      recordTrace({
+        passages: passageTexts.length,
+        citations: citations.length,
+        inventedRefs: verified.invented.length + trainingLinks.invented.length + legalLinks.invented.length + reviewLinks.invented.length + taskLinks.invented.length,
+        unverifiedQuotes: quoteCheck.unverifiedQuotes.length,
+        unverifiedCites: quoteCheck.unverifiedCites.length,
+        outcome: signal?.aborted
+          ? "aborted"
+          : toolErrors.length && collectedCards.length === 0
+            ? "tool_error"
+            : collectedCards.length === 0
+              ? "no_results"
+              : "answered",
+      });
 
       const assistantMessage = updated?.messages.at(-1);
       emit({

@@ -153,6 +153,11 @@ export function useAliceChatSession(surfaceMode: AiChatSurfaceMode) {
         );
       } catch (err) {
         if (controller.signal.aborted) return;
+        // A daily limit is an answer, not a failure: "try again" would be wrong.
+        if (err instanceof ApiClientError && err.code === "AI_DAILY_LIMIT") {
+          patchLastAssistant(err.message);
+          return;
+        }
         const messageText =
           err instanceof ApiClientError
             ? err.message
