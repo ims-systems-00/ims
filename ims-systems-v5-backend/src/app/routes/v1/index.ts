@@ -267,6 +267,9 @@ import {
   createHashingEmbedder,
   createOpenAiEmbedder,
   createOpenAiGptAdapter,
+  createOpenAiResponsesAdapter,
+  needsResponsesApi,
+  modelShutdownDate,
   createAiBudget,
   createMeteredGpt,
   aiUsageContextMiddleware,
@@ -1222,12 +1225,24 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
         undefined;
   const aiChatGpt =
     aiProvider === "openai" && openAiKey && chatModelId
-      ? createOpenAiGptAdapter({
-          apiKey: openAiKey,
-          model: chatModelId,
-          providerLabel: "openai",
-        })
+      ? needsResponsesApi(chatModelId)
+        ? createOpenAiResponsesAdapter({
+            apiKey: openAiKey,
+            model: chatModelId,
+            reasoningEffort: config?.OPEN_AI_CHAT_REASONING,
+          })
+        : createOpenAiGptAdapter({
+            apiKey: openAiKey,
+            model: chatModelId,
+            providerLabel: "openai",
+          })
       : aiGpt;
+  if (aiProvider === "openai" && openAiKey) {
+    for (const model of new Set([chatModelId, config?.OPEN_AI_MODEL])) {
+      const shutdown = modelShutdownDate(model);
+      if (shutdown) logger?.warn({ model, shutdown }, "OpenAI switches this ALICE model off; set a newer one");
+    }
+  }
 
   // Daily spending limits: every ALICE feature goes through meteredGpt.
   const budgetAlertEmail = config?.ALICE_BUDGET_ALERT_EMAIL ?? "";

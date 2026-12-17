@@ -3,6 +3,7 @@ import { HeadBucketCommand } from "@aws-sdk/client-s3";
 import { createS3Client } from "../s3/object-storage";
 import { createStripeClient } from "../stripe/create-stripe-client";
 import { resolveProvisioningBucket } from "../../modules/organisation/adapters/files-bucket.adapter";
+import { modelShutdownDate } from "../../modules/ai/lib/model-retirement";
 import type { AppConfig } from "../../config/env";
 import {
   fetchOpenFgaAccessToken,
@@ -233,6 +234,27 @@ export const evaluateProdConfig = (config: AppConfig): PreflightCheck[] => {
             `FILES_CORS_ORIGINS (${config.FILES_CORS_ORIGINS.join(", ") || "empty"}) does not include CLIENT_URL — browser uploads may fail CORS`,
           ),
     );
+  }
+
+  if (config.OPEN_AI_API_KEY) {
+    const day = (ahead: number) => new Date(Date.now() + ahead * 86_400_000).toISOString().slice(0, 10);
+    for (const [name, model] of [
+      ["OPEN_AI_MODEL", config.OPEN_AI_MODEL],
+      ["OPEN_AI_CHAT_MODEL", config.OPEN_AI_CHAT_MODEL],
+    ] as const) {
+      const id = `ai.${name === "OPEN_AI_MODEL" ? "model" : "chat-model"}`;
+      const shutdown = modelShutdownDate(model);
+      checks.push(
+        shutdown
+          ? // Far-off dates are a reminder, not a reason to stop a release.
+            (shutdown <= day(60) ? fail : warn)(
+              id,
+              "ai",
+              `${name}=${model} ${shutdown <= day(0) ? "was" : "will be"} switched off by OpenAI on ${shutdown} — ALICE cannot answer without it`,
+            )
+          : pass(id, "ai", `${name}=${model || "(falls back to OPEN_AI_MODEL)"} has no announced shutdown`),
+      );
+    }
   }
 
   checks.push(

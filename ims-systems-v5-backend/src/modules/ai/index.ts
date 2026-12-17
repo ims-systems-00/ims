@@ -16,6 +16,12 @@ export {
   DEFAULT_GROQ_MODEL,
 } from "./adapters/openai-gpt.adapter";
 export type { OpenAiGptAdapterOptions } from "./adapters/openai-gpt.adapter";
+export {
+  createOpenAiResponsesAdapter,
+  CHAT_REASONING_EFFORTS,
+} from "./adapters/openai-responses.adapter";
+export { needsResponsesApi } from "./lib/model-params";
+export { modelShutdownDate } from "./lib/model-retirement";
 export { createAiActivityAdapter } from "./adapters/activity.adapter";
 export { createAiActorDirectoryAdapter } from "./adapters/actor-directory.adapter";
 export { createAiContextAdapter } from "./adapters/context.adapter";

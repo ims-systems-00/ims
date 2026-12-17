@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../src/config";
 import {
   evaluateProdConfig,
@@ -47,6 +47,21 @@ describe("evaluateProdConfig", () => {
     expect(byId(checks, "security.provider")?.status).toBe("pass");
     expect(byId(checks, "billing.key-mode")?.status).toBe("pass");
     expect(byId(checks, "files.bucket-suffix")?.status).toBe("pass");
+  });
+
+  it("fails on an AI model OpenAI is about to switch off", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-17T09:00:00Z") });
+    try {
+      const checks = evaluateProdConfig(
+        loadConfig({ ...prodFixture, OPEN_AI_API_KEY: "test", OPEN_AI_CHAT_MODEL: "gpt-4o", OPEN_AI_MODEL: "gpt-5.1" }),
+      );
+      expect(byId(checks, "ai.chat-model")).toMatchObject({ status: "fail", message: expect.stringContaining("2027-01-14") });
+      expect(byId(checks, "ai.model")?.status).toBe("warn");
+      const defaults = evaluateProdConfig(loadConfig({ ...prodFixture, OPEN_AI_API_KEY: "test" }));
+      expect(defaults.filter((c) => c.area === "ai").map((c) => c.status)).toEqual(["pass", "pass"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("fails on the development stub provider", () => {

@@ -394,12 +394,17 @@ const envSchema = z
      * Default OpenAI model (Analytical Assistant sections).
      * Chat uses OPEN_AI_CHAT_MODEL when set.
      */
-    OPEN_AI_MODEL: z.string().default("gpt-4o-mini"),
+    OPEN_AI_MODEL: z.string().default("gpt-6-luna"),
     /**
      * Stronger tool-calling model for floating Alice chat.
      * Empty → falls back to OPEN_AI_MODEL.
      */
-    OPEN_AI_CHAT_MODEL: z.string().default("gpt-4o"),
+    OPEN_AI_CHAT_MODEL: z.string().default("gpt-6.2-sol"),
+    /**
+     * How long ALICE chat thinks before answering (GPT-5.4 and later only).
+     * Higher costs more and is slower; lower can miss steps.
+     */
+    OPEN_AI_CHAT_REASONING: z.enum(["low", "medium", "high", "xhigh", "max"]).default("medium"),
     /**
      * ALICE document knowledge: read Document Management files and record
      * attachments so ALICE can answer from their content. Needs

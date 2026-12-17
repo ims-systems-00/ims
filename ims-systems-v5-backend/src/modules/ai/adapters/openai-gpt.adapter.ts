@@ -16,7 +16,7 @@ import type {
 } from "../types";
 
 export const GROQ_OPENAI_COMPAT_BASE_URL = "https://api.groq.com/openai/v1";
-export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
+export const DEFAULT_OPENAI_MODEL = "gpt-6-luna";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 export type OpenAiGptAdapterOptions = {
@@ -87,7 +87,7 @@ function toUsage(usage: OpenAI.CompletionUsage | null | undefined): GptUsage | n
   };
 }
 
-function truncatedError(): AppError {
+export function truncatedError(): AppError {
   return new AppError({
     message:
       "Alice's response was cut off because it reached the length limit. Please try again.",
@@ -107,7 +107,7 @@ function assertCompleteText(hasText: boolean, finishReason: string | null): void
   }
 }
 
-function mapProviderError(error: unknown, providerLabel: string): never {
+export function mapProviderError(error: unknown, providerLabel: string): never {
   if (error instanceof AppError) throw error;
   const err = error as {
     status?: number;
@@ -121,7 +121,7 @@ function mapProviderError(error: unknown, providerLabel: string): never {
 
   if (code === "model_not_found" || /deprecated|model_not_found/i.test(raw)) {
     throw new AppError({
-      message: `Alice model is unavailable for ${label}. Check OPEN_AI_MODEL / GROQ_MODEL.`,
+      message: `Alice model is unavailable for ${label}. Check OPEN_AI_MODEL / OPEN_AI_CHAT_MODEL / GROQ_MODEL.`,
       statusCode: 502,
       code: "AI_MODEL_UNAVAILABLE",
       cause: error,

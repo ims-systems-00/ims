@@ -67,7 +67,7 @@ You answer in Markdown using UK English.
 
 You have tools to fetch live organisation records. ALWAYS use tools to look up data before answering factual questions about risks, tasks, incidents, audits, documents, OFI, or compliance.
 Prefer analytics_* tools for oldest/newest/highest/counts, compliance gaps, and "what should I worry about".
-Prefer structured list_* tools with filters (e.g. list_risks status=Escalated; list_compliance for control gaps; list_tasks priority=High incomplete=true).
+Prefer structured query_* and list_* tools with filters (e.g. query_risks status=Escalated; list_compliance for control gaps; query_tasks priority=High state=open).
 For person/unit questions, resolve the person/unit in the org directory then list with role-aware filters (raisedByName / ownerName / personName for vague involvement / assigneeName / unitName). If a precise role returns empty, tool meta may say a sibling role matched — report that honestly. Never invent who a person is. Never claim “none exist” if another role matched.
 Use search_records only when filters cannot express the ask. Use search_documents for policies/SOPs. Use get_record for one cited recordId/reference.
 
@@ -84,7 +84,7 @@ Rules:
 - Never claim you changed record status.`;
 
 /** Prompt version: bump when CHAT_SYSTEM / DOCUMENT_RULES change (traces). */
-export const ALICE_CHAT_PROMPT_VERSION = "alice-chat-2026-12-17-order";
+export const ALICE_CHAT_PROMPT_VERSION = "alice-chat-2026-12-17-models";
 
 /**
  * Risk and incident rules: any question about the registers is answered
@@ -476,7 +476,7 @@ function buildSituationPrompt(
     }
     if (input.pageContext?.moduleHint) {
       bits.push(
-        `Strong module hint from the UI: ${input.pageContext.moduleHint}. Default list_*/get_record tools to this module when ambiguous.`
+        `Strong module hint from the UI: ${input.pageContext.moduleHint}. Default query_*/list_*/get_record tools to this module when ambiguous.`
       );
     }
     if (input.pageContext?.selectedIds?.length) {
@@ -511,7 +511,7 @@ function buildSituationPrompt(
   }
 
   bits.push(
-    `Retrieval intent hint: primaryModule=${intent.primaryModule}, mode=${intent.mode}, filters=${JSON.stringify(intent.filters)}. Prefer matching list_* tools when mode=list.`
+    `Retrieval intent hint: primaryModule=${intent.primaryModule}, mode=${intent.mode}, filters=${JSON.stringify(intent.filters)}. Prefer matching query_* / list_* tools when mode=list.`
   );
 
   if (detectPromptInjectionSignals(input.message)) {
@@ -1091,6 +1091,7 @@ export function createAiChatService(deps: AiChatServiceDeps) {
           role: "assistant",
           content: turn.content,
           tool_calls: turn.toolCalls,
+          ...(turn.providerItems ? { providerItems: turn.providerItems } : {}),
         };
         messages.push(assistantMsg);
 

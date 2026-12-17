@@ -47,6 +47,8 @@ export type GptMessage = {
   /** Tool result messages must set tool_call_id. */
   tool_call_id?: string;
   name?: string;
+  /** The provider's own record of an assistant turn, sent back unread. */
+  providerItems?: unknown[];
 };
 
 export type GptToolDefinition = {
@@ -92,6 +94,8 @@ export type GptCompleteTurnResult = {
   content: string | null;
   toolCalls: GptToolCall[];
   finishReason: string | null;
+  /** Keep on the assistant message: the model's reasoning for later rounds. */
+  providerItems?: unknown[];
   /** Provider token usage for this turn, when reported. */
   usage?: GptUsage | null;
 };

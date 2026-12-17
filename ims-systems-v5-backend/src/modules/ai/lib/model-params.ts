@@ -1,5 +1,5 @@
 /**
- * Request parameters differ between OpenAI's reasoning models (GPT-5, o-series)
+ * Request parameters differ between OpenAI's reasoning models (GPT-5 and later, o-series)
  * and everything else that speaks the chat completions API (GPT-4o, Groq).
  */
 
@@ -13,11 +13,27 @@ type ModelParams = Pick<
   "max_tokens" | "max_completion_tokens" | "temperature" | "reasoning_effort"
 >;
 
-/** Matches gpt-5*, o1*, o3*, o4-mini… including dated snapshots. */
+/** gpt-6.2-sol → 6.02, gpt-5.4 → 5.04, gpt-4o → 4; 0 when it is not a GPT model. */
+function gptVersion(model: string): number {
+  const m = /^gpt-(\d)(?:\.(\d{1,2}))?(?!\d)/.exec(model.trim().toLowerCase());
+  return m ? Number(m[1]) + Number(m[2] ?? 0) / 100 : 0;
+}
+
+/** From GPT-5.4, tools with reasoning work only through the Responses API. */
+export function needsResponsesApi(model: string): boolean {
+  return gptVersion(model) >= 5.04 && isReasoningModel(model);
+}
+
+/** From GPT-5.6, a request can mark where its reusable part ends. */
+export function supportsCacheBreakpoints(model: string): boolean {
+  return gptVersion(model) >= 5.06;
+}
+
+/** Matches gpt-5*, gpt-6*, o1*, o3*, o4-mini… including dated snapshots. */
 export function isReasoningModel(model: string): boolean {
   const id = model.trim().toLowerCase();
   if (/^gpt-5[^/]*-chat/.test(id)) return false;
-  return /^(gpt-5|o\d)(?![a-z0-9])/.test(id);
+  return /^(gpt-[5-9]|o\d)(?![a-z0-9])/.test(id);
 }
 
 /** gpt-5-chat does not reason, but shares GPT-5's parameter restrictions. */

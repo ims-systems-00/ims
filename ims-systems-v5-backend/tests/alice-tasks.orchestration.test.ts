@@ -171,7 +171,7 @@ describe("rules, follow-ups and references", () => {
     expect(TASK_RULES).toMatch(/changing the assignees asks everyone to accept again/);
     expect(TASK_RULES).toContain("<record_text>");
     for (const t of ALICE_TASK_DRAFT_TOOLS) expect(TASK_RULES).toContain(t.function.name);
-    expect(ALICE_CHAT_PROMPT_VERSION).toBe("alice-chat-2026-12-17-order");
+    expect(ALICE_CHAT_PROMPT_VERSION).toBe("alice-chat-2026-12-17-models");
   });
 
   it("remembers tasks by reference", () => {
