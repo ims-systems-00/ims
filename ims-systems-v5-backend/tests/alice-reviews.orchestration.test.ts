@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import mongoose from "mongoose";
 import type { MongoMemoryServer } from "mongodb-memory-server";
 import { verifyAliceCitations, verifyReviewLinks } from "../src/modules/ai/lib/citation-verifier";
-import { emptyRetryTool, resolveRegisterForcedTool } from "../src/modules/ai/lib/forced-tools";
+import { emptyRetryTool, isReviewChangeAsk, resolveRegisterForcedTool } from "../src/modules/ai/lib/forced-tools";
 import { routeChatIntent } from "../src/modules/ai/lib/intent-router";
 import { buildOrgContextBlock } from "../src/modules/ai/lib/org-context";
 import { NoOpAiContextAdapter, type AiGptPort } from "../src/modules/ai/ports";
@@ -113,6 +113,38 @@ describe("forced review and objective tools for clear asks", () => {
     notReview("Show supplier KPIs");
     notReview("Which incidents happened since the last management review?");
     notReview("Which risks were discussed at the management review?", "management_reviews");
+  });
+
+  it("a change ask forces no read, by the review resolver or any later one (no asset NF-002, no task list)", () => {
+    for (const q of [
+      "Schedule a yearly management review called 'Annual review 2027' on 15 March 2027.",
+      "Move the next management review to 2027-01-20 at 14:00.",
+      "Mark the next management review as complete.",
+      "Delete the Warehouse management review.",
+      "Please add an action from the last management review: 'Agree the audit programme', assigned to Dana Lewis.",
+      "Add an objective: Cut energy use per part by 5% by December 2027.",
+      "Set the scrap objective's current value to 60.",
+      "Change KPI-NF-002's wording to 'Zero RIDDOR-reportable injuries in 2027'.",
+      "Can you reschedule MR-NF-0003 to next Tuesday?",
+    ]) {
+      expect(isReviewChangeAsk(q), q).toBe(true);
+      expect(forced(q), q).toBeNull();
+    }
+    expect(isReviewChangeAsk("Add the review", "management_reviews")).toBe(true);
+    // Reads, and change asks about other modules, are not review change asks.
+    expect(isReviewChangeAsk("When is our next management review?")).toBe(false);
+    expect(isReviewChangeAsk("Add a legal duty for noise")).toBe(false);
+    expect(isReviewChangeAsk("Update the audit objectives")).toBe(false);
+    expect(isReviewChangeAsk("Add an objective for the training course")).toBe(false);
+  });
+
+  it("'the scrap objective', 'our customer satisfaction objective' and 'an objective on energy' are KPIs & objectives asks", () => {
+    for (const q of ["How are we doing on the scrap objective?", "What is our customer satisfaction objective?", "Do we have an objective on energy use?"]) {
+      expect(forced(q), q).toEqual({ tool: "query_objectives" });
+      expect(routeChatIntent({ message: q }).primaryModule, q).toBe("reviews");
+    }
+    expect(forced("What is the objective of the training course?")).toBeNull();
+    expect(routeChatIntent({ message: "What are the audit objectives?" }).primaryModule).toBe("audits");
   });
 
   it("an empty review answer is final: no fallback to the risk list", () => {

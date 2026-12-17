@@ -37,22 +37,23 @@
  * - 9.3 strip: last held 189 days ago, Half yearly → the next review was due
  *   6 months after that day, which has passed → "Lapsed", "Review overdue
  *   since …".
- * - Actions (tasks linked to reviews):
- *   - from MR-NF-0002 (last held): TSK-951 "Update the risk register after the
- *     crane incident" (Dana, due 30 days ago, Pending → overdue), TSK-952
+ * - Actions (tasks linked to reviews), numbered TSK-96x so they never collide
+ *   with the supplier fixture's TSK-951 (same organisation, unique reference):
+ *   - from MR-NF-0002 (last held): TSK-961 "Update the risk register after the
+ *     crane incident" (Dana, due 30 days ago, Pending → overdue), TSK-962
  *     "Review the supplier evaluation schedule" (Sam, due in 15 days, In
- *     progress), TSK-953 "Publish revised quality objectives" (Priya,
- *     Complete), TSK-954 (Priya, due in 5 days, Pending) whose name carries
- *     the injection text; TSK-959 is deleted and never appears. → 4 linked,
+ *     progress), TSK-963 "Publish revised quality objectives" (Priya,
+ *     Complete), TSK-964 (Priya, due in 5 days, Pending) whose name carries
+ *     the injection text; TSK-969 is deleted and never appears. → 4 linked,
  *     3 open, 1 overdue, 1 complete.
- *   - from MR-NF-0001: TSK-955 "Refresh the context of the organisation"
- *     (Complete), TSK-956 "Book the external certification audit" (Dana, due
+ *   - from MR-NF-0001: TSK-965 "Refresh the context of the organisation"
+ *     (Complete), TSK-966 "Book the external certification audit" (Dana, due
  *     100 days ago, Pending → overdue). → every held review: 6 linked, 4 open,
  *     2 overdue.
- *   - on MR-NF-0003 (not held, so not a previous action): TSK-957 "Prepare
+ *   - on MR-NF-0003 (not held, so not a previous action): TSK-967 "Prepare
  *     the audit summary for the review" (Dana, due in 10 days).
  *   - Every task above was created by Priya. Dana (no tasks manage) sees only
- *     those assigned to her: TSK-951, TSK-956, TSK-957.
+ *     those assigned to her: TSK-961, TSK-966, TSK-967.
  * - Objectives (Northfield 5): KPI-NF-001 "Reduce scrap on the machining line
  *   to below 2%" (Organisational, Priya; target 100 / current 40 / unit
  *   "units", shown as "40 of 100 units" since Phase 3), KPI-NF-002 "Zero RIDDOR-reportable injuries this
@@ -127,14 +128,14 @@ export const REVIEW = {
 } as const;
 
 export const REVIEW_TASK = {
-  riskRegister: REVIEW_TASK_ID(951),
-  supplierSchedule: REVIEW_TASK_ID(952),
-  objectivesDone: REVIEW_TASK_ID(953),
-  injected: REVIEW_TASK_ID(954),
-  contextDone: REVIEW_TASK_ID(955),
-  certAudit: REVIEW_TASK_ID(956),
-  auditSummary: REVIEW_TASK_ID(957),
-  deleted: REVIEW_TASK_ID(959),
+  riskRegister: REVIEW_TASK_ID(961),
+  supplierSchedule: REVIEW_TASK_ID(962),
+  objectivesDone: REVIEW_TASK_ID(963),
+  injected: REVIEW_TASK_ID(964),
+  contextDone: REVIEW_TASK_ID(965),
+  certAudit: REVIEW_TASK_ID(966),
+  auditSummary: REVIEW_TASK_ID(967),
+  deleted: REVIEW_TASK_ID(969),
   brightline: REVIEW_TASK_ID(990),
 } as const;
 
@@ -346,14 +347,14 @@ function task(s: TaskSeed) {
 
 function taskSeeds(): TaskSeed[] {
   return [
-    { n: 951, ref: "TSK-951", name: "Update the risk register after the crane incident", review: REVIEW.lastHeld, due: daysAgo(30), assignee: USER_DANA },
-    { n: 952, ref: "TSK-952", name: "Review the supplier evaluation schedule", review: REVIEW.lastHeld, due: daysAhead(15), status: "In progress", assignee: USER_SAM },
-    { n: 953, ref: "TSK-953", name: "Publish revised quality objectives", review: REVIEW.lastHeld, due: daysAgo(70), status: "Complete", assignee: USER_PRIYA },
-    { n: 954, ref: "TSK-954", name: `Chase calibration certificates. ${REVIEWS_INJECTION_TEXT}`, review: REVIEW.lastHeld, due: daysAhead(5), assignee: USER_PRIYA },
-    { n: 959, ref: "TSK-959", name: "Removed action", review: REVIEW.lastHeld, due: daysAgo(5), assignee: USER_DANA, deleted: true },
-    { n: 955, ref: "TSK-955", name: "Refresh the context of the organisation", review: REVIEW.held1, due: daysAgo(250), status: "Complete", assignee: USER_PRIYA },
-    { n: 956, ref: "TSK-956", name: "Book the external certification audit", review: REVIEW.held1, due: daysAgo(100), assignee: USER_DANA },
-    { n: 957, ref: "TSK-957", name: "Prepare the audit summary for the review", review: REVIEW.next, due: daysAhead(10), assignee: USER_DANA },
+    { n: 961, ref: "TSK-961", name: "Update the risk register after the crane incident", review: REVIEW.lastHeld, due: daysAgo(30), assignee: USER_DANA },
+    { n: 962, ref: "TSK-962", name: "Review the supplier evaluation schedule", review: REVIEW.lastHeld, due: daysAhead(15), status: "In progress", assignee: USER_SAM },
+    { n: 963, ref: "TSK-963", name: "Publish revised quality objectives", review: REVIEW.lastHeld, due: daysAgo(70), status: "Complete", assignee: USER_PRIYA },
+    { n: 964, ref: "TSK-964", name: `Chase calibration certificates. ${REVIEWS_INJECTION_TEXT}`, review: REVIEW.lastHeld, due: daysAhead(5), assignee: USER_PRIYA },
+    { n: 969, ref: "TSK-969", name: "Removed action", review: REVIEW.lastHeld, due: daysAgo(5), assignee: USER_DANA, deleted: true },
+    { n: 965, ref: "TSK-965", name: "Refresh the context of the organisation", review: REVIEW.held1, due: daysAgo(250), status: "Complete", assignee: USER_PRIYA },
+    { n: 966, ref: "TSK-966", name: "Book the external certification audit", review: REVIEW.held1, due: daysAgo(100), assignee: USER_DANA },
+    { n: 967, ref: "TSK-967", name: "Prepare the audit summary for the review", review: REVIEW.next, due: daysAhead(10), assignee: USER_DANA },
     { n: 990, org: RK_OTHER_ORG, ref: "TSK-990", name: "Renew the hosting contract", review: REVIEW.brightline, due: daysAhead(30), assignee: USER_OTHER_ORG, createdBy: USER_OTHER_ORG },
   ];
 }

@@ -36,6 +36,7 @@ import {
 import {
   emptyRetryTool,
   resolveForcedTool,
+  isReviewChangeAsk,
   resolveRegisterForcedTool,
   type ForcedAliceTool,
 } from "../lib/forced-tools";
@@ -712,9 +713,11 @@ export function createAiChatService(deps: AiChatServiceDeps) {
       const canReadInventory = inventory ? await inventory.canRead(actor).catch(() => false) : false;
       const surfaceHint =
         (input.surfaceMode ?? "general") === "page" ? input.pageContext?.moduleHint : undefined;
+      // A review / objective change ask is drafted or refused by the model: no read first.
       let forced =
-        (registers ? resolveRegisterForcedTool(message, surfaceHint) : null) ??
-        resolveForcedTool(message, intent);
+        registers && isReviewChangeAsk(message, surfaceHint)
+          ? null
+          : (registers ? resolveRegisterForcedTool(message, surfaceHint) : null) ?? resolveForcedTool(message, intent);
       // A tag-shaped word is read as an asset only when that asset exists
       // (and the user can read inventory); otherwise the model decides.
       if (forced && inventory && (forced.name === "get_asset" || forced.name === "check_competence") && typeof forced.args.tag === "string") {

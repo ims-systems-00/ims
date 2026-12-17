@@ -346,6 +346,8 @@ export function resolveRegisterForcedTool(message: string, pageHint?: string): F
   // hands every other ask naming suppliers, legal, training, documents or audits back.
   const review = resolveReviewForcedTool(text, pageHint);
   if (review) return review;
+  // "Change KPI-NF-002's wording" is a draft ask, not asset NF-002.
+  if (isReviewChangeAsk(text, pageHint)) return null;
   const supplier = resolveSupplierForcedTool(text);
   if (supplier) return supplier;
   // Before training, documents, audits and inventory: "is the legal register ready for the audit".
@@ -660,7 +662,14 @@ export function resolveLegalForcedTool(message: string, onPage = false): ForcedA
 const REVIEW_WORDS = /\b(management reviews?|management review meetings?|9\.3(?:\.\d)?|MR-[A-Z0-9][A-Z0-9-]*)\b/i;
 /** Words that make an ask about objectives ("objectives" alone is also audit or training objectives). */
 const OBJECTIVE_WORDS =
-  /\b(kpis?|key performance indicators?|6\.2|9\.1\.1|KPI-[A-Z0-9][A-Z0-9-]*|(?:our|the organisation'?s|organisational|business unit|quality|environmental|safety|h&s|strategic) (?:kpis?|objectives?)|objectives? (?:are |is )?(?:off|on|behind) (?:track|target)|(?:list|show|what are) (?:our |the |all )?objectives?)\b/i;
+  /\b(kpis?|key performance indicators?|6\.2|9\.1\.1|KPI-[A-Z0-9][A-Z0-9-]*|(?:our|the organisation'?s|organisational|business unit|quality|environmental|safety|h&s|strategic) (?:kpis?|objectives?)|objectives? (?:are |is )?(?:off|on|behind) (?:track|target)|(?:list|show|what are) (?:our |the |all )?objectives?|(?:our|the) (?:(?!audit\b|training\b|course\b|learning\b|lesson\b|session\b)[\w-]+ ){1,3}objectives?\b(?! of\b)|(?:have|got) (?:an?|any) objectives?|(?:add|create|draft|record) (?:an?|a new|new|another) objective\b(?!s? (?:to|for|in) (?:the |this |our |an? )?(?:audit|training|course|session)))\b/i;
+/**
+ * A change ask ("schedule a review", "move the next review", "mark it
+ * complete", "add an objective"): the model drafts or refuses, so no read is
+ * forced first (it would only cost a round and tokens).
+ */
+const REVIEW_CHANGE_ASK =
+  /^(?:(?:please|ok|okay|now|then|and)[,\s]+)*(?:(?:can|could|would|will) you\s+)?(?:please\s+)?(?:schedule|reschedule|move|add|create|set|change|update|edit|rename|mark|tick|untick|delete|remove|complete|close|record|assign|log|book|invite)\b/i;
 /** Objectives that belong to other modules. */
 const OTHER_OBJECTIVES = /\b(audit|training|course|learning|lesson|session) objectives?\b/i;
 /** Asks that belong to other modules even when a review word is used (the inputs pack is the exception, checked first). */
@@ -685,6 +694,14 @@ const reviewView = (view: string, extra: Record<string, unknown> = {}): ForcedAl
  *
  * @param pageHint the sidebar's module hint (page surface only).
  */
+/** A change ask about a review or objective: no read is forced, by this or any later resolver. */
+export function isReviewChangeAsk(message: string, pageHint?: string): boolean {
+  const text = message.trim();
+  if (!REVIEW_CHANGE_ASK.test(text)) return false;
+  const onPage = pageHint === "management_reviews" || pageHint === "kpi_objectives";
+  return REVIEW_WORDS.test(text) || (!OTHER_OBJECTIVES.test(text) && OBJECTIVE_WORDS.test(text)) || (onPage && /\b(reviews?|inputs?|actions?|objectives?|kpis?|targets?)\b/i.test(text));
+}
+
 export function resolveReviewForcedTool(message: string, pageHint?: string): ForcedAliceTool | null {
   const text = message.trim();
   const onReviews = pageHint === "management_reviews";
@@ -693,6 +710,7 @@ export function resolveReviewForcedTool(message: string, pageHint?: string): For
   const objectiveAsk =
     !OTHER_OBJECTIVES.test(text) && (OBJECTIVE_WORDS.test(text) || (onObjectives && /\b(objectives?|kpis?|targets?|them|track)\b/i.test(text)));
   if (!reviewAsk && !objectiveAsk) return null;
+  if (REVIEW_CHANGE_ASK.test(text)) return null;
 
   // A named review or objective is read by its reference (within the user's scope; not found says only that).
   const ref = /\b(MR|KPI)-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/i.exec(text);

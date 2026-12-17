@@ -975,7 +975,7 @@ export function createAliceReviews(deps: { registers: AliceRegisters }) {
       nextNote: S.next ? undefined : "No review is scheduled from today on.",
       overdue: S.overdue.slice(0, VIEW_ROWS).map(brief),
       overdueCount: S.overdue.length,
-      lastHeld: S.lastHeld ? { ...brief(S.lastHeld), heldOn: heldOn(S.lastHeld) } : null,
+      lastHeld: S.lastHeld ? { ...brief(S.lastHeld), heldOn: heldOn(S.lastHeld), interval: S.lastHeld.interval ?? null } : null,
       ...(clause93.due ? { reviewDue: clause93.due } : {}),
       dueNote:
         "The review is due at the interval of the last held review after the day it was held (9.3 rule). \"Overdue\" on " +

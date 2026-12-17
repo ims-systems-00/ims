@@ -140,7 +140,7 @@ describe("ALICE management reviews query layer", () => {
       expect(p.review).toMatchObject({ reference: "MR-NF-0003", schedule: "Upcoming", time: "10:00", inputs: "4 of 9 ready" });
       expect(p.inputsText).toBe("4 of 9 ready");
       expect(p.inputs.filter((i: Payload) => i.ready).map((i: Payload) => i.input)).toHaveLength(4);
-      expect(p.actions.rows.map((a: Payload) => a.reference)).toEqual(["TSK-957"]);
+      expect(p.actions.rows.map((a: Payload) => a.reference)).toEqual(["TSK-967"]);
       expect(p.minutesNote).toMatch(/No minutes are attached/);
       onlyFenced(p._raw);
       cardsCoverLinks(p);
@@ -153,8 +153,8 @@ describe("ALICE management reviews query layer", () => {
       expect(p.files[0].file).toMatch(/^<record_text field="file_name"/);
       expect(p.minutesNote).toMatch(/search_documents/);
       expect(p.actions).toMatchObject({ total: 4, open: 3 });
-      expect(p.actions.rows.filter((a: Payload) => a.overdue).map((a: Payload) => a.reference)).toEqual(["TSK-951"]);
-      expect(p._raw).not.toContain("TSK-959");
+      expect(p.actions.rows.filter((a: Payload) => a.overdue).map((a: Payload) => a.reference)).toEqual(["TSK-961"]);
+      expect(p._raw).not.toContain("TSK-969");
       expect(p.lockedNote).toBeTruthy();
       onlyFenced(p._raw);
       cardsCoverLinks(p);
@@ -175,7 +175,7 @@ describe("ALICE management reviews query layer", () => {
 
     it("Dana (no tasks manage) sees only the actions assigned to her", async () => {
       const p = await run("get_management_review", { which: "last" }, as(USER_DANA));
-      expect(p.actions.rows.map((a: Payload) => a.reference)).toEqual(["TSK-951"]);
+      expect(p.actions.rows.map((a: Payload) => a.reference)).toEqual(["TSK-961"]);
       expect(p.actions.note).toMatch(/created or is assigned to/);
     });
 
@@ -184,7 +184,7 @@ describe("ALICE management reviews query layer", () => {
       expect(p.status).toBe("ok");
       expect(p.actions.total).toBeUndefined();
       expect(p.actions.note).toMatch(/cannot read tasks/);
-      expect(p._raw).not.toMatch(/TSK-95/);
+      expect(p._raw).not.toMatch(/TSK-96/);
       expect(p._cards.every((c: Payload) => c.module !== "tasks")).toBe(true);
     });
   });
@@ -237,12 +237,12 @@ describe("ALICE management reviews query layer", () => {
     it("open_actions: from the last held review (4 linked, 3 open, 1 overdue) and from every held review (6, 4, 2)", async () => {
       const last = await run("analytics_management_reviews", { view: "open_actions" });
       expect(last).toMatchObject({ linked: 4, open: 3, overdue: 1, complete: 1 });
-      expect(refs(last.actions)).toEqual(["TSK-951", "TSK-952", "TSK-954"]);
+      expect(refs(last.actions)).toEqual(["TSK-961", "TSK-962", "TSK-964"]);
       onlyFenced(last._raw);
       cardsCoverLinks(last);
       const all = await run("analytics_management_reviews", { view: "open_actions", actionsFrom: "all" });
       expect(all).toMatchObject({ linked: 6, open: 4, overdue: 2 });
-      expect(all._raw).not.toContain("TSK-957");
+      expect(all._raw).not.toContain("TSK-967");
       cardsCoverLinks(all);
     });
 
@@ -291,7 +291,7 @@ describe("ALICE management reviews query layer", () => {
     it("prepare_inputs for Sam: no tasks, so previous actions are listed as not checked (never guessed)", async () => {
       const p = await run("analytics_management_reviews", { view: "prepare_inputs" }, as(USER_SAM));
       expect(p.notChecked).toContain("Actions from previous reviews (tasks) (no read access)");
-      expect(p._raw).not.toMatch(/TSK-95/);
+      expect(p._raw).not.toMatch(/TSK-96/);
     });
 
     it("objectives: counts by privacy and unit, 6.2, the off-track note", async () => {
@@ -320,7 +320,7 @@ describe("ALICE management reviews query layer", () => {
         const p = await run(name, args, as(USER_TOM));
         expect(p.status, `${name} ${JSON.stringify(args)}`).toBe("forbidden");
         expect(p._cards).toEqual([]);
-        expect(p._raw).not.toMatch(/MR-NF|KPI-NF|TSK-95/);
+        expect(p._raw).not.toMatch(/MR-NF|KPI-NF|TSK-96/);
       }
     });
 
@@ -344,7 +344,7 @@ describe("ALICE management reviews query layer", () => {
       expect(refs((await run("query_objectives", {}, ola)).objectives)).toEqual(["KPI-BL-001"]);
       const ov = await run("analytics_management_reviews", { view: "overview" }, ola);
       expect(ov.clause93.status).toBe("Sustained");
-      expect(ov._raw).not.toMatch(/MR-NF|KPI-NF|TSK-95/);
+      expect(ov._raw).not.toMatch(/MR-NF|KPI-NF|TSK-96/);
     });
 
     it("an empty organisation reads as empty, with the empty-state note", async () => {

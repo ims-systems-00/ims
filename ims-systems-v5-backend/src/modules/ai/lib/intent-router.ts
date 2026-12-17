@@ -46,7 +46,7 @@ const MODULE_PATTERNS: Array<{ module: AiIntentModule; re: RegExp }> = [
     // document, supplier, legal register reviews) and audit or training
     // objectives are not.
     module: "reviews",
-    re: /\b(management reviews?|management review meetings?|9\.3(?:\.\d)?|MR-[A-Z0-9][A-Z0-9-]*|(?<!suppliers?\s|vendors?\s)kpis?|key performance indicators?|KPI-[A-Z0-9][A-Z0-9-]*|6\.2|9\.1\.1|(?:our|organisational|business unit|quality|environmental|safety|strategic) objectives?|objectives? (?:are |is )?(?:off|on|behind) (?:track|target))\b/i,
+    re: /\b(management reviews?|management review meetings?|9\.3(?:\.\d)?|MR-[A-Z0-9][A-Z0-9-]*|(?<!suppliers?\s|vendors?\s)kpis?|key performance indicators?|KPI-[A-Z0-9][A-Z0-9-]*|6\.2|9\.1\.1|(?:our|organisational|business unit|quality|environmental|safety|strategic) objectives?|objectives? (?:are |is )?(?:off|on|behind) (?:track|target)|(?:our|the) (?:(?!audit\b|training\b|course\b|learning\b|lesson\b|session\b)[\w-]+ ){1,3}objectives?\b(?! of\b)|(?:have|got) (?:an?|any) objectives?|(?:add|create|draft|record) (?:an?|a new|new|another) objective\b(?!s? (?:to|for|in) (?:the |this |our |an? )?(?:audit|training|course|session)))\b/i,
   },
   {
     module: "tasks",
