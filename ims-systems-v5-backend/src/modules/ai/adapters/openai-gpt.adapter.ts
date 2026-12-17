@@ -279,15 +279,20 @@ export function createOpenAiGptAdapter(
         if (usage) input.onUsage?.(usage);
         const choice = completion.choices[0];
         const message = choice?.message;
-        const toolCalls: GptToolCall[] = (message?.tool_calls ?? []).map(
-          (tc) => ({
-            id: tc.id,
-            type: "function" as const,
-            function: {
-              name: tc.function.name,
-              arguments: tc.function.arguments ?? "{}",
-            },
-          })
+        const toolCalls: GptToolCall[] = (message?.tool_calls ?? []).flatMap(
+          (tc) =>
+            "function" in tc
+              ? [
+                  {
+                    id: tc.id,
+                    type: "function" as const,
+                    function: {
+                      name: tc.function.name,
+                      arguments: tc.function.arguments ?? "{}",
+                    },
+                  },
+                ]
+              : []
         );
 
         // Cut-off prose is still useful in chat; cut-off tool arguments or an
