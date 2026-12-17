@@ -78,7 +78,7 @@ Other facts:
 | 0 | Discovery and plan | Done (2026-12-17) | This document: domain facts, the visibility rule, the access check (six leaks), quirks, questions and phases. The cause of the 2 long-standing task test failures was found (see above). No code changed. |
 | 1 | Visibility fix, fixture, read tools | Done (2026-12-17) | See "Phase 1 delivered" below. Plan as written: **One shared rule** (`taskVisibility(identity)`: everything for Super Admin / manage, else created-by or assigned-to) applied to all six leaking paths, with a leak test per path, and the 2 stale tests updated to the manager rule (plus a test that a non-manager is still hidden). Fixture `alice-tasks-fixture.ts` (created / assigned / team / declined / overdue / complete / deleted / linked to several modules, another organisation, injected text). Read tools (kept to 3): `query_tasks` (text, status, overdue, due window, priority, assignee, created by me / assigned to me, awaiting my acceptance, declined, source module / record reference, team or individual), `get_task` (by reference or page id: assignees with acceptance, source record with its reference and link, attachments by name, recent activity), `analytics_tasks` (views: `my_work`, `overview` with the page's status counts, `overdue`, `by_assignee` (manager only), `by_source`, `declined_or_unaccepted`, `stale`). `list_tasks` stays as an alias or is retired (decision 5). |
 | 2 | Drafts | Done (2026-12-17) | See "Phase 2 delivered" below. Plan as written: As decided: create (name, description, due date, priority, assignees or team unit, optional source record), edit (creator-only fields refused for others), and any of complete / nudge / accept / decline chosen in the decisions. Never delete. Server side only until Phase 3. |
-| 3 | UI | Not started | Card kinds on `alice-register-proposal-card.tsx`; tasks page `?create=1` prefill (including due date, priority, assignees, team, source), `?task=<id>&edit=1`, and confirm entry points for the chosen actions; outcome keys reused (`task.*`). Replace the old `create_task` card. |
+| 3 | UI | Done (2026-12-17) | See "Phase 3 delivered" below. Plan as written: Card kinds on `alice-register-proposal-card.tsx`; tasks page `?create=1` prefill (including due date, priority, assignees, team, source), `?task=<id>&edit=1`, and confirm entry points for the chosen actions; outcome keys reused (`task.*`). Replace the old `create_task` card. |
 | 4 | Prompt and orchestration | Not started | `TASK_RULES`, forced tools (my work, overdue, a TSK- reference, "actions from <reference>"), router, page context and prompts, org line ("Tasks (visible to this user): …"), follow-ups, reference and link checks. |
 | 5 | Evals and docs | Not started | `golden-questions-tasks.ts`, `pnpm eval:alice --set=tasks` with the same cost controls as reviews (`--dry-run`, `--smoke`, `--max-tokens`), scripted-model agent test with a whole-database snapshot. Live eval only when you say so. |
 
@@ -92,7 +92,7 @@ Other facts:
   - `get_task`: by TSK- reference, name words (asks when several match) or page id: description, assignees with acceptance, creator, team, the source record (named only when the user may see that module and unit), files, recent activity, recent nudge, and the user's own part (creator / assignee / manager), plus the module's edit rules.
   - `analytics_tasks`: `my_work`, `overview`, `overdue`, `by_assignee` (Super Admin only; others are refused and offered `my_work`), `by_source`, `declined_or_unaccepted`, `stale` (default 30 days).
   - Every row and view returns cards; task names, descriptions, file names and activity are fenced.
-- **Not yet done (later phases):** `list_tasks` and the old `propose_create_task` are still offered (retired in Phase 4 and replaced in Phases 2–3); no prompt rules, forced tools or router changes yet (Phase 4).
+- **Not yet done (later phases):** `list_tasks` is still offered (retired in Phase 4); the old `propose_create_task` was replaced in Phase 3; no prompt rules, forced tools or router changes yet (Phase 4).
 - **Tests:** `alice-tasks.leak.test.ts` (20), `alice-tasks.query.test.ts` (23).
 
 ## Phase 2 delivered (2026-12-17)
@@ -106,6 +106,21 @@ Other facts:
 - `propose_task_nudge` → `nudge_task`: creator or assignee; blocked inside the 24 h cooldown (with the time) or when every assignee declined / there is none (says who can assign). Lists who gets the reminder and who is skipped as declined.
 - **Records on drafts:** tasks carry their TSK- reference and link `/tasks?task=<id>`; create drafts have no record.
 - **Tests:** `alice-tasks.proposals.test.ts` (21), ending with a snapshot proving no task changed.
+
+## Phase 3 delivered (2026-12-17)
+
+- **Offered:** `ALICE_TASK_DRAFT_TOOLS` is pushed into `ALICE_REGISTER_TOOLS`, so the model sees the 4 `propose_task_*` tools when the query layer is on. The old `propose_create_task` is in `LEGACY_REGISTER_TOOL_NAMES`: it is hidden, and a call to it (a forced tool or an old conversation) is translated to `propose_task_create` (name, notes → description, due date, priority). The checked draft then asks for anything missing, such as who the task is for. The old executor case stays for chats without registers. The old `create_task` proposal card still serves `propose_document_review_task`, which is unchanged.
+- **Prompt:** one core line now says every `propose_*` is a draft and names the 4 task drafts. Version `alice-chat-2026-12-17-task-drafts`. The full `TASK_RULES` are Phase 4.
+- **Card** (`alice-register-proposal-card.tsx`): module `tasks` with "Create this task?", "Change TSK-…?", "Complete TSK-…?" and "Nudge the assignees of TSK-…?". Buttons: Open task form / Open in form / Open to complete / Open to nudge. Saved lines: Created / Saved / Completed / Nudged with the TSK- link. Footers: "Nothing is created until you press Create task.", "Nothing changes until you press Complete and confirm." and "Nothing is sent until you press Nudge." `AliceDraftNotice` has headings and instructions for each kind. `useTaskDraft(kinds, recordId?)` is exported from `@/modules/ai`.
+- **Tasks page** (`tasks-list-page.tsx`, `task-sheet.tsx`, `task-form.tsx`):
+  - `?create=1` with a create draft prefills name, description, due date, priority, assignees or team plus unit (`TaskCreateDefaults` gained `teamPriority` / `businessUnitId`) and the source link (`createSource`). It shows the notice and rings Create task.
+  - `?task=<id>&edit=1` opens the edit form with the draft's fields over the task's own (`TaskForm` `editDefaults`). Fields ALICE did not change keep the task's values. Save is ringed.
+  - `&complete=1` / `&nudge=1` open the task with the notice and ring Complete (which still asks via its confirm dialog) or Nudge.
+  - The one-shot flags are dropped from the URL once read. A draft only shows on the task it is for.
+  - The existing outcome keys are reused (`task.create`, `task.update`, `task.complete`, `task.nudge`), and the card is marked saved with the TSK- reference.
+  - Accept and decline stay on the page, with no draft (decision 4).
+- **Tests:** frontend `tests/alice-task-drafts.test.tsx` (12). Backend: `alice-tasks.proposals.test.ts` (22) now asserts that the drafts are offered, that the old tool is hidden, and that a call to it becomes the checked create draft. `alice-reviews.orchestration.test.ts` no longer pins the exact prompt version.
+- **Checks:** backend tsc is clean (src and tests). Full backend run: 2,875 pass, with the same 4 known unrelated failures. Frontend tsc shows only the 7 known `audits-list-page.test.tsx` errors. Full frontend run: 865 pass, 28 fail. The same 28 fail on the code without this phase, including `tasks-list-page.test.tsx`, which looks for empty-state text the page no longer shows.
 
 ## Decisions (accepted 2026-12-17, all as recommended)
 

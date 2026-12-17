@@ -148,6 +148,17 @@ export function useKpiDraft(
   return active;
 }
 
+/** The open task draft of these kinds, optionally for one task. */
+export function useTaskDraft(
+  kinds: readonly AliceRegisterDraftKind[],
+  recordId?: string | null
+): ActiveDraft | null {
+  const active = useAliceDraftStore((s) => s.active);
+  if (!active || active.draft.module !== "tasks" || !kinds.includes(active.draft.kind)) return null;
+  if (recordId !== undefined && active.draft.record?.id !== recordId) return null;
+  return active;
+}
+
 /**
  * Applies a draft's fields to a form once per draft (by key) and returns an
  * anchor that is scrolled into view. The user still checks and saves.

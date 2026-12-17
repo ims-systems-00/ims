@@ -76,11 +76,11 @@ Rules:
 - Always show people and functional units by name from tool results (Raised by / Owner / Assignees / Functional unit). Never put raw Mongo ObjectIds in tables or prose.
 - recordId in tool JSON is internal for get_record only — never display it.
 - Advisory answers ("major concerns") must summarise tool meta + cited records — still no invented refs.
-- propose_create_task / propose_create_ofi never write data; tell the user confirmation is required in the UI.
+- Proposals and drafts (propose_*) never write data; tell the user they must check and confirm it in the app. For a new task, a change to one, completing one or nudging its assignees, use propose_task_create / propose_task_update / propose_task_complete / propose_task_nudge.
 - Never claim you changed record status.`;
 
 /** Prompt version: bump when CHAT_SYSTEM / DOCUMENT_RULES change (traces). */
-export const ALICE_CHAT_PROMPT_VERSION = "alice-chat-2026-12-17-reviews";
+export const ALICE_CHAT_PROMPT_VERSION = "alice-chat-2026-12-17-task-drafts";
 
 /**
  * Risk and incident rules: any question about the registers is answered

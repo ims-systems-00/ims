@@ -27,7 +27,13 @@ export type TaskCreateDefaults = {
   dueDate?: string;
   priority?: TaskPriority;
   assigneeIds?: string[];
+  /** Team task: everyone in the functional unit. */
+  teamPriority?: boolean;
+  businessUnitId?: string | null;
 };
+
+/** Edit mode: values that replace the task's own (an ALICE update draft). */
+export type TaskEditDefaults = TaskCreateDefaults;
 
 type TaskFormProps = {
   mode: "create" | "edit";
@@ -37,6 +43,8 @@ type TaskFormProps = {
   initialTask?: Task;
   /** Prefill create mode (e.g. Alice list-item → task, or an ALICE draft). */
   createDefaults?: TaskCreateDefaults;
+  /** Edit mode: values shown in place of the task's own (the user still saves). */
+  editDefaults?: TaskEditDefaults;
   /** Shown above the fields (e.g. what ALICE filled in). */
   notice?: ReactNode;
   /** When false, assignment fields (priority, due, team, assignees) are read-only. */
@@ -66,34 +74,44 @@ export function TaskForm({
   hideActions = false,
   initialTask,
   createDefaults,
+  editDefaults,
   notice,
   canEditAssignment = true,
   onSubmit,
   onCancel,
   submitLabel,
 }: TaskFormProps) {
+  // Edit drafts win over the task; the task wins over create defaults.
+  const over = mode === "edit" ? editDefaults : undefined;
   const [name, setName] = useState(
-    initialTask?.name ?? createDefaults?.name ?? ""
+    over?.name ?? initialTask?.name ?? createDefaults?.name ?? ""
   );
   const [description, setDescription] = useState(
-    initialTask?.description ?? createDefaults?.description ?? ""
+    over?.description ?? initialTask?.description ?? createDefaults?.description ?? ""
   );
   const [dueDate, setDueDate] = useState(
-    toDateInputValue(initialTask?.dueDate) ||
+    toDateInputValue(over?.dueDate) ||
+      toDateInputValue(initialTask?.dueDate) ||
       toDateInputValue(createDefaults?.dueDate) ||
       toDateInputValue(new Date().toISOString())
   );
   const [priority, setPriority] = useState<TaskPriority>(
-    initialTask?.priority ?? createDefaults?.priority ?? "Medium"
+    over?.priority ?? initialTask?.priority ?? createDefaults?.priority ?? "Medium"
   );
   const [teamPriority, setTeamPriority] = useState(
-    Boolean(initialTask?.teamPriority)
+    Boolean(over?.teamPriority ?? initialTask?.teamPriority ?? createDefaults?.teamPriority)
   );
   const [businessUnitId, setBusinessUnitId] = useState(
-    initialTask?.businessUnitId ?? ""
+    over?.businessUnitId ??
+      initialTask?.businessUnitId ??
+      createDefaults?.businessUnitId ??
+      ""
   );
   const [assigneeIds, setAssigneeIds] = useState<string[]>(
-    initialTask?.assignees.map((a) => a.userId) ?? createDefaults?.assigneeIds ?? []
+    over?.assigneeIds ??
+      initialTask?.assignees.map((a) => a.userId) ??
+      createDefaults?.assigneeIds ??
+      []
   );
   const [pendingAttachments, setPendingAttachments] = useState<
     AttachmentInput[]

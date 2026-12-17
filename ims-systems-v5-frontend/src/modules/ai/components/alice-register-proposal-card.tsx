@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   BadgeCheck,
+  BellRing,
   Ban,
   BookPlus,
   Boxes,
@@ -67,6 +68,7 @@ const DRAFT_MODULES = new Set<AliceDraftModule>([
   "legal_register",
   "management_reviews",
   "kpi_objectives",
+  "tasks",
 ]);
 const SUPPLIER_STATUS: Record<string, { title: string; label: string; verb: string; Icon: typeof ShieldAlert }> = {
   suspend: { title: "Suspend", label: "Open to suspend", verb: "Suspended", Icon: Ban },
@@ -271,7 +273,22 @@ function heading(d: AliceRegisterDraft): { title: string; subtitle: string; Icon
       return { title: `Change the wording of ${ref}?`, subtitle: d.record?.title ?? "", Icon: FilePenLine };
     case "kpi_objective_measures":
       return { title: `Set the target and current on ${ref}?`, subtitle: d.record?.title ?? "", Icon: Gauge };
+    case "create_task":
+      return { title: "Create this task?", subtitle: String(d.fields.name ?? ""), Icon: ListTodo };
+    case "update_task":
+      return { title: `Change ${ref}?`, subtitle: d.record?.title ?? "", Icon: FilePenLine };
+    case "complete_task":
+      return { title: `Complete ${ref}?`, subtitle: d.record?.title ?? "", Icon: CheckCircle2 };
+    case "nudge_task":
+      return { title: `Nudge the assignees of ${ref}?`, subtitle: d.record?.title ?? "", Icon: BellRing };
   }
+}
+
+/** The Tasks page: the create sheet, or the task with a one-shot entry flag. */
+function taskHref(d: AliceRegisterDraft): string {
+  if (!d.record) return "/tasks?create=1";
+  const flag = d.kind === "complete_task" ? "complete" : d.kind === "nudge_task" ? "nudge" : "edit";
+  return `/tasks?task=${encodeURIComponent(d.record.id)}&${flag}=1`;
 }
 
 /** The management reviews page's own place for each draft. */
@@ -399,6 +416,8 @@ function formHref(d: AliceRegisterDraft): string {
       return reviewHref(d);
     case "kpi_objectives":
       return kpiHref(d);
+    case "tasks":
+      return taskHref(d);
   }
 }
 
@@ -454,6 +473,12 @@ function primaryLabel(d: AliceRegisterDraft): string {
       return "Open task form";
     case "kpi_objective_measures":
       return "Open to set";
+    case "create_task":
+      return "Open task form";
+    case "complete_task":
+      return "Open to complete";
+    case "nudge_task":
+      return "Open to nudge";
     default:
       return "Open in form";
   }
@@ -500,6 +525,12 @@ function primaryIcon(d: AliceRegisterDraft): typeof ShieldAlert {
       return Target;
     case "kpi_objective_measures":
       return Gauge;
+    case "create_task":
+      return ListTodo;
+    case "complete_task":
+      return CheckCircle2;
+    case "nudge_task":
+      return BellRing;
     default:
       return FilePenLine;
   }
@@ -585,6 +616,14 @@ function savedVerb(d: AliceRegisterDraft): string {
       return "Created";
     case "create_kpi_objective":
       return "Added as";
+    case "create_task":
+      return "Created";
+    case "update_task":
+      return "Saved";
+    case "complete_task":
+      return "Completed";
+    case "nudge_task":
+      return "Nudged";
     default:
       return "Saved as";
   }
@@ -860,8 +899,12 @@ export function AliceRegisterProposalCard({ proposal, onDismiss, className }: Al
                     ? "Nothing changes until you press Cancel session."
                   : draft.kind === "management_review_inputs"
                     ? "Nothing is saved until you press Save inputs."
-                  : draft.kind === "review_action_task"
+                  : draft.kind === "review_action_task" || draft.kind === "create_task"
                     ? "Nothing is created until you press Create task."
+                  : draft.kind === "complete_task"
+                    ? "Nothing changes until you press Complete and confirm."
+                  : draft.kind === "nudge_task"
+                    ? "Nothing is sent until you press Nudge."
                   : draft.kind === "supplier_status" || draft.kind === "training_leaver" || SESSION_ACTION_KINDS.has(draft.kind)
                     ? "Nothing changes until you press the button and confirm."
                     : draft.kind === "supplier_evaluation"

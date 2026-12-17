@@ -155,7 +155,7 @@ const taskDraft = (name: string, description: string, properties: Record<string,
 
 /**
  * Draft tools: each returns a register_draft that the chat card opens on the
- * Tasks page. Not offered to the model until Phase 3 adds the card kinds.
+ * Tasks page (create sheet, edit form, or the Complete / Nudge button).
  */
 export const ALICE_TASK_DRAFT_TOOLS: GptToolDefinition[] = [
   taskDraft(

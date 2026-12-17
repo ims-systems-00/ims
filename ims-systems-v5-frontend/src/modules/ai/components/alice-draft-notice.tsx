@@ -14,6 +14,7 @@ const NOUN: Record<AliceRegisterDraft["module"], string> = {
   legal_register: "duty",
   management_reviews: "review",
   kpi_objectives: "objective",
+  tasks: "task",
 };
 
 const STATUS_HEADING: Record<string, string> = {
@@ -137,6 +138,14 @@ function reviewHeading(draft: AliceRegisterDraft): string | null {
       return "ALICE filled in this objective from what you told her";
     case "kpi_objective_measures":
       return "ALICE filled in the figures you gave her";
+    case "create_task":
+      return "ALICE filled in this task from what you told her";
+    case "update_task":
+      return "ALICE suggested these changes";
+    case "complete_task":
+      return "ALICE suggests marking this task complete";
+    case "nudge_task":
+      return "ALICE suggests nudging the assignees";
     default:
       return null;
   }
@@ -192,6 +201,16 @@ function instruction(draft: AliceRegisterDraft): string {
     case "update_kpi_objective":
     case "kpi_objective_measures":
       return "Nothing is saved until you press Update.";
+    case "create_task":
+      return typeof draft.fields.description === "string" && draft.fields.description
+        ? "Check the assignees and due date. Nothing is created until you press Create task."
+        : "Write the description yourself: the task form needs one. Nothing is created until you press Create task.";
+    case "update_task":
+      return "Nothing is saved until you press Save.";
+    case "complete_task":
+      return "Nothing changes until you press Complete and confirm.";
+    case "nudge_task":
+      return "Nothing is sent until you press Nudge.";
     default:
       return "Check each value and change anything that is not right. Nothing is saved until you press save.";
   }

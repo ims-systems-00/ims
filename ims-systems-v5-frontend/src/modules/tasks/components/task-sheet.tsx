@@ -29,7 +29,12 @@ import type {
   UpdateTaskInput,
 } from "../types";
 import { TaskDetails, TaskDetailsLoading } from "./task-details";
-import { TaskForm, TaskFormActions, type TaskCreateDefaults } from "./task-form";
+import {
+  TaskForm,
+  TaskFormActions,
+  type TaskCreateDefaults,
+  type TaskEditDefaults,
+} from "./task-form";
 import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 
 export type TaskSheetMode = "create" | "view" | "edit";
@@ -55,6 +60,21 @@ type TaskSheetProps = {
   createNotice?: ReactNode;
   /** Extra classes for the Create task button (e.g. the ALICE draft ring). */
   createSubmitClassName?: string;
+  /** Remounts the create form when it changes (a new ALICE draft while it is open). */
+  createKey?: string;
+  /**
+   * An ALICE draft on an existing task: edit prefills the form, complete and
+   * nudge ring that button. Nothing happens until the user presses it.
+   */
+  draft?: {
+    key: string;
+    action: "edit" | "complete" | "nudge";
+    notice: ReactNode;
+    ringClassName: string;
+    editDefaults?: TaskEditDefaults;
+    /** Called with the saved task once the drafted action is done. */
+    onDone: (task: Task) => void;
+  };
 };
 
 function isCreator(task: Task, subjectId: string): boolean {
@@ -111,6 +131,8 @@ export function TaskSheet({
   createDefaults,
   createNotice,
   createSubmitClassName,
+  createKey,
+  draft,
 }: TaskSheetProps) {
   const sessionSubjectId = useSessionSubjectId();
   const subjectId = subjectIdProp ?? sessionSubjectId ?? "";
@@ -189,11 +211,12 @@ export function TaskSheet({
   }
 
   async function handleUpdate(values: CreateTaskInput | UpdateTaskInput) {
-    await action.run("task.update", {
+    const result = await action.run("task.update", {
       save: () => updateMutation.mutateAsync(values as UpdateTaskInput),
       close: () => onModeChange("view"),
       errorMessage: "Unable to update task",
     });
+    if (result.status === "saved" && draft?.action === "edit") draft.onDone(result.saved);
   }
 
   async function confirmDelete() {
@@ -229,6 +252,7 @@ export function TaskSheet({
       errorMessage: "Unable to complete task",
     });
     if (result.status === "error") setCompleteOpen(false);
+    if (result.status === "saved" && draft?.action === "complete") draft.onDone(result.saved);
   }
 
   async function handleAccept() {
@@ -255,13 +279,14 @@ export function TaskSheet({
 
   async function handleNudge() {
     if (!taskId) return;
-    await action.run("task.nudge", {
+    const result = await action.run("task.nudge", {
       save: () => nudgeMutation.mutateAsync(taskId),
       record: { ref: task?.reference },
       subtitle: task?.name,
       close: () => onOpenChange(false),
       errorMessage: "Unable to nudge assignees",
     });
+    if (result.status === "saved" && draft?.action === "nudge") draft.onDone(result.saved);
   }
 
   async function handleRemoveAttachment(attachmentId: string) {
@@ -293,6 +318,8 @@ export function TaskSheet({
         : task?.reference;
 
   const formId = mode === "create" ? "task-create" : "task-edit";
+  const ring = (which: "edit" | "complete" | "nudge") =>
+    draft?.action === which ? draft.ringClassName : undefined;
 
   return (
     <>
@@ -325,6 +352,7 @@ export function TaskSheet({
                 submitLabel="Save"
                 pending={pending}
                 onCancel={() => onModeChange("view")}
+                submitClassName={ring("edit")}
               />
             )
           ) : task ? (
@@ -359,6 +387,7 @@ export function TaskSheet({
                 <Button
                   type="button"
                   variant="outline"
+                  className={ring("nudge")}
                   disabled={pending}
                   onClick={() => void handleNudge()}
                 >
@@ -369,6 +398,7 @@ export function TaskSheet({
                 <Button
                   type="button"
                   variant="outline"
+                  className={ring("complete")}
                   disabled={pending}
                   onClick={() => setCompleteOpen(true)}
                 >
@@ -397,6 +427,7 @@ export function TaskSheet({
       >
         {mode === "create" ? (
           <TaskForm
+            key={createKey ?? "create"}
             mode="create"
             formId={formId}
             pending={pending}
@@ -422,6 +453,7 @@ export function TaskSheet({
 
         {mode === "view" && task ? (
           <>
+            {draft && draft.action !== "edit" ? draft.notice : null}
             <SheetPanelTabs
               tabs={[
                 { id: "details", label: "Details" },
@@ -459,8 +491,11 @@ export function TaskSheet({
             </p>
           ) : (
             <TaskForm
+              key={draft?.action === "edit" ? draft.key : "task"}
               mode="edit"
               formId={formId}
+              editDefaults={draft?.action === "edit" ? draft.editDefaults : undefined}
+              notice={draft?.action === "edit" ? draft.notice : undefined}
               pending={pending}
               hideActions
               initialTask={task}

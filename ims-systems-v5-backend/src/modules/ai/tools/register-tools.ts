@@ -64,7 +64,7 @@ import {
 } from "./training-tools";
 import { ALICE_LEGAL_DRAFT_TOOLS, ALICE_LEGAL_TOOLS, LEGAL_PROPOSAL_TOOLS, LEGAL_QUERY_TOOL_NAMES, runLegalProposal, runLegalQuery } from "./legal-tools";
 import { ALICE_REVIEW_DRAFT_TOOLS, ALICE_REVIEW_TOOLS, REVIEW_PROPOSAL_TOOLS, REVIEW_QUERY_TOOL_NAMES, runReviewProposal, runReviewQuery } from "./review-tools";
-import { ALICE_TASK_TOOLS, runTaskProposal, runTaskQuery, TASK_PROPOSAL_TOOLS, TASK_QUERY_TOOL_NAMES } from "./task-tools";
+import { ALICE_TASK_DRAFT_TOOLS, ALICE_TASK_TOOLS, runTaskProposal, runTaskQuery, TASK_PROPOSAL_TOOLS, TASK_QUERY_TOOL_NAMES } from "./task-tools";
 import { catalogueClauses } from "../registers/readiness";
 
 /** Draft tools → proposals method. */
@@ -110,6 +110,8 @@ export const LEGACY_REGISTER_TOOL_NAMES = new Set([
   "list_ofi",
   // Replaced by propose_raise_ofi (checked draft that opens the OFI form).
   "propose_create_ofi",
+  // Replaced by propose_task_create (checked draft that opens the task form).
+  "propose_create_task",
 ]);
 
 const nameProps = {
@@ -425,7 +427,7 @@ ALICE_REGISTER_TOOLS.push(
   }
 );
 
-ALICE_REGISTER_TOOLS.push(...ALICE_AUDIT_TOOLS, ...ALICE_AUDIT_DRAFT_TOOLS, ...ALICE_INVENTORY_TOOLS, ...ALICE_INVENTORY_DRAFT_TOOLS, ...ALICE_SUPPLIER_TOOLS, ...ALICE_SUPPLIER_DRAFT_TOOLS, ...ALICE_TRAINING_TOOLS, ...ALICE_TRAINING_DRAFT_TOOLS, ...ALICE_LEGAL_TOOLS, ...ALICE_LEGAL_DRAFT_TOOLS, ...ALICE_REVIEW_TOOLS, ...ALICE_REVIEW_DRAFT_TOOLS, ...ALICE_TASK_TOOLS);
+ALICE_REGISTER_TOOLS.push(...ALICE_AUDIT_TOOLS, ...ALICE_AUDIT_DRAFT_TOOLS, ...ALICE_INVENTORY_TOOLS, ...ALICE_INVENTORY_DRAFT_TOOLS, ...ALICE_SUPPLIER_TOOLS, ...ALICE_SUPPLIER_DRAFT_TOOLS, ...ALICE_TRAINING_TOOLS, ...ALICE_TRAINING_DRAFT_TOOLS, ...ALICE_LEGAL_TOOLS, ...ALICE_LEGAL_DRAFT_TOOLS, ...ALICE_REVIEW_TOOLS, ...ALICE_REVIEW_DRAFT_TOOLS, ...ALICE_TASK_TOOLS, ...ALICE_TASK_DRAFT_TOOLS);
 
 // ── Legacy translation ─────────────────────────────────────────────────────
 
@@ -481,6 +483,19 @@ export function translateLegacyRegisterCall(name: string, args: Args): { name: s
     const title = typeof args.title === "string" ? args.title : "";
     const description = typeof args.description === "string" && args.description.trim() ? args.description : title;
     return { name: "propose_raise_ofi", args: { title, opportunityForImprovement: description } };
+  }
+  if (name === "propose_create_task") {
+    // The old tool had no assignees: the new draft asks for who it is for.
+    const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : undefined);
+    return {
+      name: "propose_task_create",
+      args: {
+        name: typeof args.name === "string" ? args.name : "",
+        ...(str(args.notes) ? { description: args.notes } : {}),
+        ...(str(args.dueDate) ? { dueDate: args.dueDate } : {}),
+        ...(str(args.priority) ? { priority: args.priority } : {}),
+      },
+    };
   }
   if (name === "list_ofi") {
     return {

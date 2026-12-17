@@ -116,7 +116,11 @@ export type AliceRegisterDraftKind =
   | "review_action_task"
   | "create_kpi_objective"
   | "update_kpi_objective"
-  | "kpi_objective_measures";
+  | "kpi_objective_measures"
+  | "create_task"
+  | "update_task"
+  | "complete_task"
+  | "nudge_task";
 
 export type AliceDraftModule =
   | "risks"
@@ -128,7 +132,8 @@ export type AliceDraftModule =
   | "training"
   | "legal_register"
   | "management_reviews"
-  | "kpi_objectives";
+  | "kpi_objectives"
+  | "tasks";
 
 /**
  * One register draft from ALICE: risks and incidents (backend

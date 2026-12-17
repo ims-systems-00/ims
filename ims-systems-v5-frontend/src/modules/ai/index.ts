@@ -21,6 +21,7 @@ export {
   useLegalDraft,
   useReviewDraft,
   useKpiDraft,
+  useTaskDraft,
   useAliceDraftPrefill,
   registerDraftKey,
 } from "./store/use-alice-draft-store";

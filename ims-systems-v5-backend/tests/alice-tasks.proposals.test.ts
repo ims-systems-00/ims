@@ -2,8 +2,8 @@
  * ALICE task drafts (Phase 2), on real Mongo (the tasks fixture), through the
  * real chat executor.
  *
- * - Server side only: the 4 draft tools run but are not offered to the model
- *   until Phase 3 adds the card kinds.
+ * - The 4 draft tools are offered to the model (Phase 3); the old
+ *   propose_create_task is hidden and turns into propose_task_create.
  * - Each draft is checked as the real save would be: tasks create / update
  *   (Super Admin or Head of Service under OpenFGA), the creator-or-assignee
  *   rule for every change (even for a task manager), creator-only fields,
@@ -76,13 +76,21 @@ describe("ALICE task drafts", () => {
     await server.stop();
   });
 
-  it("the 4 draft tools run but are not offered to the model yet (Phase 3); none deletes, accepts, declines or touches files", () => {
+  it("the 4 draft tools are offered to the model; none deletes, accepts, declines or touches files", () => {
     const offered = aliceChatTools(true, true).map((t) => t.function.name);
     for (const n of TASK_PROPOSAL_TOOLS.keys()) {
       expect(REGISTER_TOOL_NAMES.has(n)).toBe(true);
-      expect(offered).not.toContain(n);
+      expect(offered).toContain(n);
     }
+    expect(offered).not.toContain("propose_create_task");
     expect([...TASK_PROPOSAL_TOOLS.keys()].join(" ")).not.toMatch(/delete|accept|decline|attach|file|reopen/);
+  });
+
+  it("the old propose_create_task becomes the checked create draft (it asks who the task is for)", async () => {
+    const p = await run("propose_create_task", { name: "Check the fire doors", priority: "High", dueDate: isoIn(7), notes: "All three floors" });
+    expect(p.tool).toBe("propose_task_create");
+    expect(p.status).not.toBe("draft");
+    expect(JSON.stringify(p)).toMatch(/who|assign|team/i);
   });
 
   describe("create", () => {

@@ -40,6 +40,14 @@ import {
 } from "../types";
 import { formatDate } from "@/shared/lib/format-date";
 import { PageLoader } from "@/shared/components/ims-loader";
+import {
+  ALICE_DRAFT_RING,
+  AliceDraftNotice,
+  useAliceDraftStore,
+  useTaskDraft,
+} from "@/modules/ai";
+import type { TaskCreateDefaults } from "../components/task-form";
+import type { Task, TaskSource } from "../types";
 
 type PendingDelete = { id: string; label: string };
 type PendingComplete = { id: string; label: string };
@@ -62,10 +70,38 @@ function AssigneeSummary({
   );
 }
 
+const str = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
+
+/** An ALICE create or edit draft's fields, in the task form's shape. */
+function draftDefaults(fields: Record<string, unknown>): TaskCreateDefaults {
+  return {
+    name: str(fields.name),
+    description: str(fields.description),
+    dueDate: str(fields.dueDate),
+    priority: str(fields.priority) as TaskPriority | undefined,
+    assigneeIds: Array.isArray(fields.assigneeIds) ? fields.assigneeIds.map(String) : undefined,
+    teamPriority: typeof fields.teamPriority === "boolean" ? fields.teamPriority : undefined,
+    businessUnitId: str(fields.businessUnitId),
+  };
+}
+
+function draftSource(fields: Record<string, unknown>): TaskSource | undefined {
+  const src = fields.source as Partial<TaskSource> | undefined;
+  return src && str(src.moduleType) && str(src.moduleId)
+    ? { moduleType: String(src.moduleType), moduleId: String(src.moduleId) }
+    : undefined;
+}
+
+const DRAFT_ACTION = { update_task: "edit", complete_task: "complete", nudge_task: "nudge" } as const;
+/** One-shot entry flags ALICE's card adds; the draft itself says what to do. */
+const ENTRY_FLAGS = ["edit", "complete", "nudge"] as const;
+
 /**
  * URL sheet state:
- * - `?create=1` → create sheet
+ * - `?create=1` → create sheet (prefilled from an ALICE create draft, if open)
  * - `?task=<id>` → view (edit is in-sheet local mode)
+ * - `?task=<id>&edit=1|complete=1|nudge=1` → ALICE's card: edit opens the form,
+ *   complete and nudge ring that button. The flag is dropped once read.
  */
 export function TasksListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -97,6 +133,26 @@ export function TasksListPage() {
 
   const createOpen = searchParams.get("create") === "1";
   const taskId = searchParams.get("task");
+
+  // ALICE drafts: create for the create sheet, the rest for this task only.
+  const createDraft = useTaskDraft(["create_task"]);
+  const taskDraft = useTaskDraft(["update_task", "complete_task", "nudge_task"], taskId ?? null);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+  const savedDraft = (key: string) => (task: Task) =>
+    markDraftSaved(key, { reference: task.reference, href: `/tasks?task=${encodeURIComponent(task.id)}` });
+
+  useEffect(() => {
+    if (!ENTRY_FLAGS.some((f) => searchParams.has(f))) return;
+    if (searchParams.get("edit") === "1") setEditMode(true);
+    const next = new URLSearchParams(searchParams);
+    for (const f of ENTRY_FLAGS) next.delete(f);
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  // A new edit draft for the open task puts the sheet in edit mode.
+  useEffect(() => {
+    if (taskDraft?.draft.kind === "update_task") setEditMode(true);
+  }, [taskDraft?.key, taskDraft?.draft.kind]);
   const sheetOpen = createOpen || Boolean(taskId);
   const sheetMode: TaskSheetMode = createOpen
     ? "create"
@@ -458,6 +514,27 @@ export function TasksListPage() {
           if (!open) closeSheet();
         }}
         onModeChange={handleModeChange}
+        createDefaults={createOpen && createDraft ? draftDefaults(createDraft.draft.fields) : undefined}
+        createSource={createOpen && createDraft ? draftSource(createDraft.draft.fields) : undefined}
+        createNotice={createOpen && createDraft ? <AliceDraftNotice draft={createDraft.draft} /> : undefined}
+        createSubmitClassName={createOpen && createDraft ? ALICE_DRAFT_RING : undefined}
+        createKey={createDraft?.key}
+        onCreated={createDraft ? savedDraft(createDraft.key) : undefined}
+        draft={
+          taskDraft && !createOpen
+            ? {
+                key: taskDraft.key,
+                action: DRAFT_ACTION[taskDraft.draft.kind as keyof typeof DRAFT_ACTION],
+                notice: (
+                  <AliceDraftNotice draft={taskDraft.draft} compact={taskDraft.draft.kind !== "update_task"} />
+                ),
+                ringClassName: ALICE_DRAFT_RING,
+                editDefaults:
+                  taskDraft.draft.kind === "update_task" ? draftDefaults(taskDraft.draft.fields) : undefined,
+                onDone: savedDraft(taskDraft.key),
+              }
+            : undefined
+        }
       />
 
       <ConfirmDialog
