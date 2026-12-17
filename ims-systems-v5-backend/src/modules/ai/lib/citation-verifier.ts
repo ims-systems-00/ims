@@ -14,7 +14,13 @@ const REF_PATTERNS = [
   /\bCIP-[\w.-]+\b/gi,
   // Approved supplier list references, in capitals like the app: SUP-010, ASL-MB2K8A-7TQD.
   SUPPLIER_REF_RE(),
+  // Management reviews and objectives, in capitals like the app: MR-LXYZ12-AB3C, KPI-LXYZ12-AB3C.
+  REVIEW_REF_RE(),
 ];
+
+function REVIEW_REF_RE(): RegExp {
+  return /\b(?:MR|KPI)-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/g;
+}
 
 function SUPPLIER_REF_RE(): RegExp {
   return /\b(?:SUP-\d{2,6}|ASL-[A-Z0-9]{4,10}-[A-Z0-9]{3,8})\b/g;
@@ -78,6 +84,8 @@ export function verifyAliceCitations(
     ...(tags && opts.alsoAllowed ? (opts.alsoAllowed.toUpperCase().match(tags) ?? []) : []),
     // A supplier reference the user typed may be repeated back ("SUP-099 is not on the list").
     ...(opts.alsoAllowed ? (opts.alsoAllowed.toUpperCase().match(SUPPLIER_REF_RE()) ?? []) : []),
+    // Likewise a review or objective reference ("MR-X is not one of ours").
+    ...(opts.alsoAllowed ? (opts.alsoAllowed.toUpperCase().match(REVIEW_REF_RE()) ?? []) : []),
   ]);
   const invented = claimed.filter((ref) => {
     if (userTyped.has(ref)) return false;
@@ -104,6 +112,9 @@ export function verifyAliceCitations(
 
 /** A training hub link naming one person, course or session (with or without the app origin). */
 const TRAINING_LINK_RE = /(?:https?:\/\/[^\s)\]]+)?\/training\?[^\s)\]]*?\b(person|course|session)=([A-Za-z0-9_-]{6,64})[^\s)\]]*/g;
+/** A management review link (review=) or a KPIs & objectives link (objective=). */
+const REVIEW_LINK_RE = /(?:https?:\/\/[^\s)\]]+)?\/management-reviews\?[^\s)\]]*?\b(review)=([A-Za-z0-9_-]{6,64})[^\s)\]]*/g;
+const OBJECTIVE_LINK_RE = /(?:https?:\/\/[^\s)\]]+)?\/kpi-objectives\?[^\s)\]]*?\b(objective)=([A-Za-z0-9_-]{6,64})[^\s)\]]*/g;
 /** A legal register link naming one duty. */
 const LEGAL_LINK_RE = /(?:https?:\/\/[^\s)\]]+)?\/compliance\/legal-register\?[^\s)\]]*?\b(duty)=([A-Za-z0-9_-]{6,64})[^\s)\]]*/g;
 
@@ -167,6 +178,27 @@ export function verifyLegalLinks(answer: string, cards: AiContextCard[], toolTex
     noun: "legal register",
     openFrom: "Open duties from the cited records above.",
   });
+}
+
+/**
+ * Management reviews (review=) and objectives (objective=). They have
+ * references, which verifyAliceCitations checks; their links carry the id,
+ * so a real reference with an invented link is caught here.
+ */
+export function verifyReviewLinks(answer: string, cards: AiContextCard[], toolText = ""): IdLinkResult {
+  const reviews = verifyIdLinks(answer, cards, toolText, {
+    path: "/management-reviews?",
+    re: REVIEW_LINK_RE,
+    noun: "management review",
+    openFrom: "Open reviews from the cited records above.",
+  });
+  const objectives = verifyIdLinks(reviews.text, cards, toolText, {
+    path: "/kpi-objectives?",
+    re: OBJECTIVE_LINK_RE,
+    noun: "objective",
+    openFrom: "Open objectives from the cited records above.",
+  });
+  return { text: objectives.text, invented: [...reviews.invented, ...objectives.invented] };
 }
 
 // ── Document quotes and citation locations ──────────────────────────────────

@@ -54,8 +54,8 @@
  *   - Every task above was created by Priya. Dana (no tasks manage) sees only
  *     those assigned to her: TSK-951, TSK-956, TSK-957.
  * - Objectives (Northfield 5): KPI-NF-001 "Reduce scrap on the machining line
- *   to below 2%" (Organisational, Priya; target 100 / current 40 set through
- *   the API: never shown), KPI-NF-002 "Zero RIDDOR-reportable injuries this
+ *   to below 2%" (Organisational, Priya; target 100 / current 40 / unit
+ *   "units", shown as "40 of 100 units" since Phase 3), KPI-NF-002 "Zero RIDDOR-reportable injuries this
  *   year" (Organisational, Priya), KPI-NF-003 "Complete crane thorough
  *   examinations on time" (Business unit, Production, Dana), KPI-NF-004 "Halve
  *   forklift near misses" (Business unit, Warehouse, Tom), KPI-NF-005

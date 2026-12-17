@@ -90,6 +90,7 @@ export const ALICE_REVIEW_TOOLS: GptToolDefinition[] = [
           privacy: { type: "string", enum: ["Organisational", "Business unit"] },
           unitName: { type: "string", description: "A business unit's name." },
           addedSince: day("Objectives added on or after"),
+          id: { type: "string", description: "Internal id, only when the page context gives one. Never show it." },
           sort: { type: "string", enum: ["newest", "oldest", "reference"], description: "Default: newest, as the page lists them." },
           limit: { type: "integer", minimum: 1, maximum: 50, description: "Rows to return (default 20)." },
         },

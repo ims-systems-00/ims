@@ -56,6 +56,8 @@ export const queryObjectivesArgsSchema = z.object({
   unitName: text(120),
   /** Objectives added on or after this day. */
   addedSince: day,
+  /** Internal id, only when the page context gives one (the KPIs page's open objective). Never shown. */
+  id: text(40),
   sort: enumOne(["newest", "oldest", "reference"] as const),
   limit: clampedInt(1, 50).optional().default(20),
 });

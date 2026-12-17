@@ -19,6 +19,8 @@ export type AiChatModuleHint =
   | "inventory"
   | "training"
   | "legal_register"
+  | "management_reviews"
+  | "kpi_objectives"
   | "other";
 
 export type AiChatPinnedRecord = {

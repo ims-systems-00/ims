@@ -16,6 +16,7 @@ export type AiIntentModule =
   | "inventory"
   | "training"
   | "legal"
+  | "reviews"
   | "general";
 
 export type AiIntentMode = "list" | "detail" | "cross_search" | "clarify";
@@ -38,6 +39,15 @@ export type AiChatIntent = {
 };
 
 const MODULE_PATTERNS: Array<{ module: AiIntentModule; re: RegExp }> = [
+  {
+    // First: "actions from the management review" are tasks linked to it,
+    // "is the management review ready for the audit" is 9.3, and KPIs /
+    // "our objectives" are the KPIs & objectives page. "Review" alone (risk,
+    // document, supplier, legal register reviews) and audit or training
+    // objectives are not.
+    module: "reviews",
+    re: /\b(management reviews?|management review meetings?|9\.3(?:\.\d)?|MR-[A-Z0-9][A-Z0-9-]*|(?<!suppliers?\s|vendors?\s)kpis?|key performance indicators?|KPI-[A-Z0-9][A-Z0-9-]*|6\.2|9\.1\.1|(?:our|organisational|business unit|quality|environmental|safety|strategic) objectives?|objectives? (?:are |is )?(?:off|on|behind) (?:track|target))\b/i,
+  },
   {
     module: "tasks",
     re: /\b(tasks?|to-?dos?|action items?|assignees?|due date|asap)\b/i,
@@ -188,6 +198,8 @@ const PAGE_HINT_MAP: Record<string, AiIntentModule> = {
   inventory: "inventory",
   training: "training",
   legal_register: "legal",
+  management_reviews: "reviews",
+  kpi_objectives: "reviews",
 };
 
 function detectExplicitModule(message: string): AiIntentModule | null {
@@ -257,6 +269,7 @@ export function routeChatIntent(input: {
 
   // "high priority tasks" style: force tasks list even if page is risks.
   if (
+    explicit !== "reviews" &&
     /\btasks?\b/i.test(message) &&
     (filters.priorityHigh || filters.openOnly || LIST_RE.test(message))
   ) {

@@ -15,6 +15,7 @@ import { auditsFor } from "../tools/audit-tools";
 import { inventoryFor } from "../tools/inventory-tools";
 import { suppliersFor } from "../tools/supplier-tools";
 import { legalFor } from "../tools/legal-tools";
+import { reviewsFor } from "../tools/review-tools";
 import { trainingFor } from "../tools/training-tools";
 
 const TTL_MS = 10 * 60 * 1000;
@@ -183,6 +184,27 @@ export async function buildOrgContextBlock(input: {
           ? `Legal register: ${lg.pageText}; compliance strip: ${lg.clauses.join(", ")}` +
               (lg.capped ? " (first 2000 duties only)" : "")
           : `Legal register: no duties recorded yet; compliance strip: ${lg.clauses.join(", ")}`
+      );
+    }
+  }
+
+  if (input.registers) {
+    // Only for users who can read management reviews or objectives: the pages' own figures.
+    const rv = await reviewsFor(input.registers).snapshot(input.identity, input.organizationId).catch(() => null);
+    if (rv?.reviews) {
+      const r = rv.reviews;
+      lines.push(
+        (r.total
+          ? `Management reviews (visible to this user): Total ${r.total} · Upcoming ${r.upcoming} · Overdue ${r.overdue} · Completed ${r.completed}` +
+            `; next ${r.next ?? "none scheduled"}; last held ${r.lastHeld ?? "never"}`
+          : "Management reviews: none recorded yet") +
+          `; compliance strip: ${r.clause93}` +
+          (rv.capped ? " (first 2000 reviews only)" : "")
+      );
+    }
+    if (rv?.objectives) {
+      lines.push(
+        `KPIs & objectives (visible to this user): ${rv.objectives.total} recorded; compliance strip: ${rv.objectives.clause62}`
       );
     }
   }

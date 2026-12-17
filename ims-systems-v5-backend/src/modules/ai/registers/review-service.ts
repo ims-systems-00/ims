@@ -696,6 +696,8 @@ export function createAliceReviews(deps: { registers: AliceRegisters }) {
       if (args.privacy && o.privacy !== args.privacy) return false;
       if (unitIds && !(o.businessUnitId && unitIds.includes(o.businessUnitId))) return false;
       if (args.addedSince && (iso(o.createdOn) ?? "") < args.addedSince) return false;
+      // Only among the objectives this user can see (loaded with the privacy scope above).
+      if (args.id && o.id !== args.id) return false;
       return true;
     });
     const sorted = [...matches].sort((a, b) =>
@@ -716,7 +718,8 @@ export function createAliceReviews(deps: { registers: AliceRegisters }) {
         module: "kpi_objectives",
         total,
         visibleTotal: L.objectives.length,
-        filters: appliedFilters(args),
+        // The internal id is never echoed back.
+        filters: appliedFilters({ ...args, id: undefined }),
         shown: shown.length,
         ...more(total, shown.length),
         objectives: shown.map((o) => objectiveRow(o, names)),

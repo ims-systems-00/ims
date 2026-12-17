@@ -18,6 +18,7 @@ export type AliceAnalyticsKind =
   | "supplier_view"
   | "training_view"
   | "legal_view"
+  | "review_view"
   | null;
 
 export type ForcedAliceTool = {
@@ -340,6 +341,11 @@ export function resolveAuditForcedTool(message: string): ForcedAliceTool | null 
 export function resolveRegisterForcedTool(message: string, pageHint?: string): ForcedAliceTool | null {
   const text = message.trim();
   // Before the documents check: "which supplier documents have expired" is the supplier list.
+  // First: "prepare the inputs for the management review (incidents, suppliers, audits…)"
+  // is the inputs pack, and "is the management review ready for the audit" is 9.3. It
+  // hands every other ask naming suppliers, legal, training, documents or audits back.
+  const review = resolveReviewForcedTool(text, pageHint);
+  if (review) return review;
   const supplier = resolveSupplierForcedTool(text);
   if (supplier) return supplier;
   // Before training, documents, audits and inventory: "is the legal register ready for the audit".
@@ -365,7 +371,7 @@ export function resolveRegisterForcedTool(message: string, pageHint?: string): F
 // ── Inventory ───────────────────────────────────────────────────────────────
 
 /** Other modules' references and standards share the tag shape (RK-014, AUD-004, ISO-9001). */
-export const NON_TAG_PREFIXES = new Set(["RK", "INC", "AUD", "OFI", "DOC", "CIP", "TSK", "TASK", "NCR", "ISO", "BS", "EN", "IEC", "SOP", "SUP", "ASL"]);
+export const NON_TAG_PREFIXES = new Set(["RK", "INC", "AUD", "OFI", "DOC", "CIP", "TSK", "TASK", "NCR", "ISO", "BS", "EN", "IEC", "SOP", "SUP", "ASL", "MR", "KPI"]);
 
 /**
  * The first asset-tag-shaped word in the message (upper-cased), skipping
@@ -646,4 +652,85 @@ export function resolveLegalForcedTool(message: string, onPage = false): ForcedA
     return legalView("by_legislation");
   }
   return strong ? legalView("overview") : null;
+}
+
+// ── Management reviews and KPIs & objectives ───────────────────────────────
+
+/** Words that make an ask about management reviews wherever it is asked ("review" alone is too common). */
+const REVIEW_WORDS = /\b(management reviews?|management review meetings?|9\.3(?:\.\d)?|MR-[A-Z0-9][A-Z0-9-]*)\b/i;
+/** Words that make an ask about objectives ("objectives" alone is also audit or training objectives). */
+const OBJECTIVE_WORDS =
+  /\b(kpis?|key performance indicators?|6\.2|9\.1\.1|KPI-[A-Z0-9][A-Z0-9-]*|(?:our|the organisation'?s|organisational|business unit|quality|environmental|safety|h&s|strategic) (?:kpis?|objectives?)|objectives? (?:are |is )?(?:off|on|behind) (?:track|target)|(?:list|show|what are) (?:our |the |all )?objectives?)\b/i;
+/** Objectives that belong to other modules. */
+const OTHER_OBJECTIVES = /\b(audit|training|course|learning|lesson|session) objectives?\b/i;
+/** Asks that belong to other modules even when a review word is used (the inputs pack is the exception, checked first). */
+const NOT_REVIEW_WORDS =
+  /\b(incidents?|accidents?|injur(?:y|ies|ed)|near[- ]?miss(?:es)?|risks?|findings?|ncs?|non-?conformit(?:y|ies)|suppliers?|contractors?|training|courses?|legal registers?|legislation|inspections?|documents?|polic(?:y|ies)|procedures?|ofis?)\b/i;
+
+const reviewView = (view: string, extra: Record<string, unknown> = {}): ForcedAliceTool => ({
+  name: "analytics_management_reviews",
+  args: { view, ...extra },
+  analyticsKind: "review_view",
+});
+
+/**
+ * Clear management review and objective asks that always need the same tool
+ * first. The chat service keeps them only for users who can read that module
+ * (objective asks: kpi-objectives; the rest: management-reviews). Off the two
+ * pages an ask needs "management review", 9.3, an MR- / KPI- reference, KPIs
+ * or "our objectives"; on the reviews page "which reviews are overdue?" is
+ * enough, and on the KPIs page "list them" asks about objectives. Asks naming
+ * incidents, risks, findings, suppliers, training, documents and the like stay
+ * with those modules, except "prepare the inputs" (the inputs pack covers them).
+ *
+ * @param pageHint the sidebar's module hint (page surface only).
+ */
+export function resolveReviewForcedTool(message: string, pageHint?: string): ForcedAliceTool | null {
+  const text = message.trim();
+  const onReviews = pageHint === "management_reviews";
+  const onObjectives = pageHint === "kpi_objectives";
+  const reviewAsk = REVIEW_WORDS.test(text) || (onReviews && /\breviews?\b|\binputs?\b|\bactions?\b|\bminutes\b/i.test(text));
+  const objectiveAsk =
+    !OTHER_OBJECTIVES.test(text) && (OBJECTIVE_WORDS.test(text) || (onObjectives && /\b(objectives?|kpis?|targets?|them|track)\b/i.test(text)));
+  if (!reviewAsk && !objectiveAsk) return null;
+
+  // A named review or objective is read by its reference (within the user's scope; not found says only that).
+  const ref = /\b(MR|KPI)-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/i.exec(text);
+  if (ref) {
+    const reference = ref[0].toUpperCase();
+    return ref[1]!.toUpperCase() === "MR"
+      ? { name: "get_management_review", args: { review: reference }, analyticsKind: "review_view" }
+      : { name: "query_objectives", args: { text: reference }, analyticsKind: "review_view" };
+  }
+
+  // "Prepare the inputs for the next review": every module the user can read, in one read-only pack.
+  if (reviewAsk && /\b(prepare|prep|build|pull together|gather|compile|draft)\b.*\binputs?\b|\binputs? pack\b|\bwhat (?:should|do) we (?:bring|cover|discuss|present)\b/i.test(text)) {
+    return reviewView("prepare_inputs");
+  }
+  if (NOT_REVIEW_WORDS.test(text)) return null;
+
+  if (reviewAsk) {
+    // Before readiness: "which inputs are not ready?" is the checklist.
+    if (/\binputs?\b/i.test(text)) return reviewView("inputs");
+    if (/\b(ready|readiness|audit[- ]?ready|what would (?:an|the) auditor|gaps?)\b/i.test(text)) return reviewView("readiness");
+    if (/\b(actions?|tasks?|follow[- ]?ups?)\b/i.test(text)) {
+      return reviewView("open_actions", /\b(all|every|any) (?:the )?(?:held |past |previous )?(?:management )?reviews?\b|\ball (?:the )?(?:review )?actions\b/i.test(text) ? { actionsFrom: "all" } : {});
+    }
+    if (/\b(decid(?:e|ed)|decisions?|minutes|agreed|outcomes?)\b/i.test(text)) {
+      return { name: "get_management_review", args: { which: "last" }, analyticsKind: "review_view" };
+    }
+    if (/\b(who (?:is|are|was|will be) (?:attending|coming|invited|going)|attendees?|who attends)\b/i.test(text)) {
+      return { name: "get_management_review", args: { which: /\blast\b/i.test(text) ? "last" : "next" }, analyticsKind: "review_view" };
+    }
+    if (/\b(next|upcoming|coming up|when (?:is|are|was|did)|overdue|late|due|last (?:one|held|review)|held|how often|interval)\b/i.test(text)) {
+      return reviewView("next_review");
+    }
+    if (!objectiveAsk) return reviewView("overview");
+  }
+
+  // Objectives: "off track" has no stored answer, so the list and its note answer it.
+  if (/\b(6\.2|9\.1\.1)\b/.test(text)) return reviewView("objectives");
+  // "Objectives for the workshop" needs a unit the model fills in.
+  if (/\b(?:objectives?|kpis?)\b.*\b(?:for|in|at|of) (?:the )?(?!us\b|our\b|this\b|track\b|target\b)[a-z]/i.test(text)) return null;
+  return { name: "query_objectives", args: {}, analyticsKind: "review_view" };
 }

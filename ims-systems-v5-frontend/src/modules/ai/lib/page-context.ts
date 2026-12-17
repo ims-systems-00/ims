@@ -14,6 +14,8 @@ function moduleFromPath(pathname: string): AiChatModuleHint {
   if (pathname.startsWith("/customers")) return "customers";
   if (pathname.startsWith("/inventory")) return "inventory";
   if (pathname.startsWith("/training")) return "training";
+  if (pathname.startsWith("/management-reviews")) return "management_reviews";
+  if (pathname.startsWith("/kpi-objectives")) return "kpi_objectives";
   return "other";
 }
 
@@ -68,6 +70,18 @@ export function buildPageContext(
     if (duty) selectedIds.push({ module: "legal_duty", id: duty });
   }
 
+  if (moduleHint === "management_reviews") {
+    // The open review (?review=); ALICE reads it with get_management_review.
+    const review = params.get("review");
+    if (review) selectedIds.push({ module: "management_review", id: review });
+  }
+
+  if (moduleHint === "kpi_objectives") {
+    // The linked objective (?objective=); ALICE reads it with query_objectives.
+    const objective = params.get("objective");
+    if (objective) selectedIds.push({ module: "kpi_objective", id: objective });
+  }
+
   const nodeMatch = pathname.match(
     /\/documents\/repositories\/([^/]+)\/nodes\/([^/]+)/
   );
@@ -119,6 +133,10 @@ export function moduleLabelForHint(moduleHint: string): string {
       return "Training";
     case "legal_register":
       return "Legal register";
+    case "management_reviews":
+      return "Management reviews";
+    case "kpi_objectives":
+      return "KPIs & objectives";
     default:
       return "IMS";
   }
@@ -217,6 +235,20 @@ export function suggestedPromptsForModule(
         "Which legal duties have no evidence linked?",
         "What changed in the register this year?",
         "Is the legal register ready for the audit (6.1.3 / 9.1.2)?",
+      ];
+    case "management_reviews":
+      return [
+        "When is our next management review, and is it overdue?",
+        "Which actions from the last management review are still open?",
+        "Which inputs are not ready for the next review?",
+        "Prepare the inputs for the next management review",
+        "Are we ready for 9.3?",
+      ];
+    case "kpi_objectives":
+      return [
+        "List our objectives",
+        "Which objectives are off track?",
+        "Are we ready for 6.2?",
       ];
     case "customers":
       return [

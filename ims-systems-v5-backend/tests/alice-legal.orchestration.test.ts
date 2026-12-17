@@ -148,7 +148,8 @@ describe("rules, follow-ups and links", () => {
     expect(LEGAL_RULES).toMatch(/Never write a legal register link yourself and never show an id/);
     expect(LEGAL_RULES).toContain("<record_text>");
     for (const t of ALICE_LEGAL_DRAFT_TOOLS) expect(LEGAL_RULES).toContain(t.function.name);
-    expect(ALICE_CHAT_PROMPT_VERSION).toBe("alice-chat-2026-12-16-legal");
+    // Later modules bump the version; the format is what matters here.
+    expect(ALICE_CHAT_PROMPT_VERSION).toMatch(/^alice-chat-\d{4}-\d{2}-\d{2}-[a-z-]+$/);
   });
 
   it("remembers duties by name (they have no reference codes)", () => {
