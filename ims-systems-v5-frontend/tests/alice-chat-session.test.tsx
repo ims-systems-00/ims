@@ -39,6 +39,18 @@ describe("useAliceChatSession", () => {
     expect(state.streaming).toBe(false);
   });
 
+  it("sends earlier messages as history, without the question itself", async () => {
+    const rows = ["Any overdue audits?", "Two are overdue.", "", "Thanks"];
+    useAliceChatStore.getState().setMessages(
+      rows.map((content, i) => ({ id: String(i), role: i % 2 ? "assistant" : "user", content }))
+    );
+    stream.mockResolvedValue(undefined);
+    await ask(session(), "Who owns them?");
+    const sent = stream.mock.calls[0]![0];
+    expect(sent.message).toBe("Who owns them?");
+    expect(sent.conversation?.map((row) => row.content)).toEqual(["Any overdue audits?", "Two are overdue.", "Thanks"]);
+  });
+
   it("still reports a real failure", async () => {
     stream.mockRejectedValue(new ApiClientError({ message: "Server error", status: 500, code: "SERVER_ERROR" }));
     await ask(session(), "What is overdue?");

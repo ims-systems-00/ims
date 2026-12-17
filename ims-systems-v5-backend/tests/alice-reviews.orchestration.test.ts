@@ -29,6 +29,7 @@ import { ALICE_REVIEW_DRAFT_TOOLS, reviewsFor } from "../src/modules/ai/tools/re
 import type { GptCompleteTurnInput, GptCompleteTurnResult, GptMessage } from "../src/modules/ai/types";
 import type { AiContextCard, ChatStreamEvent, StreamChatInput } from "../src/modules/ai/types/chat";
 import type { SecurityIdentity } from "../src/security";
+import { systemText } from "./helpers/system-text";
 import { createMemoryMongo } from "./helpers/memory-mongo";
 import {
   OBJECTIVE,
@@ -262,7 +263,7 @@ function scriptedGpt(steps: Step[]) {
   return { gpt, seen };
 }
 const say = (content: string): GptCompleteTurnResult => ({ content, toolCalls: [], finishReason: "stop" });
-const systemOf = (input: GptCompleteTurnInput) => input.messages.find((m: GptMessage) => m.role === "system")?.content ?? "";
+const systemOf = systemText;
 const forcedCalls = (input: GptCompleteTurnInput) =>
   input.messages.flatMap((m: GptMessage) => (m.role === "assistant" && m.tool_calls ? m.tool_calls.map((c) => c.function) : []));
 const toolText = (input: GptCompleteTurnInput) =>

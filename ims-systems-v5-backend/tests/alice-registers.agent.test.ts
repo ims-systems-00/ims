@@ -16,6 +16,7 @@ import type { ChatStreamEvent } from "../src/modules/ai/types/chat";
 import { getIncidentModel } from "../src/modules/incidents/repositories/incident.model";
 import { getRiskModel } from "../src/modules/risks/repositories/risk.model";
 import type { Authorizer, SecurityIdentity } from "../src/security";
+import { systemText } from "./helpers/system-text";
 import { createMemoryMongo } from "./helpers/memory-mongo";
 import {
   RK_ORG,
@@ -132,7 +133,7 @@ describe("ALICE chat over risks and incidents", () => {
     );
     expect(names).not.toContain("list_risks");
     expect(names).not.toContain("list_incidents");
-    const system = first.messages[0]!.content ?? "";
+    const system = systemText(first);
     expect(system).toContain("Risk and incident registers:");
     expect(system).toContain("Sector guidance pack: Manufacturing");
   });
@@ -140,7 +141,7 @@ describe("ALICE chat over risks and incidents", () => {
   it("tailors the sector to the organisation asking", async () => {
     const { gpt, seen } = scriptedGpt([() => say("ok")]);
     await ask(gpt, "hello", { identity: ola });
-    const system = seen[0]!.messages[0]!.content ?? "";
+    const system = systemText(seen[0]!);
     expect(system).not.toContain("Sector guidance pack: Manufacturing");
     expect(system).toMatch(/Sector guidance pack: (IT|Technology|Software)/i);
   });
@@ -239,7 +240,7 @@ describe("ALICE chat over risks and incidents", () => {
     const { done } = await ask(first.gpt, "Tell me about RK-014");
     const second = scriptedGpt([() => say("Sam Okafor owns it.")]);
     await ask(second.gpt, "Who owns it?", { threadId: done.threadId });
-    const system = second.seen[0]!.messages[0]!.content ?? "";
+    const system = systemText(second.seen[0]!);
     expect(system).toContain("Records discussed earlier in this conversation");
     expect(system).toContain("RK-014");
   });

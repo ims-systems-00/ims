@@ -15,6 +15,7 @@ import { executeAliceTool } from "../src/modules/ai/tools/execute";
 import type { GptCompleteTurnInput, GptCompleteTurnResult, GptMessage } from "../src/modules/ai/types";
 import type { ChatStreamEvent } from "../src/modules/ai/types/chat";
 import type { Authorizer, SecurityIdentity } from "../src/security";
+import { systemText } from "./helpers/system-text";
 import { createMemoryMongo } from "./helpers/memory-mongo";
 import {
   DOC_ORG,
@@ -125,7 +126,7 @@ describe("ALICE chat answers from organisation documents", () => {
     expect(names).toEqual(
       expect.arrayContaining(["search_documents", "get_document", "read_document", "analytics_documents", "find_document_gaps"])
     );
-    const system = first.messages[0]!.content ?? "";
+    const system = systemText(first);
     expect(system).toContain("call search_documents first");
     expect(system).toContain("Document library (visible to this user)");
   });
@@ -176,7 +177,7 @@ describe("ALICE chat answers from organisation documents", () => {
     const { done } = await ask(first.gpt, "How long do we keep CCTV footage?");
     const followUp = scriptedGpt([() => say("ok")]);
     await ask(followUp.gpt, "And personnel files?", done.threadId);
-    const system = followUp.seen[0]!.messages[0]!.content ?? "";
+    const system = systemText(followUp.seen[0]!);
     expect(system).toContain("Documents discussed earlier in this conversation");
     expect(system).toContain(`documentId=${DOC_RETENTION}`);
   });

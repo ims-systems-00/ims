@@ -10,7 +10,7 @@ Goal: cut what ALICE chat costs without making her answers worse, and move off
 |---|---|---|
 | 0 | Owner: dashboard limits, new keys, check production's model | **Open** |
 | 1 | Record real usage, daily limits | Built 2026-12-17 |
-| 2 | Prompt order that the provider can cache | Next |
+| 2 | Prompt order that the provider can cache | Built 2026-12-17 |
 | 3 | Chat on `gpt-6.2-sol`, other features on `gpt-6-luna` | Next |
 | 4 | Check by hand, roll out (target: live by 5 January) | Open |
 | 5 | Send fewer tools | Only if the cached share stays under ~85% |
@@ -43,3 +43,16 @@ message. Tool results, history and answers are small, so they are left alone.
   way. Spending can therefore pass a limit by the messages already running.
 - These limits do not replace hard limits in the OpenAI and Groq dashboards.
 - Not counted: document embeddings (they have their own daily token limit).
+
+## Phase 2: prompt order
+
+Providers discount a prompt only up to the first character that differs. The
+date, organisation figures, page and intent hint used to sit inside the rules,
+so everything after them was paid in full on every message.
+
+- Now: tools, fixed rules, history, **then** what is true for this message,
+  then the question. Every sentence is still sent; only the position changed.
+- **Never put anything that changes between messages into `buildRulesPrompt`.**
+  `tests/alice-prompt-cache.test.ts` fails if someone does.
+- The question was sent twice (history and message). Now once, also for older
+  clients.

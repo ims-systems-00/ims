@@ -22,6 +22,7 @@ import { ALICE_REVIEW_DRAFT_TOOLS, ALICE_REVIEW_TOOLS } from "../src/modules/ai/
 import type { GptCompleteTurnInput, GptCompleteTurnResult, GptMessage } from "../src/modules/ai/types";
 import type { ChatStreamEvent, StreamChatInput } from "../src/modules/ai/types/chat";
 import type { Authorizer, SecurityIdentity } from "../src/security";
+import { systemText } from "./helpers/system-text";
 import { createMemoryMongo } from "./helpers/memory-mongo";
 import {
   OBJECTIVE,
@@ -103,7 +104,7 @@ const toolText = (input: GptCompleteTurnInput) =>
     .filter((m: GptMessage) => m.role === "tool")
     .map((m) => m.content ?? "")
     .join("\n");
-const systemOf = (input: GptCompleteTurnInput) => input.messages[0]!.content ?? "";
+const systemOf = systemText;
 const outsideFences = (text: string) => text.replace(/<record_text[^>]*>[\s\S]*?<\/record_text>/g, "");
 
 /** Calls one tool, keeps what the model was given back, then answers. */

@@ -17,6 +17,7 @@ import { createAiChatService } from "../src/modules/ai/services/ai-chat.service"
 import type { GptCompleteTurnInput, GptCompleteTurnResult, GptMessage } from "../src/modules/ai/types";
 import type { ChatStreamEvent } from "../src/modules/ai/types/chat";
 import type { Authorizer, SecurityIdentity } from "../src/security";
+import { systemText } from "./helpers/system-text";
 import { createMemoryMongo } from "./helpers/memory-mongo";
 import {
   RK_ORG,
@@ -145,7 +146,7 @@ describe("ALICE chat over audits and OFIs", () => {
       ])
     );
     for (const legacy of ["list_audits", "list_ofi", "propose_create_ofi"]) expect(names).not.toContain(legacy);
-    const system = first.messages[0]!.content ?? "";
+    const system = systemText(first);
     expect(system).toContain("Audits, findings and improvements (OFIs):");
     expect(system).toContain("NEVER give a readiness score");
     expect(system).toMatch(/Audits and improvements \(visible to this user\): 2 overdue audits/);
@@ -265,7 +266,7 @@ describe("ALICE chat over audits and OFIs", () => {
     const { done } = await ask(first.gpt, "Tell me about AUD-013");
     const second = scriptedGpt([() => say("Dana Lewis is the auditor.")]);
     await ask(second.gpt, "Who is auditing it?", { threadId: done.threadId });
-    const system = second.seen[0]!.messages[0]!.content ?? "";
+    const system = systemText(second.seen[0]!);
     expect(system).toContain("Records discussed earlier in this conversation");
     expect(system).toContain("AUD-013");
   });

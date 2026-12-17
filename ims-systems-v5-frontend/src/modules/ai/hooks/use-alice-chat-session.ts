@@ -71,8 +71,13 @@ export function useAliceChatSession(surfaceMode: AiChatSurfaceMode) {
       setPendingCitations([]);
       setPendingProposals([]);
 
-      const conversation = [...messages, userMessage]
-        .filter((row) => row.role === "user" || row.role === "assistant")
+      // Earlier messages only: the question itself travels in `message`.
+      const conversation = messages
+        .filter(
+          (row) =>
+            (row.role === "user" || row.role === "assistant") &&
+            row.content.trim()
+        )
         .map((row) => ({
           role: row.role as "user" | "assistant",
           content: row.content,

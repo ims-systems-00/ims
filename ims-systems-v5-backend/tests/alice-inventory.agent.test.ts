@@ -19,6 +19,7 @@ import { getInventorySettingsModel } from "../src/modules/inventory/repositories
 import { getInventoryStockModel } from "../src/modules/inventory/repositories/inventory-stock.model";
 import { getTaskModel } from "../src/modules/tasks/repositories/task.model";
 import type { Authorizer, SecurityIdentity } from "../src/security";
+import { systemText } from "./helpers/system-text";
 import { createMemoryMongo } from "./helpers/memory-mongo";
 import {
   INVENTORY_INJECTION_TEXT,
@@ -148,7 +149,7 @@ describe("ALICE chat over inventory", () => {
       ])
     );
     expect(names.filter((n) => /stock_(movement|issue|receive|adjust)/.test(n))).toEqual([]);
-    const system = first.messages[0]!.content ?? "";
+    const system = systemText(first);
     expect(system).toContain("Inventory (equipment, inspections, competent persons, consumable stock):");
     expect(system).toMatch(/Inventory: \d+ assets; 10 overdue checks, 7 due within 30 days/);
   });
@@ -190,8 +191,8 @@ describe("ALICE chat over inventory", () => {
       },
     ]);
     await ask(gpt, "List our equipment.", { identity: tom });
-    expect(seen[0]!.messages[0]!.content ?? "").not.toContain("Inventory (equipment, inspections");
-    expect(seen[0]!.messages[0]!.content ?? "").not.toMatch(/Inventory: \d+ assets/);
+    expect(systemText(seen[0]!)).not.toContain("Inventory (equipment, inspections");
+    expect(systemText(seen[0]!)).not.toMatch(/Inventory: \d+ assets/);
     expect(given).toMatch(/forbidden/);
     expect(given).not.toMatch(/LE-0201|Overhead crane|ME-0102/);
   });
@@ -293,7 +294,7 @@ describe("ALICE chat over inventory", () => {
     const { done } = await ask(first.gpt, "Tell me about LE-0201");
     const second = scriptedGpt([() => say("Marcus Hale or Albion Lifting Services.")]);
     await ask(second.gpt, "Who can sign off its examination?", { threadId: done.threadId });
-    const system = second.seen[0]!.messages[0]!.content ?? "";
+    const system = systemText(second.seen[0]!);
     expect(system).toContain("Records discussed earlier in this conversation");
     expect(system).toContain("LE-0201 Overhead crane 3 (5 t) (asset)");
   });

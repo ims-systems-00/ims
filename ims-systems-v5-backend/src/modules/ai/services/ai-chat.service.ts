@@ -84,7 +84,7 @@ Rules:
 - Never claim you changed record status.`;
 
 /** Prompt version: bump when CHAT_SYSTEM / DOCUMENT_RULES change (traces). */
-export const ALICE_CHAT_PROMPT_VERSION = "alice-chat-2026-12-17-tasks";
+export const ALICE_CHAT_PROMPT_VERSION = "alice-chat-2026-12-17-order";
 
 /**
  * Risk and incident rules: any question about the registers is answered
@@ -376,10 +376,14 @@ export function recentRegisterRecordsBlock(
 }
 
 function capHistory(
-  conversation: StreamChatInput["conversation"]
+  conversation: StreamChatInput["conversation"],
+  question: string
 ): GptMessage[] {
-  return (conversation ?? [])
-    .filter((row) => row.content?.trim())
+  const rows = (conversation ?? []).filter((row) => row.content?.trim());
+  // Older clients also send the question as the last history row.
+  const last = rows.at(-1);
+  if (last?.role === "user" && last.content.trim() === question) rows.pop();
+  return rows
     .slice(-HISTORY_TURNS * 2)
     .map((row) => {
       let content = row.content.trim();
@@ -393,32 +397,45 @@ function capHistory(
     });
 }
 
-function buildSystemPrompt(
+type PromptScope = {
+  documents: boolean;
+  registers?: boolean;
+  inventory?: boolean;
+  suppliers?: boolean;
+  training?: boolean;
+  legal?: boolean;
+  reviews?: boolean;
+  tasks?: boolean;
+};
+
+/**
+ * The fixed rules, sent first. Providers reuse (and discount) a prompt only
+ * up to the first character that differs, so nothing that changes between
+ * messages may go in here: put it in buildSituationPrompt.
+ */
+function buildRulesPrompt(scope: PromptScope): string {
+  const bits = [CHAT_SYSTEM];
+  if (scope.documents) bits.push(DOCUMENT_RULES);
+  if (scope.registers) {
+    bits.push(REGISTER_RULES, AUDIT_RULES);
+    if (scope.inventory) bits.push(INVENTORY_RULES);
+    if (scope.suppliers) bits.push(SUPPLIER_RULES);
+    if (scope.training) bits.push(TRAINING_RULES);
+    if (scope.legal) bits.push(LEGAL_RULES);
+    if (scope.reviews) bits.push(REVIEW_RULES);
+    if (scope.tasks) bits.push(TASK_RULES);
+  }
+  return bits.join("\n\n");
+}
+
+/** What is true for this message only, sent just before the question. */
+function buildSituationPrompt(
   input: StreamChatInput,
   pinnedBlock: string,
   clientAppOrigin?: string,
-  extra?: {
-    documents: boolean;
-    registers?: boolean;
-    inventory?: boolean;
-    suppliers?: boolean;
-    training?: boolean;
-    legal?: boolean;
-    reviews?: boolean;
-    tasks?: boolean;
-    orgBlock?: string;
-    recentDocsBlock?: string;
-  }
+  extra?: { tasks?: boolean; orgBlock?: string; recentDocsBlock?: string }
 ): string {
-  const bits = [CHAT_SYSTEM];
-  if (extra?.documents) bits.push(DOCUMENT_RULES);
-  if (extra?.registers) bits.push(REGISTER_RULES, AUDIT_RULES);
-  if (extra?.registers && extra.inventory) bits.push(INVENTORY_RULES);
-  if (extra?.registers && extra.suppliers) bits.push(SUPPLIER_RULES);
-  if (extra?.registers && extra.training) bits.push(TRAINING_RULES);
-  if (extra?.registers && extra.legal) bits.push(LEGAL_RULES);
-  if (extra?.registers && extra.reviews) bits.push(REVIEW_RULES);
-  if (extra?.registers && extra.tasks) bits.push(TASK_RULES);
+  const bits: string[] = [];
   bits.push(`Today is ${new Date().toISOString().slice(0, 10)}.`);
   if (extra?.orgBlock) bits.push(extra.orgBlock);
   if (extra?.recentDocsBlock) bits.push(extra.recentDocsBlock);
@@ -809,7 +826,7 @@ export function createAiChatService(deps: AiChatServiceDeps) {
         knowledge,
         registers,
       }).catch(() => "");
-      const systemContent = buildSystemPrompt(input, pinnedBlock, appOrigin, {
+      const rules = buildRulesPrompt({
         documents: Boolean(knowledge),
         registers: Boolean(registers),
         inventory: canReadInventory,
@@ -818,13 +835,17 @@ export function createAiChatService(deps: AiChatServiceDeps) {
         legal: canReadLegal,
         reviews: canReadReviews || canReadObjectives,
         tasks: canReadTasks,
+      });
+      const situation = buildSituationPrompt(input, pinnedBlock, appOrigin, {
+        tasks: canReadTasks,
         orgBlock,
         recentDocsBlock,
       });
 
       const messages: GptMessage[] = [
-        { role: "system", content: systemContent },
-        ...capHistory(input.conversation),
+        { role: "system", content: rules },
+        ...capHistory(input.conversation, message),
+        { role: "system", content: situation },
         { role: "user", content: message },
       ];
 

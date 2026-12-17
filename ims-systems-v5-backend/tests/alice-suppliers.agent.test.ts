@@ -22,6 +22,7 @@ import { getAslSupplierModel } from "../src/modules/supplier/repositories/asl-su
 import { getSupplierModel } from "../src/modules/suppliers/repositories/supplier.model";
 import { getTaskModel } from "../src/modules/tasks/repositories/task.model";
 import type { Authorizer, SecurityIdentity } from "../src/security";
+import { systemText } from "./helpers/system-text";
 import { createMemoryMongo } from "./helpers/memory-mongo";
 import {
   ASL_ID,
@@ -80,7 +81,7 @@ const toolText = (input: GptCompleteTurnInput) =>
     .filter((m: GptMessage) => m.role === "tool")
     .map((m) => m.content ?? "")
     .join("\n");
-const systemOf = (input: GptCompleteTurnInput) => input.messages[0]!.content ?? "";
+const systemOf = systemText;
 
 /** Calls one tool, keeps what the model was given back, then answers. */
 function callThenSay(name: string, args: Record<string, unknown>, answer: string) {

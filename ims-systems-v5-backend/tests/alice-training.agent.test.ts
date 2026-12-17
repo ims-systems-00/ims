@@ -28,6 +28,7 @@ import { getTrainingRoleModel } from "../src/modules/training/repositories/train
 import { getTrainingSessionModel } from "../src/modules/training/repositories/training-session.model";
 import { getTrainingSettingsModel } from "../src/modules/training/repositories/training-settings.model";
 import type { Authorizer, SecurityIdentity } from "../src/security";
+import { systemText } from "./helpers/system-text";
 import { createMemoryMongo } from "./helpers/memory-mongo";
 import {
   PEOPLE,
@@ -87,7 +88,7 @@ const toolText = (input: GptCompleteTurnInput) =>
     .filter((m: GptMessage) => m.role === "tool")
     .map((m) => m.content ?? "")
     .join("\n");
-const systemOf = (input: GptCompleteTurnInput) => input.messages[0]!.content ?? "";
+const systemOf = systemText;
 
 /** Calls one tool, keeps what the model was given back, then answers. */
 function callThenSay(name: string, args: Record<string, unknown>, answer: string) {
