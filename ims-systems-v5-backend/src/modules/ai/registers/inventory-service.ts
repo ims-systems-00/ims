@@ -46,6 +46,7 @@ import type {
   InventoryStockItem,
 } from "../../inventory/types";
 import { getTaskModel } from "../../tasks/repositories/task.model";
+import { resolveTaskAccess, withTaskVisibility } from "../../tasks/lib/visibility";
 import { detectDocumentInjection } from "../knowledge/injection";
 import type { AiContextCard } from "../types/chat";
 import { escapeRegex } from "./compile";
@@ -416,10 +417,12 @@ export function createAliceInventory(deps: { authorizer: Authorizer; recordScope
 
   /** Open tasks raised from these inventory records (needs tasks read). */
   async function linkedTasks(identity: SecurityIdentity, organizationId: string, ids: string[]) {
-    if (!ids.length || !(await allows(deps.authorizer, identity, "tasks"))) return null;
+    if (!ids.length) return null;
+    const access = await resolveTaskAccess(deps.authorizer, identity);
+    if (!access.read) return null;
     const tasks = (await getTaskModel()
       .find(
-        { organizationId, deletedAt: null, "source.moduleType": "inventory", "source.moduleId": { $in: ids } },
+        withTaskVisibility({ organizationId, deletedAt: null, "source.moduleType": "inventory", "source.moduleId": { $in: ids } }, access),
         { reference: 1, name: 1, status: 1, dueDate: 1, assignees: 1, "source.moduleId": 1 }
       )
       .sort({ dueDate: 1 })

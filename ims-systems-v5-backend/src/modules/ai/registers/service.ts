@@ -14,6 +14,7 @@ import { getOrganisationModel } from "../../organisation/repositories/organisati
 import { getRiskModel } from "../../risks/repositories/risk.model";
 import { riskScoreBand } from "../../risks/types";
 import { getTaskModel } from "../../tasks/repositories/task.model";
+import { resolveTaskAccess, withTaskVisibility } from "../../tasks/lib/visibility";
 import { getUserModel } from "../../users/repositories/user.model";
 import { detectDocumentInjection, neutraliseExcerpt } from "../knowledge/injection";
 import { resolvePersonIdsByName, resolveUnitIdsByName } from "../lib/resolve-directory";
@@ -627,10 +628,12 @@ export function createAliceRegisters(deps: {
     return { doc, scope };
   }
 
-  async function linkedTasks(organizationId: string, module: RegisterModule, id: string) {
+  async function linkedTasks(identity: SecurityIdentity, organizationId: string, module: RegisterModule, id: string) {
+    const access = await resolveTaskAccess(deps.authorizer, identity);
+    if (!access.read) return null;
     const tasks = (await getTaskModel()
       .find(
-        { organizationId, deletedAt: null, "source.moduleType": module, "source.moduleId": id },
+        withTaskVisibility({ organizationId, deletedAt: null, "source.moduleType": module, "source.moduleId": id }, access),
         { reference: 1, name: 1, status: 1, dueDate: 1, _id: 1 }
       )
       .sort({ dueDate: 1 })
@@ -714,7 +717,7 @@ export function createAliceRegisters(deps: {
           complianceLinks: (doc.complianceLinks as Row[] | undefined) ?? [],
           source: doc.source ?? null,
           attachments: ((doc.attachments as Row[] | undefined) ?? []).map((a) => str(a.fileName)),
-          linkedTasks: await linkedTasks(organizationId, "risks", id),
+          linkedTasks: await linkedTasks(identity, organizationId, "risks", id),
           recentActivity: activity(doc, names),
           dataIssues: issues,
           updatedAt: (doc.updatedAt as Date | undefined)?.toISOString() ?? null,
@@ -767,7 +770,7 @@ export function createAliceRegisters(deps: {
           complianceLinks: (doc.complianceLinks as Row[] | undefined) ?? [],
           source: doc.source ?? null,
           attachments: ((doc.attachments as Row[] | undefined) ?? []).map((a) => str(a.fileName)),
-          linkedTasks: await linkedTasks(organizationId, "incidents", id),
+          linkedTasks: await linkedTasks(identity, organizationId, "incidents", id),
           recentActivity: activity(doc, names),
           updatedAt: (doc.updatedAt as Date | undefined)?.toISOString() ?? null,
         },

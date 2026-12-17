@@ -177,7 +177,9 @@ describe("TaskService", () => {
     ).rejects.toBeInstanceOf(ValidationAppError);
   });
 
-  it("hides tasks the subject did not create and is not assigned to", async () => {
+  it("hides tasks a non-manager did not create and is not assigned to", async () => {
+    // Read, but not manage: the personal rule applies.
+    vi.mocked(authorizer.allow).mockImplementation(async (input) => input.action !== "manage");
     vi.mocked(repository.findById).mockResolvedValue(
       makeTask({
         createdBy: "someone-else",
@@ -188,6 +190,18 @@ describe("TaskService", () => {
     await expect(
       service.getById(DEV_STUB_IDENTITY, "aaaaaaaaaaaaaaaaaaaaaaaa")
     ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("lets a task manager (Super Admin) open any task in the organisation", async () => {
+    vi.mocked(repository.findById).mockResolvedValue(
+      makeTask({
+        createdBy: "someone-else",
+        assignees: [{ userId: "other", acceptance: "Pending" }],
+      })
+    );
+
+    const task = await service.getById(DEV_STUB_IDENTITY, "aaaaaaaaaaaaaaaaaaaaaaaa");
+    expect(task.createdBy).toBe("someone-else");
   });
 
   it("accept moves Pending → In progress on first accept", async () => {

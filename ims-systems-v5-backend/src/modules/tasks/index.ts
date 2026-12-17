@@ -37,6 +37,13 @@ export type {
   TaskUnitMembersPort,
 } from "./ports";
 export { createTaskNotificationAdapter } from "./adapters/notification.adapter";
+export {
+  isTaskVisible,
+  ownTasksClause,
+  resolveTaskAccess,
+  withTaskVisibility,
+} from "./lib/visibility";
+export type { TaskAccess } from "./lib/visibility";
 
 /**
  * Narrow public capability for cascade cleanup when a source record is deleted.

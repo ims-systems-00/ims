@@ -116,6 +116,55 @@ describe("Global search (F-07)", () => {
     expect(JSON.stringify(filters.risks)).toContain("businessUnitId");
   });
 
+  it("keeps the search words when unit scope applies (both use $or)", async () => {
+    const filters: Record<string, Record<string, unknown>> = {};
+    const capture = (name: string) => ({
+      find: (filter: Record<string, unknown>) => {
+        filters[name] = filter;
+        return { limit: () => ({ lean: async () => [] }) };
+      },
+    });
+    const service = createGlobalSearchService({
+      authorizer: { allow: async () => true } as never,
+      scopeSources: { findRole: async () => "Head of Service", listUnitIds: async () => ["bu1"] } as never,
+      counters: { risks: capture("risks") },
+      listMemberUserIds: async () => [],
+    });
+    await service.search(identity, "Fire");
+    const json = JSON.stringify(filters.risks);
+    expect(json).toContain("Fire");
+    expect(json).toContain("businessUnitId");
+  });
+
+  it("shows a non-manager only tasks they created or are assigned to", async () => {
+    const filters: Record<string, Record<string, unknown>> = {};
+    const capture = (name: string) => ({
+      find: (filter: Record<string, unknown>) => {
+        filters[name] = filter;
+        return { limit: () => ({ lean: async () => [] }) };
+      },
+    });
+    const make = (manage: boolean) =>
+      createGlobalSearchService({
+        authorizer: {
+          allow: async (input: { action: string }) => input.action === "read" || manage,
+        } as never,
+        scopeSources: { findRole: async () => "Head of Service", listUnitIds: async () => ["bu1"] } as never,
+        counters: { tasks: capture("tasks") },
+        listMemberUserIds: async () => [],
+      });
+    await make(false).search(identity, "drill");
+    const own = JSON.stringify(filters.tasks);
+    expect(own).toContain('"createdBy":"u1"');
+    expect(own).toContain('"assignees.userId":"u1"');
+    expect(own).toContain("drill");
+    // Tasks have no units: the tasks page does not scope them by unit.
+    expect(own).not.toContain("businessUnitId");
+
+    await make(true).search(identity, "drill");
+    expect(JSON.stringify(filters.tasks)).not.toContain("createdBy");
+  });
+
   it("short queries return nothing", async () => {
     const service = createGlobalSearchService({
       authorizer: { allow: async () => true } as never,

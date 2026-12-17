@@ -17,6 +17,7 @@ import { createOrganisationMembershipRepository } from "../../organisation/repos
 import { getRiskModel } from "../../risks/repositories/risk.model";
 import { getAslSupplierModel } from "../../supplier/repositories/asl-supplier.model";
 import { getTaskModel } from "../../tasks/repositories/task.model";
+import { resolveTaskAccess, withTaskVisibility } from "../../tasks/lib/visibility";
 import { getUserModel } from "../../users/repositories/user.model";
 import {
   resolveCanonicalListScope,
@@ -125,12 +126,21 @@ export function createGlobalSearchService(deps: {
         if (!model) return;
         if (!(await canRead(identity, resourceType))) return;
         const docs = await model
-          .find({ organizationId: org, deletedAt: null, ...filter, ...(scoped ? sf : {}) })
+          // $and, not a spread: the search filter and the unit scope both use $or.
+          .find({
+            organizationId: org,
+            deletedAt: null,
+            ...(scoped && Object.keys(sf).length ? { $and: [filter, sf] } : filter),
+          })
           .limit(limit)
           .lean()
           .catch(() => []);
         items.push(...docs.map(map));
       };
+
+      // Tasks follow the tasks module's own rule, not unit scope: the creator
+      // and assignees see a task; a task manager sees them all.
+      const taskAccess = await resolveTaskAccess(deps.authorizer, identity);
 
       await Promise.all([
         run("risk", "risks", m.risks!, { $or: [{ title: pattern }, { reference: pattern }] }, (d) => {
@@ -241,7 +251,7 @@ export function createGlobalSearchService(deps: {
           "task",
           "tasks",
           m.tasks!,
-          { $or: [{ name: pattern }, { reference: pattern }] },
+          withTaskVisibility({ $or: [{ name: pattern }, { reference: pattern }] }, taskAccess),
           (d) => {
             const id = String(d._id);
             return {
@@ -251,7 +261,8 @@ export function createGlobalSearchService(deps: {
               subtitle: (d.reference as string) ?? null,
               route: `/tasks?task=${encodeURIComponent(id)}`,
             };
-          }
+          },
+          false
         ),
       ]);
 

@@ -16,6 +16,8 @@ import { getOfiModel } from "../../ofi/repositories/ofi.model";
 import { getIncidentModel } from "../../incidents/repositories/incident.model";
 import { getRiskModel } from "../../risks/repositories/risk.model";
 import { getManagementReviewModel } from "../../management-reviews/repositories/management-review.model";
+import { getTaskModel } from "../../tasks/repositories/task.model";
+import { resolveTaskAccess, withTaskVisibility } from "../../tasks/lib/visibility";
 import {
   resolveRegisterScope,
   withPrivacyScope,
@@ -166,9 +168,10 @@ export function createDocumentRetrieval(deps: {
       ...(opts.includeDrafts ? ["Pending"] : []),
       ...(opts.includeSuperseded ? ["Archived"] : []),
     ];
-    const hiddenSourceIds = deps.recordScope
-      ? await hiddenAttachmentSources(identity, organizationId, attachmentModules)
-      : [];
+    const hiddenSourceIds = [
+      ...(deps.recordScope ? await hiddenAttachmentSources(identity, organizationId, attachmentModules) : []),
+      ...(attachmentModules.includes("tasks") ? await hiddenTaskSources(identity, organizationId) : []),
+    ];
     return {
       organizationId,
       canReadDocuments,
@@ -215,6 +218,32 @@ export function createDocumentRetrieval(deps: {
       }
     }
     return hidden;
+  }
+
+  /**
+   * Task attachments the user cannot see: the tasks module shows a task only
+   * to its creator and assignees, unless the user manages tasks.
+   */
+  async function hiddenTaskSources(identity: SecurityIdentity, organizationId: string): Promise<string[]> {
+    const access = await resolveTaskAccess(deps.authorizer, identity);
+    if (access.manage) return [];
+    const sources = await Sources.find(
+      { organizationId, kind: "attachment", sourceModule: "tasks" },
+      { _id: 1, sourceRecordId: 1 }
+    ).lean();
+    if (!sources.length) return [];
+    const visible = new Set(
+      (
+        await getTaskModel().distinct(
+          "_id",
+          withTaskVisibility(
+            { organizationId, _id: { $in: [...new Set(sources.map((x) => x.sourceRecordId))] } },
+            access
+          )
+        )
+      ).map(String)
+    );
+    return sources.filter((x) => !visible.has(String(x.sourceRecordId))).map((x) => String(x._id));
   }
 
   /** Mongo filter for chunks/sources inside the scope. */

@@ -16,6 +16,7 @@ import type {
   TaskSource,
   TaskStatus,
 } from "../types";
+import { ownTasksClause } from "../lib/visibility";
 import { getTaskModel, type TaskDocument } from "./task.model";
 
 function toDomain(doc: TaskDocument): Task {
@@ -71,9 +72,7 @@ function toDomain(doc: TaskDocument): Task {
 }
 
 function visibilityFilter(subjectId: string): Record<string, unknown> {
-  return {
-    $or: [{ createdBy: subjectId }, { "assignees.userId": subjectId }],
-  };
+  return ownTasksClause(subjectId);
 }
 
 function applyStatusPreset(

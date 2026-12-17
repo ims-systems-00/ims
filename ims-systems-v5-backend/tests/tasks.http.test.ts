@@ -220,7 +220,10 @@ describe("Tasks HTTP", () => {
     expect(stillThere!.name).toBe("Other org task");
   });
 
-  it("hides tasks not created by or assigned to the subject", async () => {
+  // The development stub allows every action, so the caller manages tasks
+  // (Super Admin) and sees the whole organisation. The personal rule for
+  // non-managers is covered in tasks.service.test.ts.
+  it("shows a task manager tasks they neither created nor are assigned to", async () => {
     const model = getTaskModel();
     const hidden = await model.create({
       organizationId: DEV_STUB_ORGANIZATION_ID,
@@ -241,10 +244,11 @@ describe("Tasks HTTP", () => {
 
     const id = String(hidden._id);
     const got = await request(ctx!.app).get(`/api/v1/tasks/${id}`);
-    expect(got.status).toBe(404);
+    expect(got.status).toBe(200);
+    expect(got.body.data.reference).toBe("TSK-HIDDEN-1");
 
     const listed = await request(ctx!.app).get("/api/v1/tasks");
-    expect(listed.body.data.total).toBe(0);
+    expect(listed.body.data.total).toBe(1);
   });
 
   it("GET analytics/top returns team and individual buckets", async () => {

@@ -51,6 +51,7 @@ import {
 } from "../../inventory/types";
 import { createTaskBodySchema } from "../../tasks/schemas";
 import { getTaskModel } from "../../tasks/repositories/task.model";
+import { resolveTaskAccess, withTaskVisibility } from "../../tasks/lib/visibility";
 import { escapeRegex } from "./compile";
 import { loadCompetenceSources, matchName, signerVerdict, trainedFor } from "./inventory-competence";
 import { INVENTORY_CATEGORY_NAMES } from "./inventory-schemas";
@@ -814,6 +815,8 @@ export function createInventoryProposals(deps: { authorizer: Authorizer; invento
     const args = proposeInspectionTasksArgsSchema.parse(raw ?? {});
     if (!(await inventory.canRead(identity))) return { status: "forbidden", message: "You do not have access to inventory." };
     if (!(await allows(authorizer, identity, "tasks", "create"))) return { status: "forbidden", message: "You do not have permission to create tasks." };
+    // The duplicate warning names existing tasks, so it only looks at tasks this user may see.
+    const taskAccess = await resolveTaskAccess(authorizer, identity);
     const who = await person(organizationId, args.assigneeName, "assigneeName");
     if (isResult(who)) return who;
     const ctx = await settingsOf(organizationId);
@@ -869,7 +872,10 @@ export function createInventoryProposals(deps: { authorizer: Authorizer; invento
       if (!parsed.success) return { status: "invalid", message: schemaIssues(parsed.error) };
       const open = (await getTaskModel()
         .find(
-          { organizationId, deletedAt: null, "source.moduleType": "inventory", "source.moduleId": asset.id, status: { $ne: "Complete" } },
+          withTaskVisibility(
+            { organizationId, deletedAt: null, "source.moduleType": "inventory", "source.moduleId": asset.id, status: { $ne: "Complete" } },
+            taskAccess
+          ),
           { reference: 1, name: 1 }
         )
         .lean()) as Row[];

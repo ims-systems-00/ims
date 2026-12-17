@@ -17,6 +17,7 @@ import {
   type RegisterScopePort,
 } from "../registers/scope";
 import { getTaskModel } from "../../tasks/repositories/task.model";
+import { resolveTaskAccess, withTaskVisibility } from "../../tasks/lib/visibility";
 import type { GlobalSearchService } from "../../search/services/search.service";
 import {
   auditCard,
@@ -199,8 +200,11 @@ export function createAiContextAdapter(deps: {
         );
       }
       if (module === "tasks") {
+        // The Tasks module's rule: manage sees every task, others their own.
+        const access = await resolveTaskAccess(deps.authorizer, identity);
+        if (!access.read) return null;
         const doc = await getTaskModel()
-          .findOne({ _id: id, organizationId, deletedAt: null })
+          .findOne(withTaskVisibility({ _id: id, organizationId, deletedAt: null }, access))
           .lean();
         return enrichAliceCard(
           organizationId,
@@ -260,8 +264,9 @@ export function createAiContextAdapter(deps: {
         if (filters.businessUnitIds && filters.businessUnitIds.length > 0) {
           filter.businessUnitId = { $in: filters.businessUnitIds };
         }
+        const access = await resolveTaskAccess(deps.authorizer, identity);
         const docs = await getTaskModel()
-          .find(filter)
+          .find(withTaskVisibility(filter, access))
           .sort({ priority: 1, dueDate: 1, updatedAt: -1 })
           .limit(limit)
           .lean();
@@ -656,14 +661,20 @@ export function createAiContextAdapter(deps: {
           )
         );
       }
-      if (await canRead(deps.authorizer, input.identity, "tasks")) {
+      const taskAccess = await resolveTaskAccess(deps.authorizer, input.identity);
+      if (taskAccess.read) {
         const tasks = await getTaskModel()
-          .find({
-            organizationId: input.organizationId,
-            deletedAt: null,
-            status: { $ne: "Complete" },
-            dueDate: { $lt: new Date() },
-          })
+          .find(
+            withTaskVisibility(
+              {
+                organizationId: input.organizationId,
+                deletedAt: null,
+                status: { $ne: "Complete" },
+                dueDate: { $lt: new Date() },
+              },
+              taskAccess
+            )
+          )
           .sort({ dueDate: 1 })
           .limit(limit)
           .lean();

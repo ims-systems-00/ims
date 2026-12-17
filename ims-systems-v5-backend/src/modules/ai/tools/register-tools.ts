@@ -64,6 +64,7 @@ import {
 } from "./training-tools";
 import { ALICE_LEGAL_DRAFT_TOOLS, ALICE_LEGAL_TOOLS, LEGAL_PROPOSAL_TOOLS, LEGAL_QUERY_TOOL_NAMES, runLegalProposal, runLegalQuery } from "./legal-tools";
 import { ALICE_REVIEW_DRAFT_TOOLS, ALICE_REVIEW_TOOLS, REVIEW_PROPOSAL_TOOLS, REVIEW_QUERY_TOOL_NAMES, runReviewProposal, runReviewQuery } from "./review-tools";
+import { ALICE_TASK_TOOLS, runTaskQuery, TASK_QUERY_TOOL_NAMES } from "./task-tools";
 import { catalogueClauses } from "../registers/readiness";
 
 /** Draft tools → proposals method. */
@@ -96,6 +97,7 @@ export const REGISTER_TOOL_NAMES = new Set([
   ...LEGAL_PROPOSAL_TOOLS.keys(),
   ...REVIEW_QUERY_TOOL_NAMES,
   ...REVIEW_PROPOSAL_TOOLS.keys(),
+  ...TASK_QUERY_TOOL_NAMES,
 ]);
 
 /** Legacy tools replaced by the query layer when it is on. */
@@ -422,7 +424,7 @@ ALICE_REGISTER_TOOLS.push(
   }
 );
 
-ALICE_REGISTER_TOOLS.push(...ALICE_AUDIT_TOOLS, ...ALICE_AUDIT_DRAFT_TOOLS, ...ALICE_INVENTORY_TOOLS, ...ALICE_INVENTORY_DRAFT_TOOLS, ...ALICE_SUPPLIER_TOOLS, ...ALICE_SUPPLIER_DRAFT_TOOLS, ...ALICE_TRAINING_TOOLS, ...ALICE_TRAINING_DRAFT_TOOLS, ...ALICE_LEGAL_TOOLS, ...ALICE_LEGAL_DRAFT_TOOLS, ...ALICE_REVIEW_TOOLS, ...ALICE_REVIEW_DRAFT_TOOLS);
+ALICE_REGISTER_TOOLS.push(...ALICE_AUDIT_TOOLS, ...ALICE_AUDIT_DRAFT_TOOLS, ...ALICE_INVENTORY_TOOLS, ...ALICE_INVENTORY_DRAFT_TOOLS, ...ALICE_SUPPLIER_TOOLS, ...ALICE_SUPPLIER_DRAFT_TOOLS, ...ALICE_TRAINING_TOOLS, ...ALICE_TRAINING_DRAFT_TOOLS, ...ALICE_LEGAL_TOOLS, ...ALICE_LEGAL_DRAFT_TOOLS, ...ALICE_REVIEW_TOOLS, ...ALICE_REVIEW_DRAFT_TOOLS, ...ALICE_TASK_TOOLS);
 
 // ── Legacy translation ─────────────────────────────────────────────────────
 
@@ -640,7 +642,9 @@ export async function executeRegisterTool(
       meta: { status: "ok" },
     };
   }
-  const result = REVIEW_QUERY_TOOL_NAMES.has(name)
+  const result = TASK_QUERY_TOOL_NAMES.has(name)
+    ? await runTaskQuery(name, args, { identity, organizationId, registers })
+    : REVIEW_QUERY_TOOL_NAMES.has(name)
     ? await runReviewQuery(name, args, { identity, organizationId, registers })
     : LEGAL_QUERY_TOOL_NAMES.has(name)
     ? await runLegalQuery(name, args, { identity, organizationId, registers })
@@ -669,7 +673,7 @@ export async function executeRegisterTool(
       ...(result.cards.length || result.status === "ok"
         ? {
             note2:
-              "Cite records by reference (RK-/INC-/AUD-/OFI-, asset tags, stock codes, suppliers by name and reference, people, courses, training sessions and legal duties by name, management reviews by MR- reference, objectives by KPI- reference, actions by task reference) and link them. Counts and groups are computed by the system: " +
+              "Cite records by reference (RK-/INC-/AUD-/OFI-, asset tags, stock codes, suppliers by name and reference, people, courses, training sessions and legal duties by name, management reviews by MR- reference, objectives by KPI- reference, tasks and actions by TSK- reference) and link them. Counts and groups are computed by the system: " +
               "use them as given, never recount or estimate. recordId values are internal; never show them.",
           }
         : {}),

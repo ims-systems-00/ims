@@ -23,6 +23,7 @@ import { getIncidentModel } from "../../incidents/repositories/incident.model";
 import { getOfiModel } from "../../ofi/repositories/ofi.model";
 import { getRiskModel } from "../../risks/repositories/risk.model";
 import { getTaskModel } from "../../tasks/repositories/task.model";
+import { resolveTaskAccess, withTaskVisibility } from "../../tasks/lib/visibility";
 import { detectDocumentInjection } from "../knowledge/injection";
 import type { AiContextCard } from "../types/chat";
 import {
@@ -658,10 +659,12 @@ export function createAliceAudits(deps: {
     return { doc, scope };
   }
 
-  async function linkedTasks(organizationId: string, moduleType: string, id: string) {
+  async function linkedTasks(identity: SecurityIdentity, organizationId: string, moduleType: string, id: string) {
+    const access = await resolveTaskAccess(deps.authorizer, identity);
+    if (!access.read) return null;
     const tasks = (await getTaskModel()
       .find(
-        { organizationId, deletedAt: null, "source.moduleType": moduleType, "source.moduleId": id },
+        withTaskVisibility({ organizationId, deletedAt: null, "source.moduleType": moduleType, "source.moduleId": id }, access),
         { reference: 1, name: 1, status: 1, dueDate: 1, _id: 1 }
       )
       .sort({ dueDate: 1 })
@@ -806,7 +809,7 @@ export function createAliceAudits(deps: {
           ...(completed ? {} : { onCompletion: "Each NC becomes an incident, each risk a risk and each OFI an OFI record." }),
           complianceLinks: (doc.complianceLinks as Row[] | undefined) ?? [],
           attachments: ((doc.attachments as Row[] | undefined) ?? []).map((a) => str(a.fileName)),
-          linkedTasks: await linkedTasks(organizationId, "audits", id),
+          linkedTasks: await linkedTasks(identity, organizationId, "audits", id),
           recentActivity: await auditActivity(organizationId, id),
           dataIssues: issues,
           updatedAt: (doc.updatedAt as Date | undefined)?.toISOString() ?? null,
@@ -860,7 +863,7 @@ export function createAliceAudits(deps: {
                 : "Open: title, text, owner and cost can change. A progress note moves it to In Progress.",
           complianceLinks: (doc.complianceLinks as Row[] | undefined) ?? [],
           attachments: ((doc.attachments as Row[] | undefined) ?? []).map((a) => str(a.fileName)),
-          linkedTasks: await linkedTasks(organizationId, "cips", id),
+          linkedTasks: await linkedTasks(identity, organizationId, "cips", id),
           activity: activity.slice(-8).map((a) => ({
             on: isoDay(a.at),
             by: names.person(a.actorId),
