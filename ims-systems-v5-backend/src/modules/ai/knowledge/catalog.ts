@@ -13,8 +13,11 @@ import { getIncidentModel } from "../../incidents/repositories/incident.model";
 import { getManagementReviewModel } from "../../management-reviews/repositories/management-review.model";
 import { getOfiModel } from "../../ofi/repositories/ofi.model";
 import { getRiskModel } from "../../risks/repositories/risk.model";
-import { getSupplierModel } from "../../suppliers/repositories/supplier.model";
+import { aslLibrarySourceKey } from "../../supplier/lib/library-key";
+import { getAslSupplierModel } from "../../supplier/repositories/asl-supplier.model";
 import { getTaskModel } from "../../tasks/repositories/task.model";
+import { trainingSessionLibraryKey } from "../../training/lib/library-key";
+import { getTrainingCompetencyModel } from "../../training/repositories/training-competency.model";
 import { getTrainingSessionModel } from "../../training/repositories/training-session.model";
 import {
   DM_SOURCE_MODULE,
@@ -156,6 +159,28 @@ const lean = async (
 const arr = (row: Row, field: string): Attachment[] =>
   Array.isArray(row[field]) ? (row[field] as Attachment[]) : [];
 
+const aslDocSourceKey = aslLibrarySourceKey;
+
+type AslDocRow = { id?: string; type?: string; file?: { Name?: string; Key?: string; key?: string; Bucket?: string } | null };
+
+/** ASL documents with a file that is not already in the document library. */
+function aslDocFiles(row: Row): Attachment[] {
+  const inLibrary = (row.libraryKeys as Set<string> | undefined) ?? new Set<string>();
+  const supplierId = str(row._id);
+  const out: Attachment[] = [];
+  for (const d of (Array.isArray(row.docs) ? row.docs : []) as AslDocRow[]) {
+    const key = d.file?.Key || d.file?.key;
+    if (!key || !d.id || inLibrary.has(aslDocSourceKey(supplierId, d.id))) continue;
+    out.push({
+      id: d.id,
+      fileName: d.file?.Name || `${d.type ?? "Document"}`,
+      storageKey: key,
+      bucket: d.file?.Bucket,
+    });
+  }
+  return out;
+}
+
 const ATTACHMENT_CONFIGS: AttachmentConfig[] = [
   {
     module: "risks",
@@ -229,30 +254,37 @@ const ATTACHMENT_CONFIGS: AttachmentConfig[] = [
     href: (r) => `/tasks?task=${enc(str(r._id))}`,
   },
   {
+    // The Approved Supplier List (what /suppliers shows), not the legacy SUP-
+    // register. A document already registered in Document Management (the
+    // ASL copies every uploaded file there) is read from there, so each file
+    // is indexed once; only files that never reached the library are
+    // attachments here.
     module: "suppliers",
     label: "Supplier",
-    find: (org) =>
-      lean(
-        getSupplierModel().find(
-          {
-            organizationId: org,
-            deletedAt: null,
-            $or: [
-              { "slaFiles.0": { $exists: true } },
-              { "contractFiles.0": { $exists: true } },
-              { "onboardingFiles.0": { $exists: true } },
-            ],
-          },
-          { reference: 1, name: 1, slaFiles: 1, contractFiles: 1, onboardingFiles: 1 }
+    find: async (org) => {
+      const rows = await lean(
+        getAslSupplierModel().find(
+          { organizationId: org, deletedAt: null, "docs.file.Key": { $exists: true } },
+          { reference: 1, name: 1, docs: 1 }
         )
-      ),
-    files: (r) => [
-      ...arr(r, "slaFiles"),
-      ...arr(r, "contractFiles"),
-      ...arr(r, "onboardingFiles"),
-    ],
+      );
+      const keys = rows.flatMap((r) =>
+        arr(r, "docs").map((d) => aslDocSourceKey(str(r._id), str((d as { id?: string }).id)))
+      );
+      const inLibrary = new Set(
+        keys.length
+          ? ((await getDocumentTreeModel().distinct("documentData.sourceKey", {
+              organizationId: org,
+              deletedAt: null,
+              "documentData.sourceKey": { $in: keys },
+            })) as string[])
+          : []
+      );
+      return rows.map((r) => ({ ...r, libraryKeys: inLibrary }));
+    },
+    files: (r) => aslDocFiles(r),
     title: (r) => str(r.name),
-    href: (r) => `/suppliers?supplier=${enc(str(r._id))}`,
+    href: (r) => `/suppliers?supplier=${enc(str(r._id))}&tab=documents`,
   },
   {
     module: "customers",
@@ -318,21 +350,60 @@ const ATTACHMENT_CONFIGS: AttachmentConfig[] = [
       `/compliance/${enc(str(r.name) || "compliance")}?control=${enc(str(r._id))}`,
   },
   {
+    // Session materials and outputs. The training service copies each file to
+    // Document Management ("Materials" / "Outputs" folders); a file already
+    // there is read from the library, so each file is indexed once. Only files
+    // that never reached the library are attachments here.
     module: "training",
     label: "Training session",
-    find: (org) =>
-      lean(
+    find: async (org) => {
+      const rows = await lean(
         getTrainingSessionModel().find(
           {
             organizationId: org,
+            deletedAt: null,
             $or: [{ "materials.0": { $exists: true } }, { "outputs.0": { $exists: true } }],
           },
-          { date: 1, materials: 1, outputs: 1 }
+          { cid: 1, date: 1, materials: 1, outputs: 1 }
         )
-      ),
-    files: (r) => [...arr(r, "materials"), ...arr(r, "outputs")],
-    title: (r) => `Training session ${str(r.date)}`.trim(),
-    href: (r) => `/training?session=${enc(str(r._id))}`,
+      );
+      const keys = rows.flatMap((r) =>
+        [...arr(r, "materials"), ...arr(r, "outputs")].map((f) => trainingSessionLibraryKey(str(r._id), str(f.id)))
+      );
+      const inLibrary = new Set(
+        keys.length
+          ? ((await getDocumentTreeModel().distinct("documentData.sourceKey", {
+              organizationId: org,
+              deletedAt: null,
+              "documentData.sourceKey": { $in: keys },
+            })) as string[])
+          : []
+      );
+      const cids = [...new Set(rows.map((r) => str(r.cid)).filter(Boolean))];
+      const ids = cids.filter((c) => /^[a-f0-9]{24}$/i.test(c));
+      const courses = cids.length
+        ? await lean(
+            getTrainingCompetencyModel().find(
+              { organizationId: org, $or: [{ _id: { $in: ids } }, { key: { $in: cids } }] },
+              { key: 1, name: 1 }
+            )
+          )
+        : [];
+      const courseName = new Map<string, string>();
+      for (const c of courses) {
+        courseName.set(str(c._id), str(c.name));
+        courseName.set(str(c.key), str(c.name));
+      }
+      return rows.map((r) => ({ ...r, libraryKeys: inLibrary, courseName: courseName.get(str(r.cid)) ?? "" }));
+    },
+    files: (r) => {
+      const inLibrary = (r.libraryKeys as Set<string> | undefined) ?? new Set<string>();
+      return [...arr(r, "materials"), ...arr(r, "outputs")].filter(
+        (f) => !inLibrary.has(trainingSessionLibraryKey(str(r._id), str(f.id)))
+      );
+    },
+    title: (r) => [str(r.courseName), `session ${str(r.date)}`].filter(Boolean).join(" · "),
+    href: (r) => `/training?view=sessions&session=${enc(str(r._id))}`,
   },
 ];
 

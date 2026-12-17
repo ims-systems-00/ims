@@ -33,6 +33,10 @@ type ActivityTimelineProps = {
   emptyDescription?: string;
   subjectId?: string;
   className?: string;
+  /** Prefill the composer (an ALICE draft); the user still posts it. */
+  initialDraft?: string;
+  /** After a comment is posted. */
+  onCreated?: () => void;
 };
 
 function formatRelative(value: string): string {
@@ -163,12 +167,14 @@ function ActivityTimelineInner({
   emptyDescription = "Comments and system events for this record will appear here.",
   subjectId: subjectIdProp,
   className,
+  initialDraft,
+  onCreated,
 }: ActivityTimelineProps) {
   const sessionSubjectId = useSessionSubjectId();
   const subjectId = subjectIdProp ?? sessionSubjectId ?? "";
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<Activity[]>([]);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialDraft ?? "");
   const [formError, setFormError] = useState<string | undefined>();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
@@ -199,8 +205,14 @@ function ActivityTimelineInner({
     setPage(1);
     setItems([]);
     setEditingId(null);
-    setDraft("");
+    setDraft(initialDraft ?? "");
+    // initialDraft is read on record change only; the effect below follows it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moduleType, moduleId]);
+
+  useEffect(() => {
+    if (initialDraft) setDraft(initialDraft);
+  }, [initialDraft]);
 
   useEffect(() => {
     const pageData = listQuery.data;
@@ -242,6 +254,7 @@ function ActivityTimelineInner({
       notify.success("Comment added successfully");
       setDraft("");
       setPage(1);
+      onCreated?.();
     } catch (error) {
       notify.fromError(error, "Failed to add comment");
     }

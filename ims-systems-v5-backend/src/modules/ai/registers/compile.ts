@@ -40,7 +40,7 @@ export function clauseRegex(clause: string) {
   return { $regex: `^${escapeRegex(clause.trim())}(\\.|$)`, $options: "i" };
 }
 
-function complianceClause(standard?: string, clause?: string): Record<string, unknown> | null {
+export function complianceClause(standard?: string, clause?: string): Record<string, unknown> | null {
   if (!standard && !clause) return null;
   return {
     complianceLinks: {
@@ -52,7 +52,7 @@ function complianceClause(standard?: string, clause?: string): Record<string, un
   };
 }
 
-function range(
+export function range(
   field: string,
   r: { withinDays?: number; olderThanDays?: number } | undefined,
   now: Date

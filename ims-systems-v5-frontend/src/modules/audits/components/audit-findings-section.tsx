@@ -1,8 +1,9 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ChevronRight, Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { CheckCircle2, ChevronRight, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
+import { cn } from "@/shared/lib/utils";
 import { askConfirm } from "@/shared/components/confirm-store";
 import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import {
@@ -32,6 +33,15 @@ import { RiskStatusBadge } from "@/modules/risks/components/risk-badges";
 import { OfiSheet } from "@/modules/ofi";
 import { useOfisQuery } from "@/modules/ofi/hooks/use-ofi";
 import { OfiStatusBadge } from "@/modules/ofi/components/ofi-badges";
+import {
+  AliceDraftNotice,
+  useAliceDraftStore,
+  useAuditFindingDraft,
+} from "@/modules/ai";
+import type { AliceRegisterDraft } from "@/modules/ai/types-chat";
+
+/** An ALICE draft for one block (the user still checks and saves). */
+type FindingDraft = { key: string; draft: AliceRegisterDraft } | null;
 
 type FieldErrors = Record<string, string>;
 
@@ -51,6 +61,42 @@ export function AuditFindingsSection({
   const linked = useLinkedRecords(audit);
   const [openRecord, setOpenRecord] = useState<OpenRecord | null>(null);
   const [recordEditing, setRecordEditing] = useState(false);
+
+  // ALICE drafts for this audit: a finding to add, or an NC to close / reopen.
+  const aliceDraft = useAuditFindingDraft(audit.id);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+  const addDraft = (kind: "nc" | "risk" | "ofi"): FindingDraft =>
+    aliceDraft?.draft.kind === "add_finding" && aliceDraft.draft.fields.findingKind === kind ? aliceDraft : null;
+  const statusDraft = aliceDraft?.draft.kind === "set_finding_status" ? aliceDraft : null;
+  const auditHref = `/audits/${audit.type.toLowerCase()}?audit=${audit.id}`;
+  function draftSaved(draft: FindingDraft) {
+    if (draft) markDraftSaved(draft.key, { reference: audit.reference, href: auditHref });
+  }
+
+  async function closeFinding(id: string, closureNote: string): Promise<boolean> {
+    const result = await action.run("audit.finding.close", {
+      save: () => identificationMutations.close.mutateAsync({ identificationId: id, closureNote }),
+      record: { ref: audit.reference, completed: audit.completed.status },
+      subtitle: audit.identifications.find((i) => i.id === id)?.nonConformity ?? audit.title,
+      errorMessage: "Unable to close the finding",
+      stay: true,
+    });
+    if (result.status !== "saved") return false;
+    if (statusDraft?.draft.fields.identificationId === id) draftSaved(statusDraft);
+    return true;
+  }
+
+  async function reopenFinding(id: string): Promise<void> {
+    const item = audit.identifications.find((i) => i.id === id);
+    const result = await action.run("audit.finding.reopen", {
+      save: () => identificationMutations.reopen.mutateAsync(id),
+      record: { ref: audit.reference, due: Boolean(item?.dueDate) },
+      subtitle: item?.nonConformity ?? audit.title,
+      errorMessage: "Unable to reopen the finding",
+      stay: true,
+    });
+    if (result.status === "saved" && statusDraft?.draft.fields.identificationId === id) draftSaved(statusDraft);
+  }
 
   function openLinked(record: OpenRecord) {
     setRecordEditing(false);
@@ -107,13 +153,21 @@ export function AuditFindingsSection({
         editable={editable}
         pending={
           identificationMutations.add.isPending ||
-          identificationMutations.remove.isPending
+          identificationMutations.remove.isPending ||
+          identificationMutations.close.isPending ||
+          identificationMutations.reopen.isPending
         }
-        onAdd={(values) =>
-          record("audit.finding.nc", () => identificationMutations.add.mutateAsync(values), {
+        draft={addDraft("nc")}
+        statusDraft={statusDraft}
+        onAdd={async (values) => {
+          const ok = await record("audit.finding.nc", () => identificationMutations.add.mutateAsync(values), {
             clause: values.clause,
-          })
-        }
+          });
+          if (ok) draftSaved(addDraft("nc"));
+          return ok;
+        }}
+        onClose={closeFinding}
+        onReopen={reopenFinding}
         onRemove={(id) =>
           removeFinding(
             "non-conformity",
@@ -131,9 +185,12 @@ export function AuditFindingsSection({
         pending={
           riskMutations.add.isPending || riskMutations.remove.isPending
         }
-        onAdd={(values) =>
-          record("audit.finding.risk", () => riskMutations.add.mutateAsync(values))
-        }
+        draft={addDraft("risk")}
+        onAdd={async (values) => {
+          const ok = await record("audit.finding.risk", () => riskMutations.add.mutateAsync(values));
+          if (ok) draftSaved(addDraft("risk"));
+          return ok;
+        }}
         onRemove={(id) =>
           removeFinding(
             "risk",
@@ -149,9 +206,12 @@ export function AuditFindingsSection({
         audit={audit}
         editable={editable}
         pending={ofiMutations.add.isPending || ofiMutations.remove.isPending}
-        onAdd={(values) =>
-          record("audit.finding.ofi", () => ofiMutations.add.mutateAsync(values))
-        }
+        draft={addDraft("ofi")}
+        onAdd={async (values) => {
+          const ok = await record("audit.finding.ofi", () => ofiMutations.add.mutateAsync(values));
+          if (ok) draftSaved(addDraft("ofi"));
+          return ok;
+        }}
         onRemove={(id) =>
           removeFinding(
             "improvement opportunity",
@@ -328,35 +388,140 @@ function NotLinkedNote() {
   );
 }
 
-/** Clause and corrective-action due date recorded with a non-conformity. */
+type NcState = "open" | "overdue" | "closed";
+
+/** The app's rule: closed, or overdue when open past its due date (UTC day). */
+export function ncState(item: AuditIdentification, now = new Date()): NcState {
+  if (item.status === "closed") return "closed";
+  if (!item.dueDate) return "open";
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return new Date(item.dueDate).getTime() < today ? "overdue" : "open";
+}
+
+const NC_STATE: Record<NcState, { label: string; tone: "info" | "destructive" | "success" }> = {
+  open: { label: "Open", tone: "info" },
+  overdue: { label: "Overdue", tone: "destructive" },
+  closed: { label: "Closed", tone: "success" },
+};
+
+/** State, clause and corrective-action due date of a non-conformity. */
 function FindingMeta({ item }: { item: AuditIdentification }) {
-  if (!item.clause && !item.dueDate) return null;
+  const state = ncState(item);
   return (
-    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
-      {item.clause ? <StatusBadge>ISO {item.clause}</StatusBadge> : null}
-      {item.dueDate ? (
-        <span className="text-muted-foreground">
-          Due {formatDate(item.dueDate)}
-        </span>
+    <>
+      <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
+        <StatusBadge tone={NC_STATE[state].tone}>{NC_STATE[state].label}</StatusBadge>
+        {item.clause ? <StatusBadge>ISO {item.clause}</StatusBadge> : null}
+        {state === "closed" && item.closedOn ? (
+          <span className="text-muted-foreground">Closed {formatDate(item.closedOn)}</span>
+        ) : item.dueDate ? (
+          <span className={state === "overdue" ? "text-destructive" : "text-muted-foreground"}>
+            Due {formatDate(item.dueDate)}
+          </span>
+        ) : null}
+      </div>
+      {state === "closed" ? (
+        <p className="pt-1 text-xs text-muted-foreground">
+          {item.closureNote ? <>Closure: {item.closureNote}</> : <em>Closed without a closure note</em>}
+        </p>
       ) : null}
-    </div>
+    </>
   );
+}
+
+/** Closure note for one NC: what changed, the evidence, and that it worked. */
+function CloseFindingForm({
+  initialNote,
+  pending,
+  onCancel,
+  onSubmit,
+}: {
+  initialNote: string;
+  pending: boolean;
+  onCancel: () => void;
+  onSubmit: (note: string) => Promise<boolean>;
+}) {
+  const [note, setNote] = useState(initialNote);
+  const [error, setError] = useState<string | undefined>();
+  useEffect(() => setNote(initialNote), [initialNote]);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!note.trim()) {
+      setError("Describe the corrective action or evidence to close");
+      return;
+    }
+    setError(undefined);
+    if (await onSubmit(note.trim())) onCancel();
+  }
+
+  return (
+    <form className="mt-2.5 space-y-2.5 border-t border-border pt-2.5" onSubmit={(e) => void handleSubmit(e)}>
+      <FormField
+        label="Closure note"
+        required
+        error={error}
+        description="What you changed, the evidence it is in place, and that you checked it worked."
+      >
+        <textarea
+          className="ims-field min-h-[4.5rem] py-2"
+          value={note}
+          disabled={pending}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </FormField>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={pending}>
+          Close finding
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Opens a block's inline form with ALICE's values once per draft. */
+function useDraftPrefill<T extends HTMLElement = HTMLDivElement>(
+  draft: FindingDraft,
+  apply: (fields: Record<string, unknown>) => void
+) {
+  const applied = useRef<string | null>(null);
+  const anchor = useRef<T>(null);
+  useEffect(() => {
+    if (!draft || applied.current === draft.key) return;
+    applied.current = draft.key;
+    apply(draft.draft.fields);
+    window.requestAnimationFrame(() => anchor.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }));
+    // apply is a fresh closure each render; the key decides.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft?.key]);
+  return anchor;
 }
 
 function IdentificationsBlock({
   audit,
   editable,
   pending,
+  draft,
+  statusDraft,
   onAdd,
   onRemove,
+  onClose,
+  onReopen,
   linked,
   onOpenLinked,
 }: {
   audit: Audit;
   editable: boolean;
   pending: boolean;
+  draft: FindingDraft;
+  statusDraft: FindingDraft;
   onAdd: (values: CreateIdentificationInput) => Promise<boolean>;
   onRemove: (id: string) => Promise<void>;
+  onClose: (id: string, closureNote: string) => Promise<boolean>;
+  onReopen: (id: string) => Promise<void>;
   linked: LinkedMap;
   onOpenLinked: (id: string) => void;
 }) {
@@ -366,6 +531,26 @@ function IdentificationsBlock({
   const [clause, setClause] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [closingId, setClosingId] = useState<string | null>(null);
+
+  const formAnchor = useDraftPrefill(draft, (f) => {
+    setNonConformity(String(f.nonConformity ?? ""));
+    setRootCause(String(f.rootCause ?? ""));
+    setClause(String(f.clause ?? ""));
+    setDueDate(typeof f.dueDate === "string" ? f.dueDate.slice(0, 10) : "");
+    setErrors({});
+    setOpen(true);
+  });
+  const draftFindingId = typeof statusDraft?.draft.fields.identificationId === "string"
+    ? statusDraft.draft.fields.identificationId
+    : null;
+  const draftClosureNote =
+    statusDraft?.draft.fields.status === "closed" && typeof statusDraft.draft.fields.closureNote === "string"
+      ? statusDraft.draft.fields.closureNote
+      : "";
+  const statusAnchor = useDraftPrefill<HTMLLIElement>(statusDraft, (f) => {
+    if (f.status === "closed" && typeof f.identificationId === "string") setClosingId(f.identificationId);
+  });
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -417,11 +602,20 @@ function IdentificationsBlock({
         <p className="ims-text-meta">No non-conformity found</p>
       ) : (
         <ul className="space-y-2">
-          {audit.identifications.map((item) => (
+          {audit.identifications.map((item) => {
+            const closed = item.status === "closed";
+            const drafted = draftFindingId === item.id;
+            return (
             <li
               key={item.id}
-              className="rounded-md border border-border bg-surface px-3 py-2.5"
+              ref={drafted ? statusAnchor : undefined}
+              className={cn(
+                "rounded-md border border-border bg-surface px-3 py-2.5",
+                drafted && "border-primary/40 ring-1 ring-primary/20"
+              )}
+              data-testid={`nc-${item.id}`}
             >
+              {drafted && statusDraft ? <AliceDraftNotice draft={statusDraft.draft} compact className="mb-2.5" /> : null}
               <div className="flex items-start justify-between gap-2">
                 <FindingBody
                   linked={linked?.get(item.id)}
@@ -437,6 +631,32 @@ function IdentificationsBlock({
                     <NotLinkedNote />
                   ) : null}
                 </FindingBody>
+                <div className="flex shrink-0 items-center gap-1">
+                {closed ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
+                    disabled={pending}
+                    onClick={() => void onReopen(item.id)}
+                  >
+                    <RotateCcw className="size-3.5" />
+                    Reopen
+                  </Button>
+                ) : closingId !== item.id ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    disabled={pending}
+                    onClick={() => setClosingId(item.id)}
+                  >
+                    <CheckCircle2 className="size-3.5" />
+                    Close
+                  </Button>
+                ) : null}
                 {editable ? (
                   <Button
                     type="button"
@@ -453,13 +673,25 @@ function IdentificationsBlock({
                     <Trash2 />
                   </Button>
                 ) : null}
+                </div>
               </div>
+              {closingId === item.id && !closed ? (
+                <CloseFindingForm
+                  initialNote={drafted ? draftClosureNote : ""}
+                  pending={pending}
+                  onCancel={() => setClosingId(null)}
+                  onSubmit={(note) => onClose(item.id, note)}
+                />
+              ) : null}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
+      <div ref={formAnchor} />
       {editable && open ? (
         <form className="space-y-3 rounded-md border border-border p-3" onSubmit={(e) => void handleSubmit(e)}>
+          {draft ? <AliceDraftNotice draft={draft.draft} compact className="mb-0" /> : null}
           <FormField label="Non-conformity" required error={errors.nonConformity}>
             <textarea
               className="ims-field min-h-[3.5rem] py-2"
@@ -517,6 +749,7 @@ function RisksBlock({
   audit,
   editable,
   pending,
+  draft,
   onAdd,
   onRemove,
   linked,
@@ -525,6 +758,7 @@ function RisksBlock({
   audit: Audit;
   editable: boolean;
   pending: boolean;
+  draft: FindingDraft;
   onAdd: (values: {
     title: string;
     description: string;
@@ -541,6 +775,14 @@ function RisksBlock({
   const [likelihood, setLikelihood] = useState("3");
   const [consequence, setConsequence] = useState("3");
   const [errors, setErrors] = useState<FieldErrors>({});
+  const formAnchor = useDraftPrefill(draft, (f) => {
+    setTitle(String(f.title ?? ""));
+    setDescription(String(f.description ?? ""));
+    setLikelihood(String(f.likelihood ?? 3));
+    setConsequence(String(f.consequence ?? 3));
+    setErrors({});
+    setOpen(true);
+  });
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -633,8 +875,10 @@ function RisksBlock({
           ))}
         </ul>
       )}
+      <div ref={formAnchor} />
       {editable && open ? (
         <form className="space-y-3 rounded-md border border-border p-3" onSubmit={(e) => void handleSubmit(e)}>
+          {draft ? <AliceDraftNotice draft={draft.draft} compact className="mb-0" /> : null}
           <FormField label="Title" required error={errors.title}>
             <input
               className="ims-field"
@@ -699,6 +943,7 @@ function OfisBlock({
   audit,
   editable,
   pending,
+  draft,
   onAdd,
   onRemove,
   linked,
@@ -707,6 +952,7 @@ function OfisBlock({
   audit: Audit;
   editable: boolean;
   pending: boolean;
+  draft: FindingDraft;
   onAdd: (values: {
     title: string;
     opportunityForImprovement: string;
@@ -719,6 +965,12 @@ function OfisBlock({
   const [title, setTitle] = useState("");
   const [opportunity, setOpportunity] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
+  const formAnchor = useDraftPrefill(draft, (f) => {
+    setTitle(String(f.title ?? ""));
+    setOpportunity(String(f.opportunityForImprovement ?? ""));
+    setErrors({});
+    setOpen(true);
+  });
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -806,8 +1058,10 @@ function OfisBlock({
           ))}
         </ul>
       )}
+      <div ref={formAnchor} />
       {editable && open ? (
         <form className="space-y-3 rounded-md border border-border p-3" onSubmit={(e) => void handleSubmit(e)}>
+          {draft ? <AliceDraftNotice draft={draft.draft} compact className="mb-0" /> : null}
           <FormField label="Title" required error={errors.title}>
             <input
               className="ims-field"

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AlertTriangle, HelpCircle, Trash2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -26,6 +27,8 @@ type ConfirmDialogProps = {
   /** Overrides `destructive`: danger (delete), warning (hard to undo), default. */
   tone?: ConfirmTone;
   onConfirm: () => void | Promise<void>;
+  /** Extra content between the description and the buttons. */
+  children?: ReactNode;
 };
 
 const TONE_ICON = {
@@ -55,6 +58,7 @@ export function ConfirmDialog({
   destructive = true,
   tone,
   onConfirm,
+  children,
 }: ConfirmDialogProps) {
   const resolvedTone: ConfirmTone = tone ?? (destructive ? "danger" : "default");
   const Icon = TONE_ICON[resolvedTone];
@@ -94,6 +98,7 @@ export function ConfirmDialog({
             </div>
           </div>
         </DialogHeader>
+        {children}
         <DialogFooter>
           <Button
             type="button"

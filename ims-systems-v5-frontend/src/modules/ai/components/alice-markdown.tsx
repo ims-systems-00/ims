@@ -13,11 +13,15 @@ import {
   resolveAliceHref,
   rewriteAliceMarkdownAppUrls,
 } from "../lib/resolve-alice-href";
+import { remarkTaskCandidates, TASK_ITEM_ATTR } from "../lib/task-candidates";
 
 type AliceMarkdownProps = {
   children: string;
   className?: string;
-  /** When set, list items show a Create task action. */
+  /**
+   * When set, up to three top-level list items that read as actions show a
+   * Create task button (see lib/task-candidates.ts).
+   */
   onCreateTaskFromListItem?: (text: string) => void;
 };
 
@@ -78,12 +82,14 @@ export function AliceMarkdown({
         {c}
       </ol>
     ),
-    li: ({ children: c }) => {
+    li: ({ children: c, node }) => {
       const text = extractText(c).trim();
+      // Set by remarkTaskCandidates on the list item's properties.
+      const isTaskCandidate = String(node?.properties?.[TASK_ITEM_ATTR] ?? "") === "1";
       return (
         <li className="break-words leading-relaxed">
           <div className="min-w-0">{c}</div>
-          {onCreateTaskFromListItem && text ? (
+          {onCreateTaskFromListItem && isTaskCandidate && text ? (
             <Button
               type="button"
               size="sm"
@@ -179,7 +185,12 @@ export function AliceMarkdown({
         className
       )}
     >
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={
+          onCreateTaskFromListItem ? [remarkGfm, remarkTaskCandidates] : [remarkGfm]
+        }
+        components={components}
+      >
         {markdown}
       </ReactMarkdown>
     </div>

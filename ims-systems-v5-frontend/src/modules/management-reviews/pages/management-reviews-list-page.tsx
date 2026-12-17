@@ -41,6 +41,9 @@ import { ScheduleDateCell } from "@/shared/components/schedule-date-cell";
 
 type PendingDelete = { id: string; label: string };
 
+/** Flags an ALICE draft adds to `?review=<id>`; read once, then dropped from the URL. */
+const ONE_SHOT = ["edit", "inputs", "action"] as const;
+
 function UnitCell({ unitId }: { unitId?: string }) {
   const unitsQuery = useFunctionalUnitsQuery({ page: 1, pageSize: 100 });
   if (!unitId) return <span className="text-muted-foreground">—</span>;
@@ -52,6 +55,9 @@ function UnitCell({ unitId }: { unitId?: string }) {
  * URL sheet state:
  * - `?create=1` → schedule sheet
  * - `?review=<id>` → view (edit is in-sheet local mode)
+ * - `?review=<id>&edit=1` → opens straight into edit (ALICE edit drafts)
+ * - `&inputs=1` / `&action=1` → view; the inputs checklist or the linked
+ *   task form picks up ALICE's draft from the draft store
  */
 export function ManagementReviewsListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -64,10 +70,21 @@ export function ManagementReviewsListPage() {
   const [interval, setInterval] = useState<ReviewInterval | "">("");
   const [businessUnitId, setBusinessUnitId] = useState("");
   const [attendeeId, setAttendeeId] = useState("");
-  const [editMode, setEditMode] = useState(false);
+  const [editMode, setEditMode] = useState(
+    () => searchParams.get("edit") === "1"
+  );
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(
     null
   );
+
+  // Drop the one-shot flags once read, so a refresh does not reopen the form.
+  useEffect(() => {
+    if (!ONE_SHOT.some((k) => searchParams.has(k))) return;
+    if (searchParams.get("edit") === "1") setEditMode(true);
+    const next = new URLSearchParams(searchParams);
+    ONE_SHOT.forEach((k) => next.delete(k));
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     const handle = window.setTimeout(() => {

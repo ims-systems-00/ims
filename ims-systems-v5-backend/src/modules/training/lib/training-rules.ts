@@ -933,6 +933,90 @@ export function isTrainingSetUp(M: TrainingModel): boolean {
   );
 }
 
+/* ----------------- Training Courses: passed with a score (7.2) ----------------- */
+
+export type AssessmentGapReason = "not-done" | "expired" | "no-score" | "below-pass-mark";
+
+export type AssessmentGap = {
+  personId: string;
+  person: string;
+  cid: string;
+  course: string;
+  why: AssessmentGapReason;
+  /** The score on the in-date record, when it has one. */
+  score: number | null;
+  passMark: number;
+};
+
+export type AssessmentCheck = {
+  need: number;
+  met: number;
+  /** % met, or null when no mandatory course has a scored assessment. */
+  value: number | null;
+  status: "not-applicable" | "pass" | "partial" | "fail";
+  gaps: AssessmentGap[];
+};
+
+const GAP_ORDER: Record<AssessmentGapReason, number> = {
+  expired: 0,
+  "not-done": 1,
+  "below-pass-mark": 2,
+  "no-score": 3,
+};
+
+/**
+ * "Mandatory assessments passed with a score": for every mandatory course
+ * (for an active person) whose current version has a scored assessment, the
+ * in-date record must carry a score at or above the pass mark it was taken
+ * against. New starters still in their induction window are not counted yet;
+ * exemptions never are. Reads `M.assessed`; without it nothing applies.
+ */
+export function assessmentCheck(M: TrainingModel, now?: Date): AssessmentCheck {
+  const assessed = new Map((M.assessed ?? []).map((a) => [a.cid, a]));
+  const gapsOut: AssessmentGap[] = [];
+  let need = 0;
+  let met = 0;
+  if (assessed.size) {
+    const at = now || todayUtc();
+    for (const p of activePeople(M)) {
+      for (const c of matrixRow(M, p, at)) {
+        if (c.req.level !== "mandatory" || c.st === "grace") continue;
+        const a = assessed.get(c.req.comp.id);
+        if (!a) continue;
+        need += 1;
+        const rec = c.rec;
+        const inDate = c.st === "ok" || c.st === "soon";
+        const mark = rec?.passMark ?? a.passMark;
+        const score = rec?.score ?? null;
+        if (inDate && score != null && score >= mark) {
+          met += 1;
+          continue;
+        }
+        gapsOut.push({
+          personId: p.id,
+          person: p.name,
+          cid: c.req.comp.id,
+          course: c.req.comp.name,
+          why: !rec ? "not-done" : !inDate ? "expired" : score == null ? "no-score" : "below-pass-mark",
+          score: inDate ? score : null,
+          passMark: mark,
+        });
+      }
+    }
+  }
+  gapsOut.sort(
+    (x, y) => GAP_ORDER[x.why] - GAP_ORDER[y.why] || x.person.localeCompare(y.person) || x.course.localeCompare(y.course)
+  );
+  const value = need ? Math.round((met / need) * 100) : null;
+  return {
+    need,
+    met,
+    value,
+    status: value == null ? "not-applicable" : value >= 95 ? "pass" : value >= 70 ? "partial" : "fail",
+    gaps: gapsOut,
+  };
+}
+
 export function readiness(M: TrainingModel, now?: Date): ReadinessCheck[] {
   const checks = readinessChecks(M, now);
   // Without roles/competencies every check passes vacuously — fail them all.
@@ -941,6 +1025,7 @@ export function readiness(M: TrainingModel, now?: Date): ReadinessCheck[] {
 
 function readinessChecks(M: TrainingModel, now?: Date): ReadinessCheck[] {
   const at = now || todayUtc();
+  const assessed = assessmentCheck(M, at);
   const ppl = activePeople(M);
   const g = gaps(M, at);
   const inductionDays = M.settings?.inductionDays ?? 14;
@@ -1059,6 +1144,19 @@ function readinessChecks(M: TrainingModel, now?: Date): ReadinessCheck[] {
       basis: "Records · 7.5.3",
       tag: "Records",
     },
+    // Training Courses: only once a mandatory course has a scored assessment,
+    // so organisations without courses see the same list as before.
+    ...(assessed.need
+      ? [
+          {
+            id: "assessments",
+            ok: assessed.gaps.length === 0,
+            text: "Mandatory assessments passed with a score",
+            basis: `${assessed.met} of ${assessed.need} passed · ISO 9001 7.2 c)`,
+            tag: "7.2",
+          },
+        ]
+      : []),
   ];
 }
 

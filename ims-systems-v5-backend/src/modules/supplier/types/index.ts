@@ -305,3 +305,6 @@ export const DEFAULT_ASL_INTERVAL: Record<AslCriticality, number> = {
   High: 12,
   Standard: 24,
 };
+
+/** Day counts a new organisation's settings start with (getOrCreate). */
+export const ASL_SETTINGS_DEFAULTS = { lead: 30, follow: 7, esc: 14 } as const;

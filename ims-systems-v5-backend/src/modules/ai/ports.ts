@@ -213,6 +213,8 @@ export type AiContextPort = {
 
   getActivitiesSummary(input: {
     organizationId: string;
+    /** Required: activities are shown only for records this user can read. */
+    identity: import("../../security").SecurityIdentity;
     module: string;
     id: string;
     limit?: number;

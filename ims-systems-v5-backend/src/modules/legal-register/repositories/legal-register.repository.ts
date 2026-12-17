@@ -12,7 +12,8 @@ import {
   type LegalDutyDocument,
 } from "./legal-register.models";
 
-function toDuty(doc: LegalDutyDocument): LegalDuty {
+/** Stored document → duty (shared with ALICE's read-only loader). */
+export function toLegalDuty(doc: LegalDutyDocument): LegalDuty {
   return {
     id: String(doc._id),
     organizationId: doc.organizationId,
@@ -45,12 +46,12 @@ export function createLegalRegisterRepository() {
       const docs = await Duty.find({ organizationId, deletedAt: null })
         .sort({ legislation: 1, name: 1 })
         .exec();
-      return docs.map(toDuty);
+      return docs.map(toLegalDuty);
     },
 
     async findDuty(organizationId: string, id: string): Promise<LegalDuty | null> {
       const doc = await Duty.findOne({ _id: id, organizationId, deletedAt: null }).exec();
-      return doc ? toDuty(doc) : null;
+      return doc ? toLegalDuty(doc) : null;
     },
 
     async createDuties(
@@ -62,7 +63,7 @@ export function createLegalRegisterRepository() {
       const docs = await Duty.insertMany(
         inputs.map((input) => ({ organizationId, ...input, createdBy, evidence: [] }))
       );
-      return (docs as unknown as LegalDutyDocument[]).map(toDuty);
+      return (docs as unknown as LegalDutyDocument[]).map(toLegalDuty);
     },
 
     async updateDuty(
@@ -82,7 +83,7 @@ export function createLegalRegisterRepository() {
         { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) },
         { returnDocument: "after" }
       ).exec();
-      return doc ? toDuty(doc) : null;
+      return doc ? toLegalDuty(doc) : null;
     },
 
     async addEvidence(
@@ -99,7 +100,7 @@ export function createLegalRegisterRepository() {
         },
         { returnDocument: "after" }
       ).exec();
-      return doc ? toDuty(doc) : null;
+      return doc ? toLegalDuty(doc) : null;
     },
 
     async removeEvidence(
@@ -112,7 +113,7 @@ export function createLegalRegisterRepository() {
         { $pull: { evidence: { id: evidenceId } } },
         { returnDocument: "after" }
       ).exec();
-      return doc ? toDuty(doc) : null;
+      return doc ? toLegalDuty(doc) : null;
     },
 
     async softDeleteDuty(organizationId: string, id: string): Promise<boolean> {

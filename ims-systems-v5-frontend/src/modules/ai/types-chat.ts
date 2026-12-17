@@ -16,6 +16,9 @@ export type AiChatModuleHint =
   | "tasks"
   | "suppliers"
   | "customers"
+  | "inventory"
+  | "training"
+  | "legal_register"
   | "other";
 
 export type AiChatPinnedRecord = {
@@ -64,13 +67,75 @@ export type AliceRegisterDraftKind =
   | "update_risk"
   | "update_incident"
   | "escalate"
-  | "corrective_tasks";
+  | "corrective_tasks"
+  | "add_finding"
+  | "set_finding_status"
+  | "schedule_audit"
+  | "raise_ofi"
+  | "update_ofi"
+  | "implement_ofi"
+  | "record_check"
+  | "asset_lifecycle"
+  | "create_asset"
+  | "update_asset"
+  | "create_stock_item"
+  | "update_stock_item"
+  | "update_competent_persons"
+  | "inspection_tasks"
+  | "create_supplier"
+  | "update_supplier"
+  | "supplier_document"
+  | "supplier_status"
+  | "asl_settings"
+  | "supplier_evaluation"
+  | "supplier_chase"
+  | "training_record"
+  | "add_training_person"
+  | "update_training_person"
+  | "external_attendee"
+  | "training_leaver"
+  | "training_exemption"
+  | "book_training_session"
+  | "update_training_session"
+  | "cancel_training_session"
+  | "complete_training_session"
+  | "create_training_course"
+  | "update_training_course"
+  | "update_training_role"
+  | "training_settings"
+  | "training_invite"
+  | "create_legal_duty"
+  | "update_legal_duty"
+  | "legal_evidence"
+  | "legal_review_interval"
+  | "create_management_review"
+  | "update_management_review"
+  | "management_review_inputs"
+  | "review_action_task"
+  | "create_kpi_objective"
+  | "update_kpi_objective"
+  | "kpi_objective_measures";
 
-/** One risk or incident draft from ALICE (backend registers/proposals.ts). */
+export type AliceDraftModule =
+  | "risks"
+  | "incidents"
+  | "audits"
+  | "ofi"
+  | "inventory"
+  | "suppliers"
+  | "training"
+  | "legal_register"
+  | "management_reviews"
+  | "kpi_objectives";
+
+/**
+ * One register draft from ALICE: risks and incidents (backend
+ * registers/proposals.ts), audits, findings and OFIs (audit-proposals.ts).
+ */
 export type AliceRegisterDraft = {
   kind: AliceRegisterDraftKind;
-  module: "risks" | "incidents";
-  record?: { id: string; reference: string; title: string; updatedAt: string | null; href: string };
+  module: AliceDraftModule;
+  record?: { id: string; reference: string | null; title: string; updatedAt: string | null; href: string };
   /** API-shaped values to prefill the form. */
   fields: Record<string, unknown>;
   /** Display names for ids in fields. */
@@ -78,7 +143,16 @@ export type AliceRegisterDraft = {
   changes: Array<{ field: string; label: string; before: string | null; after: string }>;
   reason?: string;
   warnings: string[];
-  tasks?: Array<{ name: string; description?: string; assigneeId?: string; assigneeName?: string; dueDate: string }>;
+  tasks?: Array<{
+    name: string;
+    description?: string;
+    assigneeId?: string;
+    assigneeName?: string;
+    dueDate: string;
+    /** Per-task source record (inventory inspection tasks: one asset each). */
+    sourceId?: string;
+    sourceRef?: string;
+  }>;
 };
 
 /** One document in a mark_documents_reviewed proposal (exact ids, bound to the click). */

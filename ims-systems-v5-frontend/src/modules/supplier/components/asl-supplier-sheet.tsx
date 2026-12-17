@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CalendarCheck,
   Download,
@@ -6,10 +6,12 @@ import {
   FileText,
   Mail,
   Pencil,
+  RotateCcw,
   ShieldCheck,
   Trash2,
   UserRound,
 } from "lucide-react";
+import { AliceDraftNotice, useAliceDraftStore, useSupplierDraft } from "@/modules/ai";
 import { AppSheet } from "@/shared/components/app-sheet";
 import { FormField, FormSection } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
@@ -22,6 +24,7 @@ import {
   type FileMetaInfo,
 } from "@/modules/files";
 import { notify } from "@/shared/lib/toast";
+import { cn } from "@/shared/lib/utils";
 import {
   docState,
   formatReqLabel,
@@ -54,6 +57,14 @@ import { AslSupplierForm } from "./asl-supplier-form";
 import { PageLoader } from "@/shared/components/ims-loader";
 
 export type AslSupplierSheetMode = "create" | "view" | "edit";
+
+type SupplierDraft = ReturnType<typeof useSupplierDraft>;
+type StatusAction = "suspend" | "remove" | "reinstate";
+
+/** Where a reinstated supplier goes back to; the app's rules then set its status. */
+function reinstateTarget(s: AslSupplier): "Conditional" | "Prospective" {
+  return s.appon ? "Conditional" : "Prospective";
+}
 
 type AslSupplierSheetProps = {
   open: boolean;
@@ -118,6 +129,16 @@ export function AslSupplierSheet({
   const action = useSheetAction();
   const interval = settingsQuery.data?.interval;
 
+  // ALICE's drafts for this sheet: the user checks and saves through the normal path.
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+  const createDraft = useSupplierDraft(["create_supplier"]);
+  const recordId = supplierId ?? null;
+  const editDraft = useSupplierDraft(["update_supplier"], recordId);
+  const statusDraft = useSupplierDraft(["supplier_status"], recordId);
+  const docDraft = useSupplierDraft(["supplier_document"], recordId);
+  const evalDraft = useSupplierDraft(["supplier_evaluation"], recordId);
+  const draftAction = statusDraft ? (String(statusDraft.draft.fields.action) as StatusAction) : null;
+
   const supplier = supplierQuery.data;
   const pending =
     createMutation.isPending ||
@@ -130,7 +151,8 @@ export function AslSupplierSheet({
   async function handleCreate(
     values: CreateAslSupplierInput | UpdateAslSupplierInput
   ) {
-    await action.run("supplier.create", {
+    const draft = createDraft;
+    const res = await action.run("supplier.create", {
       save: () => createMutation.mutateAsync(values as CreateAslSupplierInput),
       fromSaved: (saved) => ({
         title: saved.name,
@@ -142,14 +164,20 @@ export function AslSupplierSheet({
       close: () => onOpenChange(false),
       errorMessage: "Unable to create supplier",
     });
+    if (draft && res.status === "saved") {
+      markDraftSaved(draft.key, { reference: res.saved.reference, href: `/suppliers?supplier=${res.saved.id}` });
+    }
   }
 
   async function handleUpdate(
     values: CreateAslSupplierInput | UpdateAslSupplierInput
   ) {
     try {
-      await updateMutation.mutateAsync(values as UpdateAslSupplierInput);
+      const saved = await updateMutation.mutateAsync(values as UpdateAslSupplierInput);
       notify.success("Supplier updated");
+      if (editDraft) {
+        markDraftSaved(editDraft.key, { reference: saved.reference, href: `/suppliers?supplier=${saved.id}` });
+      }
       onModeChange("view");
     } catch (error) {
       notify.fromError(error, "Unable to update supplier");
@@ -158,13 +186,40 @@ export function AslSupplierSheet({
 
   async function applyStatus(status: "Suspended" | "Removed") {
     if (!supplierId || !supplier) return;
-    await action.run(status === "Removed" ? "supplier.remove" : "supplier.suspend", {
+    const res = await action.run(status === "Removed" ? "supplier.remove" : "supplier.suspend", {
       save: () => updateMutation.mutateAsync({ status }),
       record: { title: supplier.name },
       subtitle: supplier.reference,
       close: () => onOpenChange(false),
       errorMessage: "Unable to update status",
     });
+    markStatusSaved(status === "Removed" ? "remove" : "suspend", res.status === "saved" ? res.saved : null);
+  }
+
+  /** Back on the live list as Conditional (approved before) or Prospective; the rules then apply. */
+  async function reinstate() {
+    if (!supplierId || !supplier) return;
+    const target = reinstateTarget(supplier);
+    const res = await action.run("supplier.reinstate", {
+      save: () => updateMutation.mutateAsync({ status: target }),
+      record: { title: supplier.name, target },
+      fromSaved: (saved) => ({
+        status: saved.status,
+        approved: saved.status === "Approved",
+        conditional: saved.status === "Conditional",
+        prospective: saved.status === "Prospective",
+      }),
+      subtitle: supplier.reference,
+      close: () => onOpenChange(false),
+      errorMessage: "Unable to reinstate supplier",
+    });
+    markStatusSaved("reinstate", res.status === "saved" ? res.saved : null);
+  }
+
+  function markStatusSaved(done: StatusAction, saved: AslSupplier | null) {
+    if (saved && statusDraft && draftAction === done) {
+      markDraftSaved(statusDraft.key, { reference: saved.reference, href: `/suppliers?supplier=${saved.id}` });
+    }
   }
 
   /** Values every evaluation outcome reads, from the record before and after. */
@@ -236,9 +291,22 @@ export function AslSupplierSheet({
                   type="button"
                   variant="outline"
                   size="sm"
+                  className={cn(draftAction === "suspend" && DRAFT_RING)}
                   onClick={() => void applyStatus("Suspended")}
                 >
                   Suspend
+                </Button>
+              ) : null}
+              {canCreate && (supplier.status === "Suspended" || supplier.status === "Removed") ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={cn(draftAction === "reinstate" && DRAFT_RING)}
+                  onClick={() => void reinstate()}
+                >
+                  <RotateCcw className="size-3.5" />
+                  Reinstate
                 </Button>
               ) : null}
               {canDelete && supplier.status !== "Removed" ? (
@@ -246,6 +314,7 @@ export function AslSupplierSheet({
                   type="button"
                   variant="destructive"
                   size="sm"
+                  className={cn(draftAction === "remove" && DRAFT_RING)}
                   onClick={() => void applyStatus("Removed")}
                 >
                   <Trash2 className="size-3.5" />
@@ -258,15 +327,19 @@ export function AslSupplierSheet({
       >
         {mode === "create" ? (
           <AslSupplierForm
+            key={createDraft?.key ?? "create"}
             mode="create"
+            draft={createDraft}
             pending={pending}
             onSubmit={handleCreate}
             onCancel={() => onOpenChange(false)}
           />
         ) : mode === "edit" && supplier ? (
           <AslSupplierForm
+            key={editDraft?.key ?? "edit"}
             mode="edit"
             initial={supplier}
+            draft={editDraft}
             pending={pending}
             onSubmit={handleUpdate}
             onCancel={() => onModeChange("view")}
@@ -275,6 +348,9 @@ export function AslSupplierSheet({
           <PageLoader label="Loading…" compact />
         ) : (
           <>
+            {statusDraft ? (
+              <AliceDraftNotice draft={statusDraft.draft} currentUpdatedAt={supplier.updatedAt} />
+            ) : null}
             <SheetPanelTabs
               tabs={SHEET_TABS}
               value={panelTab}
@@ -289,6 +365,7 @@ export function AslSupplierSheet({
                 lead={settingsQuery.data?.lead ?? 30}
                 pending={pending}
                 canEdit={canCreate}
+                draft={docDraft}
                 onAdd={async (input) => {
                   const res = await action.run("supplier.doc", {
                     save: () => addDocMutation.mutateAsync(input),
@@ -307,6 +384,12 @@ export function AslSupplierSheet({
                     fromSaved: (saved) => ({ conditional: saved.status === "Conditional" }),
                     errorMessage: "Unable to save document",
                   });
+                  if (res.status === "saved" && docDraft && docDraft.draft.fields.type === input.type) {
+                    markDraftSaved(docDraft.key, {
+                      reference: supplier.reference,
+                      href: `/suppliers?supplier=${supplier.id}&tab=documents`,
+                    });
+                  }
                   return res.status === "saved";
                 }}
                 onUpdate={async (docId, input) => {
@@ -337,11 +420,12 @@ export function AslSupplierSheet({
                 criteria={settingsQuery.data?.criteria ?? []}
                 pending={pending}
                 canEdit={canCreate}
+                draft={evalDraft}
                 onSubmit={async (scores, note) => {
                   // Confirms the next evaluation date it set (L10 / L20).
                   // The server approves on a first pass, raises an incident
                   // under 3 and suspends under 2: say which one happened.
-                  await action.run("supplier.evaluate", {
+                  const res = await action.run("supplier.evaluate", {
                     save: () => addEvalMutation.mutateAsync({ scores, note }),
                     as: (saved) => {
                       const score = lastEval(saved)?.score ?? 5;
@@ -358,6 +442,12 @@ export function AslSupplierSheet({
                     close: () => onOpenChange(false),
                     errorMessage: "Unable to save evaluation",
                   });
+                  if (res.status === "saved" && evalDraft) {
+                    markDraftSaved(evalDraft.key, {
+                      reference: supplier.reference,
+                      href: `/suppliers?supplier=${supplier.id}&tab=evaluations`,
+                    });
+                  }
                 }}
               />
             ) : null}
@@ -492,6 +582,9 @@ function OverviewBlock({
   );
 }
 
+/** Marks the button ALICE's status draft points to. */
+const DRAFT_RING = "ring-2 ring-primary/40 ring-offset-1 ring-offset-background";
+
 const EVAL_SCORE_MEANINGS: Record<number, string> = {
   1: "Poor — unacceptable / major issues",
   2: "Below expectations — needs improvement",
@@ -518,11 +611,13 @@ function DocumentsTab({
   onAdd,
   onUpdate,
   onDelete,
+  draft,
 }: {
   supplier: AslSupplier;
   lead: number;
   pending: boolean;
   canEdit: boolean;
+  draft?: SupplierDraft;
   onAdd: (input: {
     type: string;
     exp?: string | null;
@@ -558,6 +653,19 @@ function DocumentsTab({
   const [dropKey, setDropKey] = useState(0);
   const [previewFile, setPreviewFile] = useState<FileMetaInfo | null>(null);
   const downloadMutation = useDownloadFileMutation();
+
+  // ALICE's document entry: type, expiry and reference; the user attaches the file.
+  const draftAnchor = useRef<HTMLDivElement>(null);
+  const draftApplied = useRef<string | null>(null);
+  useEffect(() => {
+    if (!draft || draftApplied.current === draft.key) return;
+    draftApplied.current = draft.key;
+    const f = draft.draft.fields;
+    if (typeof f.type === "string") setType(f.type);
+    setExp(typeof f.exp === "string" ? f.exp : "");
+    setRef(typeof f.ref === "string" ? f.ref : "");
+    window.requestAnimationFrame(() => draftAnchor.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }));
+  }, [draft]);
 
   const required = useMemo(() => requiredDocsFor(supplier), [supplier]);
   const gaps = required.filter((req) => {
@@ -702,6 +810,8 @@ function DocumentsTab({
       />
 
       {canEdit ? (
+        <div ref={draftAnchor} className="scroll-mt-4">
+        {draft ? <AliceDraftNotice draft={draft.draft} currentUpdatedAt={supplier.updatedAt} compact /> : null}
         <FormSection title="Add / replace document">
           <FormField label="Type">
             <select
@@ -780,6 +890,7 @@ function DocumentsTab({
             </p>
           ) : null}
         </FormSection>
+        </div>
       ) : null}
     </div>
   );
@@ -791,15 +902,27 @@ function EvaluationsTab({
   pending,
   canEdit,
   onSubmit,
+  draft,
 }: {
   supplier: AslSupplier;
   criteria: Array<{ k: string; n: string; w: number }>;
   pending: boolean;
   canEdit: boolean;
+  draft?: SupplierDraft;
   onSubmit: (scores: Record<string, number>, note: string) => Promise<void>;
 }) {
   const [scores, setScores] = useState<Record<string, number>>({});
   const [note, setNote] = useState("");
+
+  // ALICE's evaluation draft: the evidence note only. Scores stay with the user.
+  const draftAnchor = useRef<HTMLDivElement>(null);
+  const draftApplied = useRef<string | null>(null);
+  useEffect(() => {
+    if (!draft || draftApplied.current === draft.key) return;
+    draftApplied.current = draft.key;
+    if (typeof draft.draft.fields.note === "string") setNote(draft.draft.fields.note);
+    window.requestAnimationFrame(() => draftAnchor.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }));
+  }, [draft]);
 
   useEffect(() => {
     const next: Record<string, number> = {};
@@ -821,6 +944,8 @@ function EvaluationsTab({
   return (
     <div className="space-y-5">
       {canEdit && criteria.length ? (
+        <div ref={draftAnchor} className="scroll-mt-4">
+        {draft ? <AliceDraftNotice draft={draft.draft} currentUpdatedAt={supplier.updatedAt} compact /> : null}
         <FormSection title="New evaluation">
           <div className="rounded-xl border border-border-subtle bg-muted/20 px-3 py-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -899,7 +1024,7 @@ function EvaluationsTab({
 
           <FormField label="Notes">
             <textarea
-              className="ims-field min-h-[3.5rem] py-2"
+              className={cn("ims-field py-2", draft ? "min-h-[10rem]" : "min-h-[3.5rem]")}
               value={note}
               disabled={pending}
               onChange={(e) => setNote(e.target.value)}
@@ -914,6 +1039,7 @@ function EvaluationsTab({
             Save evaluation
           </Button>
         </FormSection>
+        </div>
       ) : null}
 
       <div className="space-y-2">

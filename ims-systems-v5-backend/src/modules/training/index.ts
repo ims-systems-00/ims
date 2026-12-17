@@ -30,6 +30,7 @@ export {
   type TrainingNotificationPort,
   type TrainingOrgPort,
   type TrainingUsersPort,
+  type TrainingAiPort,
 } from "./ports";
 export {
   TRAINING_RESOURCE,

@@ -13,6 +13,22 @@ function refsFromIds(ids: string[]): AiResolvedRef[] {
   return ids.map((id) => ({ id, name: id }));
 }
 
+function isoDay(value: unknown): string | null {
+  const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : null;
+}
+
+/** Audits have no status field: Completed when completed.status, else Scheduled. */
+export function auditStatus(doc: Record<string, unknown>): "Scheduled" | "Completed" {
+  return (doc.completed as { status?: boolean } | undefined)?.status === true ? "Completed" : "Scheduled";
+}
+
+/** OFI status lives in implemented.status (Pending | In Progress | Implemented). */
+export function ofiStatus(doc: Record<string, unknown>): string {
+  const status = (doc.implemented as { status?: string } | undefined)?.status;
+  return status === "In Progress" || status === "Implemented" ? status : "Pending";
+}
+
 /** Detail cards (pins / tell-me-about). */
 export const DETAIL_SUMMARY_MAX = 350;
 /** List / search cards — key fields only. */
@@ -158,14 +174,17 @@ export function auditCard(doc: Record<string, unknown>): AiContextCard {
   const id = String(doc._id ?? doc.id);
   const reference = doc.reference ? String(doc.reference) : null;
   const title = String(doc.title ?? reference ?? "Audit");
-  const status = doc.status ? String(doc.status) : null;
+  const status = auditStatus(doc);
   const auditType =
     String(doc.type ?? "").toLowerCase() === "external" ? "external" : "internal";
+  const start = isoDay(doc.startDate);
   const summary = truncate(
     [
       reference,
       title,
-      status ? `Status: ${status}` : null,
+      `Status: ${status}`,
+      auditType === "external" ? "External" : "Internal",
+      start ? `Starts: ${start}` : null,
       doc.focusArea ? `Focus: ${doc.focusArea}` : null,
     ]
       .filter(Boolean)
@@ -227,7 +246,7 @@ export function ofiCard(doc: Record<string, unknown>): AiContextCard {
   const id = String(doc._id ?? doc.id);
   const reference = doc.reference ? String(doc.reference) : null;
   const title = String(doc.title ?? reference ?? "OFI");
-  const status = doc.status ? String(doc.status) : null;
+  const status = ofiStatus(doc);
   const owner = refFromId(doc.ownerId ? String(doc.ownerId) : null);
   const functionalUnit = refFromId(
     doc.businessUnitId ? String(doc.businessUnitId) : null
@@ -239,7 +258,7 @@ export function ofiCard(doc: Record<string, unknown>): AiContextCard {
       status ? `Status: ${status}` : null,
       owner ? `Owner: ${owner.name}` : null,
       functionalUnit ? `Functional unit: ${functionalUnit.name}` : null,
-      doc.description ? String(doc.description) : null,
+      doc.opportunityForImprovement ? String(doc.opportunityForImprovement) : null,
     ]
       .filter(Boolean)
       .join(" · ")

@@ -128,7 +128,10 @@ export function OrganisationSwitcher() {
           <ChevronsUpDown className="deck-org-chevron deck-keep size-3.5 shrink-0 text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72">
+      <DropdownMenuContent
+        align="end"
+        className="max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] w-72 overflow-y-auto overscroll-contain"
+      >
         <DropdownMenuLabel className="normal-case tracking-normal text-muted-foreground">
           Switch organisation
         </DropdownMenuLabel>

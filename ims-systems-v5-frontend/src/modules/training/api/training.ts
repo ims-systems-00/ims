@@ -2,6 +2,10 @@ import { apiBlobRequest, apiRequest, type HttpMethod } from "@/shared/lib/http";
 import { encodeTrainingFileId } from "../lib/file-id";
 import type {
   CreateCompetencyInput,
+  SaveCourseDraftInput,
+  TrainingCourseContent,
+  TrainingCourseContentView,
+  TrainingCourseSummary,
   CreateExternalPersonInput,
   CreatePersonInput,
   CreateRecordInput,
@@ -30,6 +34,25 @@ import type {
   UpdateRoleInput,
   UpdateSessionInput,
   UpdateTrainingSettingsInput,
+  AssignCourseInput,
+  AssignCourseResult,
+  AutoAssignResult,
+  ListAssignmentsParams,
+  MyTrainingCourses,
+  TrainingAssignment,
+  TrainingAssignmentList,
+  TrainingAttemptPaper,
+  TrainingAttemptResult,
+  UpdateAssignmentInput,
+  TrainingAssessmentCheck,
+  TrainingCourseInsights,
+  TrainingScoreMatrix,
+  TrainingLibrary,
+  AdoptLibraryInput,
+  AdoptLibraryResult,
+  UpdateLibraryResult,
+  DraftQuestionsInput,
+  DraftQuestionsResult,
 } from "../types";
 
 function toQuery(
@@ -115,6 +138,155 @@ export function archiveCompetency(id: string): Promise<TrainingCompetency> {
   return apiRequest<TrainingCompetency>(`/training/competencies/${id}`, {
     method: "DELETE",
   });
+}
+
+// --- Course content (Training Courses) ---
+
+export function listCourseSummaries(): Promise<TrainingCourseSummary[]> {
+  return apiRequest<TrainingCourseSummary[]>("/training/courses");
+}
+
+export function getCourseContent(cid: string): Promise<TrainingCourseContentView> {
+  return apiRequest<TrainingCourseContentView>(`/training/competencies/${cid}/content`);
+}
+
+export function saveCourseDraft(
+  cid: string,
+  body: SaveCourseDraftInput
+): Promise<{ draft: TrainingCourseContent; errors: string[] }> {
+  return apiRequest(`/training/competencies/${cid}/content`, { method: "PUT", body });
+}
+
+export function discardCourseDraft(cid: string): Promise<{ ok: boolean; removed: boolean }> {
+  return apiRequest(`/training/competencies/${cid}/content/draft`, { method: "DELETE" });
+}
+
+export function publishCourse(
+  cid: string
+): Promise<{ content: TrainingCourseContent; previousVersion: number | null }> {
+  return apiRequest(`/training/competencies/${cid}/content/publish`, { method: "POST" });
+}
+
+// --- Assignments (Training Courses) ---
+
+export function listAssignments(
+  params: ListAssignmentsParams = {}
+): Promise<TrainingAssignmentList> {
+  return apiRequest<TrainingAssignmentList>(`/training/assignments${toQuery(params)}`);
+}
+
+export function assignCourse(body: AssignCourseInput): Promise<AssignCourseResult> {
+  return apiRequest<AssignCourseResult>("/training/assignments", { method: "POST", body });
+}
+
+export function runAutoAssign(): Promise<AutoAssignResult> {
+  return apiRequest<AutoAssignResult>("/training/assignments/auto", { method: "POST" });
+}
+
+export function updateAssignment(
+  id: string,
+  body: UpdateAssignmentInput
+): Promise<TrainingAssignment> {
+  return apiRequest<TrainingAssignment>(`/training/assignments/${id}`, { method: "PATCH", body });
+}
+
+// --- Scores, insights and the 7.2 check (Training Courses) ---
+
+export function getTrainingScores(): Promise<TrainingScoreMatrix> {
+  return apiRequest<TrainingScoreMatrix>("/training/scores");
+}
+
+export function getCourseInsights(cid: string): Promise<TrainingCourseInsights> {
+  return apiRequest<TrainingCourseInsights>(`/training/insights/${cid}`);
+}
+
+export function getAssessmentCheck(): Promise<TrainingAssessmentCheck> {
+  return apiRequest<TrainingAssessmentCheck>("/training/checks/assessments");
+}
+
+export function draftCourseQuestions(cid: string, body: DraftQuestionsInput): Promise<DraftQuestionsResult> {
+  return apiRequest<DraftQuestionsResult>(`/training/competencies/${cid}/content/draft-questions`, {
+    method: "POST",
+    body,
+  });
+}
+
+// --- Standard library (Training Courses) ---
+
+export function getTrainingLibrary(): Promise<TrainingLibrary> {
+  return apiRequest<TrainingLibrary>("/training/library");
+}
+
+export function adoptLibraryCourse(key: string, body: AdoptLibraryInput): Promise<AdoptLibraryResult> {
+  return apiRequest<AdoptLibraryResult>(`/training/library/${encodeURIComponent(key)}/adopt`, {
+    method: "POST",
+    body,
+  });
+}
+
+export function updateLibraryCourse(key: string): Promise<UpdateLibraryResult> {
+  return apiRequest<UpdateLibraryResult>(`/training/library/${encodeURIComponent(key)}/update`, {
+    method: "POST",
+  });
+}
+
+/**
+ * Where the learner's course calls go: the signed-in "My training" page, or
+ * the self-service link (token in the path, no login).
+ */
+export type LearnerChannel = { kind: "me" } | { kind: "token"; token: string };
+
+/** Stable, so query keys and effects don't churn. */
+export const ME_CHANNEL: LearnerChannel = { kind: "me" };
+
+function learnerBase(channel: LearnerChannel): string {
+  return channel.kind === "me"
+    ? "/training/me"
+    : `/training/public/self/${encodeURIComponent(channel.token)}`;
+}
+
+export function getMyCourses(channel: LearnerChannel): Promise<MyTrainingCourses> {
+  return apiRequest<MyTrainingCourses>(`${learnerBase(channel)}/courses`);
+}
+
+export function startCourseAttempt(
+  channel: LearnerChannel,
+  assignmentId: string
+): Promise<TrainingAttemptPaper> {
+  return apiRequest<TrainingAttemptPaper>(`${learnerBase(channel)}/attempts`, {
+    method: "POST",
+    body: { assignmentId },
+  });
+}
+
+export function submitCourseAttempt(
+  channel: LearnerChannel,
+  attemptId: string,
+  answers: Record<string, number | null>
+): Promise<TrainingAttemptResult> {
+  return apiRequest<TrainingAttemptResult>(
+    `${learnerBase(channel)}/attempts/${attemptId}/submit`,
+    { method: "POST", body: { answers } }
+  );
+}
+
+export function completeCourse(
+  channel: LearnerChannel,
+  assignmentId: string
+): Promise<{ status: "passed"; recordId: string }> {
+  return apiRequest(`${learnerBase(channel)}/assignments/${assignmentId}/complete`, {
+    method: "POST",
+  });
+}
+
+export function getCourseModuleFile(
+  channel: LearnerChannel,
+  assignmentId: string,
+  moduleId: string
+): Promise<{ url: string; name: string }> {
+  return apiRequest(
+    `${learnerBase(channel)}/assignments/${assignmentId}/modules/${encodeURIComponent(moduleId)}/file`
+  );
 }
 
 // --- Roles ---
@@ -500,4 +672,12 @@ export function publicRsvp(
     method: "POST",
     body,
   });
+}
+
+/** The learner's certificate for a course passed with a score (a PDF, opened by URL). */
+export function getCourseCertificate(
+  channel: LearnerChannel,
+  assignmentId: string
+): Promise<{ url: string; name: string }> {
+  return apiRequest(`${learnerBase(channel)}/assignments/${assignmentId}/certificate`);
 }

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { AliceDraftNotice, useAliceDraftPrefill, useAliceDraftStore, useInventoryDraft } from "@/modules/ai";
 import { EmptyState } from "@/shared/components/empty-state";
+import { cn } from "@/shared/lib/utils";
 import { FormField, FormSection } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
@@ -30,15 +32,28 @@ export function InventorySettingsPanel({
     Record<string, InventoryCheckDef[]>
   >({});
 
+  // ALICE's competent-persons change: the whole new list, for the user to check and save.
+  const draft = useInventoryDraft(["update_competent_persons"]);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+  const draftList = Array.isArray(draft?.draft.fields.competentPersons)
+    ? (draft.draft.fields.competentPersons as string[])
+    : null;
+
   useEffect(() => {
     const s = settingsQuery.data;
     if (!s) return;
     setLeadDays(s.leadDays);
     setRequireLogin(s.requireLoginForScanActions);
     setScanBase(s.scanBase ?? "");
-    setCompetentText((s.competentPersons ?? []).join("\n"));
+    // A refetch must not wipe ALICE's suggested list before it is saved.
+    if (!draftList) setCompetentText((s.competentPersons ?? []).join("\n"));
     setOverrides(s.categoryOverrides ?? {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsQuery.data]);
+
+  const competentAnchor = useAliceDraftPrefill(settingsQuery.data ? draft : null, (f) => {
+    if (Array.isArray(f.competentPersons)) setCompetentText((f.competentPersons as string[]).join("\n"));
+  });
 
   if (settingsQuery.isLoading) {
     return (
@@ -71,6 +86,7 @@ export function InventorySettingsPanel({
         competentPersons,
       });
       notify.success("Settings saved");
+      if (draft) markDraftSaved(draft.key, { reference: "Competent persons", href: "/inventory?view=settings" });
     } catch (error) {
       notify.fromError(error, "Unable to save settings");
     }
@@ -120,7 +136,12 @@ export function InventorySettingsPanel({
         </label>
       </FormSection>
 
+      <div
+        ref={competentAnchor}
+        className={cn(draft && "-mx-3 rounded-xl border border-primary/25 px-3 pt-3 pb-1")}
+      >
       <FormSection title="Competent persons">
+        {draft ? <AliceDraftNotice draft={draft.draft} className="mb-3" /> : null}
         <p className="mb-2 text-xs text-muted-foreground">
           One name per line. When this list is non-empty, checks marked as
           requiring competence (e.g. Thorough examination, Calibration) must
@@ -134,6 +155,7 @@ export function InventorySettingsPanel({
           onChange={(e) => setCompetentText(e.target.value)}
         />
       </FormSection>
+      </div>
 
       <FormSection title="Category interval overrides">
         <p className="mb-3 text-xs text-muted-foreground">

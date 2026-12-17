@@ -13,6 +13,9 @@ export type AiIntentModule =
   | "ofi"
   | "suppliers"
   | "customers"
+  | "inventory"
+  | "training"
+  | "legal"
   | "general";
 
 export type AiIntentMode = "list" | "detail" | "cross_search" | "clarify";
@@ -42,19 +45,53 @@ const MODULE_PATTERNS: Array<{ module: AiIntentModule; re: RegExp }> = [
   {
     module: "incidents",
     // Indirect phrasing too: people describe what happened, not the module.
-    re: /\b(incidents?|p1|p2|p3|breach(es)?|outage|accidents?|injur(?:y|ies|ed)|near[- ]?miss(?:es)?|slipp?(?:ed|ing)|tripp?(?:ed|ing)|fell|spill(?:ed|s)?|riddor|first aid|hurt|keeps? (?:going wrong|happening))\b/i,
+    re: /\b(incidents?|p1|p2|p3|breach(es)?|outage|accidents?|injur(?:y|ies|ed)|near[- ]?miss(?:es)?|slipp?(?:ed|ing)|tripp?(?:ed|ing)|fell|spill(?:ed|s)?|riddor|first aid(?! (?:training|courses?|certificates?|certs?|trained|qualifications?|refreshers?|at work))|hurt|keeps? (?:going wrong|happening))\b/i,
   },
   {
     module: "risks",
     re: /\b(risks?|likelihood|consequence|mitigation|threat|hazards?|risk matrix|heat ?map|could go wrong|unsafe|dangerous)\b/i,
   },
   {
+    // After incidents and risks ("injured during training" is an incident),
+    // before audits, documents, suppliers and inventory ("forklift training").
+    module: "training",
+    re: /\b(training|trained|untrained|courses?|refreshers?|induct(?:ion|ions|ed)|training matrix|competenc(?:y|ies)|qualifications?|first[- ]aiders?|toolbox talks?|face[- ]?fit(?: tests?)?|quiz(?:zes)?|e-?learning|online courses?)\b/i,
+  },
+  {
+    // After incidents, risks and training ("COSHH risk assessment", "COSHH
+    // training"); before audits ("is the legal register ready for the audit"),
+    // inventory and compliance. Bare law names come further down.
+    module: "legal",
+    re: /\b(legal registers?|legislation|legislative|legal (?:duty|duties|requirements?|obligations?)|statutory (?:duty|duties|requirements?|obligations?)|compliance obligations?|other requirements|evaluation of compliance|6\.1\.3|9\.1\.2|(?:compliant|comply|complying|compliance) with (?:the )?(?:law|[a-z ]*(?:regulations|regs|act|order)\b|coshh|riddor|mhswr|rrfso|dsear|hswa|hasawa|cdm|gdpr|loler|puwer|pssr|eawr|wahr|dse))\b/i,
+  },
+  {
     module: "audits",
-    re: /\b(audits?|auditor|non-?conformit(?:y|ies)|findings?)\b/i,
+    // Findings, corrective actions and certification visits live on audits.
+    re: /\b(audits?|auditors?|audited|non-?conformit(?:y|ies)|ncs?|findings?|corrective actions?|corrective action requests?|certification|recertification|surveillance(?: visit| audit)?|stage\s*[12]|ukas|certification body)\b/i,
+  },
+  {
+    // "Our contractor management procedure" is a document, "supplier documents" is the supplier list.
+    module: "documents",
+    re: /\b(polic(?:y|ies)|sops?|procedures?|manual)\b/i,
+  },
+  {
+    module: "suppliers",
+    // Before inventory and documents: "supplier insurance documents", "calibration supplier".
+    re: /\b(suppliers?|vendors?|sub-?contractors?|contractors?|approved supplier list|asl|supplier evaluations?)\b/i,
+  },
+  {
+    module: "inventory",
+    // Equipment, inspections, competent persons and consumable stock.
+    re: /\b(calibrat(?:e|ed|ion|ions)|pat[- ]test(?:s|ing|ed)?|loler|thorough examinations?|puwer|pssr|inspections?|inspected|servic(?:e|ing) due|mot|extinguishers?|forklifts?|hoists?|cranes?|equipment|assets? (?:register|tags?)|asset|stock|consumables?|running (?:out|low)|re-?order|competent persons?|quarantined)\b/i,
   },
   {
     module: "documents",
     re: /\b(documents?|polic(?:y|ies)|sops?|procedures?|manual)\b/i,
+  },
+  {
+    // A law's short name on its own, after inventory ("LOLER inspection") and documents.
+    module: "legal",
+    re: /\b(coshh|mhswr|rrfso|fire safety order|dsear|hswa|hasawa|cdm regulations|environmental protection act|regulations \d{4}|act \d{4})\b/i,
   },
   {
     module: "compliance",
@@ -62,11 +99,7 @@ const MODULE_PATTERNS: Array<{ module: AiIntentModule; re: RegExp }> = [
   },
   {
     module: "ofi",
-    re: /\b(ofis?|cips?|continual improvement|corrective actions?)\b/i,
-  },
-  {
-    module: "suppliers",
-    re: /\b(suppliers?|vendors?)\b/i,
+    re: /\b(ofis?|cips?|continual improvement|opportunit(?:y|ies) for improvement|improvement (?:ideas?|opportunit(?:y|ies)|pipeline))\b/i,
   },
   {
     module: "customers",
@@ -152,6 +185,9 @@ const PAGE_HINT_MAP: Record<string, AiIntentModule> = {
   ofi: "ofi",
   suppliers: "suppliers",
   customers: "customers",
+  inventory: "inventory",
+  training: "training",
+  legal_register: "legal",
 };
 
 function detectExplicitModule(message: string): AiIntentModule | null {

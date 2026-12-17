@@ -59,7 +59,8 @@ function toAttachment(file: ReviewAttachment): ReviewAttachment {
   };
 }
 
-function toDomain(doc: ManagementReviewDocument): ManagementReview {
+/** Document → domain mapper (exported for ALICE's read-only review layer). */
+export function toManagementReview(doc: ManagementReviewDocument): ManagementReview {
   const completed = toLifecycle(doc.completed);
   return {
     id: String(doc._id),
@@ -202,7 +203,7 @@ export function createManagementReviewRepository(): ManagementReviewRepository {
       };
       applyListScope(filter, scope);
       const docs = await model.find(filter).limit(500).exec();
-      return docs.map((doc) => toDomain(doc));
+      return docs.map((doc) => toManagementReview(doc));
     },
 
     async listForTimeline(organizationId, range, scope) {
@@ -216,7 +217,7 @@ export function createManagementReviewRepository(): ManagementReviewRepository {
       };
       applyListScope(filter, scope);
       const docs = await model.find(filter).limit(2000).exec();
-      return docs.map((doc) => toDomain(doc));
+      return docs.map((doc) => toManagementReview(doc));
     },
 
     async createMany(organizationId, inputs) {
@@ -241,7 +242,7 @@ export function createManagementReviewRepository(): ManagementReviewRepository {
         }))
       );
       return docs.map((doc) =>
-        toDomain(doc as unknown as ManagementReviewDocument)
+        toManagementReview(doc as unknown as ManagementReviewDocument)
       );
     },
 
@@ -249,7 +250,7 @@ export function createManagementReviewRepository(): ManagementReviewRepository {
       const filter: Record<string, unknown> = { _id: id, organizationId };
       if (!options.includeDeleted) filter.deletedAt = null;
       const doc = await model.findOne(filter).exec();
-      return doc ? toDomain(doc) : null;
+      return doc ? toManagementReview(doc) : null;
     },
 
     async list(organizationId, query, scope) {
@@ -319,7 +320,7 @@ export function createManagementReviewRepository(): ManagementReviewRepository {
       ]);
 
       return {
-        items: items.map(toDomain),
+        items: items.map(toManagementReview),
         page: query.page,
         pageSize: query.pageSize,
         total,
@@ -351,7 +352,7 @@ export function createManagementReviewRepository(): ManagementReviewRepository {
           { returnDocument: "after" }
         )
         .exec();
-      return doc ? toDomain(doc) : null;
+      return doc ? toManagementReview(doc) : null;
     },
 
     async softDelete(organizationId, id) {

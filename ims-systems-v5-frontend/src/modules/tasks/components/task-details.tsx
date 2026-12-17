@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { RecordAttachmentList } from "@/modules/files";
 import { UserDetailsSheet } from "@/modules/users";
 import { useUserQuery } from "@/modules/users/hooks/use-users";
@@ -118,7 +119,19 @@ export function TaskDetails({
           {task.source ? (
             <Item
               label="Source"
-              value={`${task.source.moduleType} · ${task.source.moduleId}`}
+              value={
+                task.source.moduleType === "inventory" ? (
+                  // Asset (inspection) or stock item (purchase): the hub works out which.
+                  <Link
+                    to={`/inventory?item=${encodeURIComponent(task.source.moduleId)}`}
+                    className="text-primary underline-offset-2 hover:underline"
+                  >
+                    Open in Inventory
+                  </Link>
+                ) : (
+                  `${task.source.moduleType} · ${task.source.moduleId}`
+                )
+              }
             />
           ) : null}
           {isComplete ? (

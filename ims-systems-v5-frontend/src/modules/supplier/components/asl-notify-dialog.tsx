@@ -1,4 +1,6 @@
 import { Loader2 } from "lucide-react";
+import { AliceDraftNotice, useAliceDraftStore } from "@/modules/ai";
+import type { AliceRegisterDraft } from "@/modules/ai/types-chat";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Button } from "@/shared/components/ui/button";
 import { useSheetAction } from "@/shared/hooks/use-sheet-action";
@@ -11,6 +13,8 @@ type AslNotifyDialogProps = {
   ids: string[];
   label?: string;
   onDone?: (results: AslNotifyResult[]) => void;
+  /** ALICE's chase draft that chose these suppliers (shown above the buttons). */
+  draft?: { key: string; draft: AliceRegisterDraft } | null;
 };
 
 /**
@@ -22,7 +26,9 @@ export function AslNotifyDialog({
   ids,
   label,
   onDone,
+  draft,
 }: AslNotifyDialogProps) {
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
   const mutation = useNotifyAslMutation();
   const settingsQuery = useAslSettingsQuery();
   const action = useSheetAction();
@@ -30,7 +36,7 @@ export function AslNotifyDialog({
 
   async function handleConfirm() {
     if (!count) return;
-    await action.run("supplier.notify", {
+    const result = await action.run("supplier.notify", {
       // The dialog itself is the confirmation.
       confirmed: true,
       save: () => mutation.mutateAsync(ids),
@@ -60,6 +66,15 @@ export function AslNotifyDialog({
       afterOutcome: (results) => onDone?.(results),
       errorMessage: "Unable to send upload links",
     });
+    if (draft && result.status === "saved") {
+      const sent = result.saved.filter((r) => r.sent);
+      if (sent.length) {
+        markDraftSaved(draft.key, {
+          reference: sent.length === 1 ? sent[0]!.name || "1 supplier" : `${sent.length} suppliers`,
+          href: "/suppliers?view=comms",
+        });
+      }
+    }
   }
 
   return (
@@ -79,7 +94,9 @@ export function AslNotifyDialog({
       onConfirm={() => {
         void handleConfirm();
       }}
-    />
+    >
+      {draft ? <AliceDraftNotice draft={draft.draft} stacked hideClear className="mb-0" /> : null}
+    </ConfirmDialog>
   );
 }
 

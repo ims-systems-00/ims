@@ -176,6 +176,24 @@ describe("live compliance clause rules", () => {
     expect(status(s, "ISO 9001|7.2")!.status).toBe("sus");
   });
 
+  it("7.2 is at risk when mandatory assessments are not passed with a score (below 95%)", () => {
+    const s = northfield();
+    s.training.gaps = [];
+    s.training.assessments = {
+      need: 4,
+      met: 3,
+      value: 75,
+      unscored: 1,
+      examples: [{ personName: "Sam Patel", competencyName: "Manual handling", why: "no-score" }],
+    };
+    const r = status(s, "ISO 9001|7.2")!;
+    expect(r.status).toBe("risk");
+    expect(r.detail).toBe("3 of 4 mandatory assessments passed with a score (Sam Patel: Manual handling, no score on record)");
+    // At the check's own pass line it stays sustained.
+    s.training.assessments = { ...s.training.assessments, need: 20, met: 19, value: 95 };
+    expect(status(s, "ISO 9001|7.2")!.status).toBe("sus");
+  });
+
   it("7.2 cannot be sustained before roles and competencies are set up", () => {
     const s = northfield();
     s.training.gaps = [];

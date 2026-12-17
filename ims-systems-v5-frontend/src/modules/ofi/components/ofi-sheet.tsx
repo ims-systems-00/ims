@@ -16,15 +16,29 @@ import {
   useOfiQuery,
   useUpdateOfiMutation,
 } from "../hooks/use-ofi";
+import {
+  AliceDraftNotice,
+  useAliceDraftStore,
+  useOfiNoteDraft,
+  useRegisterDraft,
+} from "@/modules/ai";
 import type { CreateOfiInput, UpdateOfiInput } from "../types";
 import { OfiDetails, OfiDetailsLoading } from "./ofi-details";
-import { OfiForm, OfiFormActions } from "./ofi-form";
+import { OfiForm, OfiFormActions, type OfiDraftValues } from "./ofi-form";
 import { OfiLifecyclePanel } from "./ofi-lifecycle-panel";
 import { OfiLinkedControls } from "./ofi-linked-controls";
 import { OfiRelatedTasks } from "./ofi-related-tasks";
 import { useCelebrate } from "@/shared/celebrate";
 
 export type OfiSheetMode = "create" | "view" | "edit";
+
+const OFI_FORM_FIELDS = ["title", "opportunityForImprovement", "ownerId", "businessUnitId", "cost"] as const;
+
+/** Plain text → one paragraph for the activity composer. */
+function noteHtml(text: string): string {
+  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<p>${escaped}</p>`;
+}
 
 type OfiSheetProps = {
   open: boolean;
@@ -56,6 +70,24 @@ export function OfiSheet({
     if (!open || mode !== "view") setPanelTab("details");
   }, [open, mode, ofiId]);
 
+  // Drafts ALICE prepared for this sheet (the user still checks and saves).
+  const aliceCreate = useRegisterDraft("ofi", "create");
+  const aliceEditRaw = useRegisterDraft("ofi", "edit", ofiId);
+  const aliceEdit =
+    aliceEditRaw && OFI_FORM_FIELDS.some((k) => k in aliceEditRaw.draft.fields) ? aliceEditRaw : null;
+  const aliceNote = useOfiNoteDraft(mode === "view" ? ofiId : null);
+  const aliceImplement = useAliceDraftStore((s) =>
+    s.active?.draft.kind === "implement_ofi" && s.active.draft.record?.id === ofiId ? s.active : null
+  );
+  const openDraft = useAliceDraftStore((s) => s.open);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+  const formDraft = (aliceCreate ?? aliceEdit)?.draft.fields as OfiDraftValues | undefined;
+  const noteText = typeof aliceNote?.draft.fields.progressNote === "string" ? aliceNote.draft.fields.progressNote : null;
+
+  useEffect(() => {
+    if (open && mode === "view" && noteText) setPanelTab("activity");
+  }, [open, mode, noteText]);
+
   const ofiQuery = useOfiQuery(mode === "create" ? undefined : (ofiId ?? undefined));
   const createMutation = useCreateOfiMutation();
   const updateMutation = useUpdateOfiMutation(ofiId ?? "");
@@ -81,6 +113,11 @@ export function OfiSheet({
     ofi?.source?.moduleType?.toLowerCase().includes("audit")
   );
 
+  // ALICE's "mark implemented" draft opens the app's own confirm.
+  useEffect(() => {
+    if (open && mode === "view" && aliceImplement && ofi && !implemented) setImplementOpen(true);
+  }, [open, mode, aliceImplement, ofi, implemented]);
+
   async function handleCreate(values: CreateOfiInput | UpdateOfiInput) {
     const result = await action.run("ofi.raise", {
       save: () => createMutation.mutateAsync(values as CreateOfiInput),
@@ -89,17 +126,35 @@ export function OfiSheet({
       close: () => onOpenChange(false),
       errorMessage: "Unable to raise OFI",
     });
-    if (result.status === "saved") onCreated?.();
+    if (result.status === "saved") {
+      if (aliceCreate) {
+        markDraftSaved(aliceCreate.key, { reference: result.saved.reference, href: `/ofi?ofi=${result.saved.id}` });
+      }
+      onCreated?.();
+    }
   }
 
   async function handleUpdate(values: CreateOfiInput | UpdateOfiInput) {
-    await action.run("ofi.update", {
+    const result = await action.run("ofi.update", {
       save: () => updateMutation.mutateAsync(values as UpdateOfiInput),
       record: { ref: ofi?.reference },
       close: () => onModeChange("view"),
       errorMessage: "Unable to update OFI",
       stay: true,
     });
+    if (result.status !== "saved" || !aliceEdit || !ofi) return;
+    const { draft, key } = aliceEdit;
+    const note = draft.fields.progressNote;
+    if (typeof note === "string" && note) {
+      // The note is posted from the activity timeline, the app's own composer.
+      openDraft(key, {
+        ...draft,
+        fields: { progressNote: note },
+        changes: draft.changes.filter((c) => c.field === "progressNote" || c.field === "status"),
+      });
+    } else {
+      markDraftSaved(key, { reference: ofi.reference, href: `/ofi?ofi=${ofi.id}` });
+    }
   }
 
   async function confirmDelete() {
@@ -139,6 +194,9 @@ export function OfiSheet({
       stay: true,
     });
     if (result.status === "error") setImplementOpen(false);
+    if (result.status === "saved" && aliceImplement && ofi) {
+      markDraftSaved(aliceImplement.key, { reference: ofi.reference, href: `/ofi?ofi=${ofi.id}` });
+    }
   }
 
   async function handleNudge() {
@@ -257,14 +315,19 @@ export function OfiSheet({
         }
       >
         {mode === "create" ? (
-          <OfiForm
-            mode="create"
-            formId={formId}
-            pending={pending}
-            hideActions
-            submitLabel="Raise OFI"
-            onSubmit={handleCreate}
-          />
+          <>
+            {aliceCreate ? <AliceDraftNotice draft={aliceCreate.draft} /> : null}
+            <OfiForm
+              key={aliceCreate?.key ?? "blank"}
+              mode="create"
+              formId={formId}
+              pending={pending}
+              hideActions
+              draft={formDraft}
+              submitLabel="Raise OFI"
+              onSubmit={handleCreate}
+            />
+          </>
         ) : null}
 
         {mode !== "create" && ofiQuery.isLoading ? <OfiDetailsLoading /> : null}
@@ -292,10 +355,21 @@ export function OfiSheet({
             />
             {panelTab === "details" ? <OfiDetails ofi={ofi} /> : null}
             {panelTab === "activity" ? (
+              <>
+              {aliceNote && !implemented ? (
+                <AliceDraftNotice draft={aliceNote.draft} currentUpdatedAt={ofi.updatedAt} />
+              ) : null}
               <ActivityTimeline
                 moduleType="cips"
                 moduleId={ofi.id}
                 readOnly={implemented}
+                {...(noteText && !implemented
+                  ? {
+                      initialDraft: noteHtml(noteText),
+                      onCreated: () =>
+                        aliceNote && markDraftSaved(aliceNote.key, { reference: ofi.reference, href: `/ofi?ofi=${ofi.id}` }),
+                    }
+                  : {})}
                 title="Activity"
                 addLabel="Add comment"
                 emptyTitle="No activities found"
@@ -305,6 +379,7 @@ export function OfiSheet({
                     : "Comments and system events for this OFI will appear here."
                 }
               />
+              </>
             ) : null}
             {panelTab === "lifecycle" ? (
               <OfiLifecyclePanel ofi={ofi} />
@@ -328,16 +403,21 @@ export function OfiSheet({
               This OFI has been implemented and cannot be updated.
             </p>
           ) : (
+            <>
+            {aliceEdit ? <AliceDraftNotice draft={aliceEdit.draft} currentUpdatedAt={ofi.updatedAt} /> : null}
             <OfiForm
+              key={aliceEdit?.key ?? "plain"}
               mode="edit"
               formId={formId}
               pending={pending}
               hideActions
               lockContent={lockContent}
               initialOfi={ofi}
+              draft={formDraft}
               submitLabel="Save"
               onSubmit={handleUpdate}
             />
+            </>
           )
         ) : null}
       </AppSheet>

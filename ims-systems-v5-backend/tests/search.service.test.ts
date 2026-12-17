@@ -88,6 +88,34 @@ describe("Global search (F-07)", () => {
     );
   });
 
+  it("searches the supplier list without unit scope, like the hub (the ASL has no units)", async () => {
+    const filters: Record<string, Record<string, unknown>> = {};
+    const capture = (name: string, docs: Record<string, unknown>[]) => ({
+      find: (filter: Record<string, unknown>) => {
+        filters[name] = filter;
+        return { limit: () => ({ lean: async () => docs }) };
+      },
+    });
+    const service = createGlobalSearchService({
+      authorizer: { allow: async () => true } as never,
+      scopeSources: {
+        findRole: async () => "Head of Service",
+        listUnitIds: async () => ["bu1"],
+      } as never,
+      counters: {
+        risks: capture("risks", []),
+        suppliers: capture("suppliers", [{ _id: "s1", name: "Acme Supplies", reference: "SUP-1" }]),
+      },
+      listMemberUserIds: async () => [],
+    });
+    const result = await service.search(identity, "Acme");
+    expect(result.items.find((i) => i.type === "Supplier")?.route).toBe("/suppliers?supplier=s1");
+    expect(JSON.stringify(filters.suppliers)).not.toContain("businessUnitId");
+    expect(filters.suppliers).toMatchObject({ organizationId: "org1", deletedAt: null });
+    // Unit-scoped modules keep their scope.
+    expect(JSON.stringify(filters.risks)).toContain("businessUnitId");
+  });
+
   it("short queries return nothing", async () => {
     const service = createGlobalSearchService({
       authorizer: { allow: async () => true } as never,

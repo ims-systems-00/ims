@@ -1,0 +1,70 @@
+{
+ "_note": "Constructed from each portal's documented response shape, for tests. Not real notices.",
+ "totalRecords": 2,
+ "limit": 1000,
+ "offset": 0,
+ "opportunitiesData": [
+  {
+   "noticeId": "a1b2c3d4e5",
+   "title": "Crane Inspection and Load Testing Services",
+   "solicitationNumber": "W912DY-27-R-0001",
+   "fullParentPathName": "DEPT OF DEFENSE.DEPT OF THE ARMY.W6QK ACC-RSA",
+   "fullParentPathCode": "021.2100.W6QK",
+   "postedDate": "2027-01-04 10:15:00",
+   "type": "Solicitation",
+   "baseType": "Solicitation",
+   "archiveType": "autocustom",
+   "active": "Yes",
+   "responseDeadLine": "2027-02-03T17:00:00-05:00",
+   "naicsCode": "541350",
+   "classificationCode": "H399",
+   "typeOfSetAsideDescription": "Total Small Business Set-Aside (FAR 19.5)",
+   "placeOfPerformance": {
+    "city": {
+     "code": "37000",
+     "name": "Huntsville"
+    },
+    "state": {
+     "code": "AL",
+     "name": "Alabama"
+    },
+    "country": {
+     "code": "USA",
+     "name": "UNITED STATES"
+    }
+   },
+   "description": "https://api.sam.gov/prod/opportunities/v1/noticedesc?noticeid=a1b2c3d4e5",
+   "uiLink": "https://sam.gov/opp/a1b2c3d4e5/view",
+   "resourceLinks": [
+    "https://sam.gov/api/prod/opps/v3/opportunities/resources/files/f1/download"
+   ]
+  },
+  {
+   "noticeId": "f6g7h8i9j0",
+   "title": "Hoist Maintenance",
+   "solicitationNumber": "36C25927Q0001",
+   "fullParentPathName": "VETERANS AFFAIRS, DEPARTMENT OF.VETERANS AFFAIRS, DEPARTMENT OF.259-NETWORK CONTRACT OFFICE 19",
+   "postedDate": "2027-01-05 09:00:00",
+   "type": "Award Notice",
+   "active": "Yes",
+   "award": {
+    "number": "36C25927P0001",
+    "amount": "148500.00",
+    "date": "2027-01-03",
+    "awardee": {
+     "name": "Rocky Mountain Hoist LLC",
+     "ueiSAM": "ABCDEFGH1234"
+    }
+   },
+   "placeOfPerformance": {
+    "state": {
+     "code": "CO"
+    },
+    "country": {
+     "code": "USA"
+    }
+   },
+   "uiLink": "https://sam.gov/opp/f6g7h8i9j0/view"
+  }
+ ]
+}

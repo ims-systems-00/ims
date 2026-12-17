@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
+import { AliceDraftNotice, type useSupplierDraft } from "@/modules/ai";
 import { FormField, FormSection } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -23,7 +24,15 @@ type AslSupplierFormProps = {
   pending?: boolean;
   onSubmit: (values: CreateAslSupplierInput | UpdateAslSupplierInput) => Promise<void>;
   onCancel?: () => void;
+  /** ALICE's create or edit draft: its fields are laid over the record once (remount by key). */
+  draft?: ReturnType<typeof useSupplierDraft>;
 };
+
+/** A drafted string field, if ALICE set one. */
+function str(fields: Record<string, unknown>, key: string): string | undefined {
+  const v = fields[key];
+  return typeof v === "string" ? v : undefined;
+}
 
 export function AslSupplierForm({
   mode,
@@ -31,17 +40,22 @@ export function AslSupplierForm({
   pending,
   onSubmit,
   onCancel,
+  draft,
 }: AslSupplierFormProps) {
-  const [name, setName] = useState(initial?.name ?? "");
-  const [cat, setCat] = useState(initial?.cat ?? "Raw materials");
-  const [crit, setCrit] = useState(initial?.crit ?? "Standard");
-  const [contact, setContact] = useState(initial?.contact ?? "");
-  const [email, setEmail] = useState(initial?.email ?? "");
-  const [stds, setStds] = useState<string[]>(initial?.stds ?? ["ISO 9001"]);
+  const f = draft?.draft.fields ?? {};
+  const draftStds = Array.isArray(f.stds) ? (f.stds as unknown[]).map(String) : undefined;
+  const [name, setName] = useState(str(f, "name") ?? initial?.name ?? "");
+  const [cat, setCat] = useState(str(f, "cat") ?? initial?.cat ?? "Raw materials");
+  const [crit, setCrit] = useState(
+    (str(f, "crit") as (typeof ASL_CRITICALITIES)[number] | undefined) ?? initial?.crit ?? "Standard"
+  );
+  const [contact, setContact] = useState(str(f, "contact") ?? initial?.contact ?? "");
+  const [email, setEmail] = useState(str(f, "email") ?? initial?.email ?? "");
+  const [stds, setStds] = useState<string[]>(draftStds ?? initial?.stds ?? ["ISO 9001"]);
   const [customStdDraft, setCustomStdDraft] = useState("");
-  const [scope, setScope] = useState(initial?.scope ?? "");
-  const [reqs, setReqs] = useState(initial?.reqs ?? "");
-  const [evalDue, setEvalDue] = useState(initial?.evalDue ?? "");
+  const [scope, setScope] = useState(str(f, "scope") ?? initial?.scope ?? "");
+  const [reqs, setReqs] = useState(str(f, "reqs") ?? initial?.reqs ?? "");
+  const [evalDue, setEvalDue] = useState(str(f, "evalDue") ?? initial?.evalDue ?? "");
   const [fieldError, setFieldError] = useState<string | null>(null);
 
   const customStds = stds.filter((s) => !PREFIXED_STANDARDS.has(s));
@@ -109,6 +123,9 @@ export function AslSupplierForm({
 
   return (
     <form className="space-y-5" onSubmit={(e) => void handleSubmit(e)}>
+      {draft ? (
+        <AliceDraftNotice draft={draft.draft} currentUpdatedAt={initial?.updatedAt ?? null} />
+      ) : null}
       <FormSection title="Identity">
         <FormField label="Name" required>
           <input

@@ -3,6 +3,14 @@ import { publicTokenGuard } from "../../organisation/adapters/organisation-pause
 import { Router } from "express";
 import type { Authorizer } from "../../../security";
 import { createTrainingController } from "../controllers/training.controller";
+import { createTrainingCourseController } from "../controllers/training-course.controller";
+import { createTrainingAssignmentController } from "../controllers/training-assignment.controller";
+import { createTrainingAssignmentRepository } from "../repositories/training-assignment.repository";
+import { createTrainingAttemptRepository } from "../repositories/training-attempt.repository";
+import {
+  createTrainingAssignmentService,
+  type TrainingAssignmentService,
+} from "../services/training-assignment.service";
 import {
   NoOpDocumentModuleLibraryAdapter,
   type DocumentModuleLibraryPort,
@@ -18,14 +26,20 @@ import {
   type TrainingNotificationPort,
   type TrainingOrgPort,
   type TrainingUsersPort,
+  type TrainingAiPort,
 } from "../ports";
 import { createTrainingCompetencyRepository } from "../repositories/training-competency.repository";
+import {
+  createTrainingContentRepository,
+  loadAssessedCourses,
+} from "../repositories/training-content.repository";
 import { createTrainingPersonRepository } from "../repositories/training-person.repository";
 import { createTrainingRecordRepository } from "../repositories/training-record.repository";
 import { createTrainingRoleRepository } from "../repositories/training-role.repository";
 import { createTrainingSessionRepository } from "../repositories/training-session.repository";
 import { createTrainingSettingsRepository } from "../repositories/training-settings.repository";
 import { createTrainingService } from "../services/training.service";
+import { createTrainingCourseService } from "../services/training-course.service";
 
 export type TrainingRouterDeps = {
   /** Notifications for completed actions (L26). */
@@ -39,10 +53,16 @@ export type TrainingRouterDeps = {
   users?: TrainingUsersPort;
   notifications?: TrainingNotificationPort;
   documents?: DocumentModuleLibraryPort;
+  /** Staging only: offer library courses not yet reviewed. Never on in production. */
+  libraryPreview?: boolean;
+  /** ALICE drafts questions from course modules (Phase 5). */
+  ai?: TrainingAiPort;
 };
 
 export function createTrainingModule(deps: TrainingRouterDeps): {
   service: ReturnType<typeof createTrainingService>;
+  /** Training Courses: assignments and learning (the nightly auto-assign uses it). */
+  assignmentService: TrainingAssignmentService;
   router: Router;
 } {
   const settings = createTrainingSettingsRepository();
@@ -69,9 +89,40 @@ export function createTrainingModule(deps: TrainingRouterDeps): {
     documents: deps.documents ?? new NoOpDocumentModuleLibraryAdapter(),
     clientUrl: deps.clientUrl,
     tokenSecret: deps.tokenSecret,
+    assessedCourses: loadAssessedCourses,
   });
 
   const controller = createTrainingController(service);
+  const content = createTrainingContentRepository();
+  const assignmentService = createTrainingAssignmentService({
+    authorizer: deps.authorizer,
+    settings,
+    competencies,
+    roles,
+    people,
+    records,
+    content,
+    assignments: createTrainingAssignmentRepository(),
+    attempts: createTrainingAttemptRepository(),
+    users: deps.users ?? new NoOpTrainingUsersAdapter(),
+    files: deps.files ?? new NoOpTrainingFilesAdapter(),
+    org: deps.org ?? new NoOpTrainingOrgAdapter(),
+    documents: deps.documents ?? new NoOpDocumentModuleLibraryAdapter(),
+    ...(deps.activity ? { activity: deps.activity } : {}),
+    resolveSelfToken: (token) => service.resolveSelfToken(token),
+  });
+  const courseService = createTrainingCourseService({
+    authorizer: deps.authorizer,
+    competencies,
+    content,
+    settings,
+    documents: deps.documents ?? new NoOpDocumentModuleLibraryAdapter(),
+    onPublished: (organizationId, cid) => assignmentService.onPublished(organizationId, cid),
+    libraryPreview: Boolean(deps.libraryPreview),
+    ...(deps.ai ? { ai: deps.ai } : {}),
+  });
+  const courses = createTrainingCourseController(courseService);
+  const learning = createTrainingAssignmentController(assignmentService);
   const router = Router();
 
   // Settings & bootstrap
@@ -85,6 +136,19 @@ export function createTrainingModule(deps: TrainingRouterDeps): {
   router.post("/competencies", controller.createCompetency);
   router.put("/competencies/:id", controller.updateCompetency);
   router.delete("/competencies/:id", controller.archiveCompetency);
+
+  // Course content (Training Courses): drafts and published versions
+  router.get("/courses", courses.listCourses);
+  router.get("/competencies/:id/content", courses.getContent);
+  router.put("/competencies/:id/content", courses.saveDraft);
+  router.delete("/competencies/:id/content/draft", courses.discardDraft);
+  router.post("/competencies/:id/content/publish", courses.publish);
+  // ALICE drafts questions for the editor (Phase 5): nothing is saved
+  router.post("/competencies/:id/content/draft-questions", courses.draftQuestions);
+  // iMS standard library (Phase 4): reviewed courses only
+  router.get("/library", courses.listLibrary);
+  router.post("/library/:key/adopt", courses.adoptLibrary);
+  router.post("/library/:key/update", courses.updateLibrary);
 
   // Roles
   router.get("/roles", controller.listRoles);
@@ -129,6 +193,24 @@ export function createTrainingModule(deps: TrainingRouterDeps): {
   router.get("/matrix", controller.matrix);
   router.get("/gaps", controller.gaps);
   router.get("/plan", controller.plan);
+  // Assignments (Training Courses; static paths before :id)
+  router.get("/assignments", learning.listAssignments);
+  router.post("/assignments", learning.assign);
+  router.post("/assignments/auto", learning.runAutoAssign);
+  router.patch("/assignments/:id", learning.updateAssignment);
+  // Scores, insights and the 7.2 check (Training Courses, Phase 3)
+  router.get("/scores", learning.scores);
+  router.get("/insights/:id", learning.insights);
+  router.get("/checks/assessments", learning.assessmentCheck);
+
+  // My training: the signed-in learner's own courses only
+  router.get("/me/courses", learning.me);
+  router.post("/me/attempts", learning.startAttempt);
+  router.post("/me/attempts/:id/submit", learning.submitAttempt);
+  router.post("/me/assignments/:id/complete", learning.completeCourse);
+  router.get("/me/assignments/:id/modules/:moduleId/file", learning.moduleFile);
+  router.get("/me/assignments/:id/certificate", learning.certificate);
+
   router.get("/readiness", controller.readiness);
   router.get("/auditor-pack", controller.auditorPack);
   router.get("/export/matrix.csv", controller.exportMatrixCsv);
@@ -144,9 +226,16 @@ export function createTrainingModule(deps: TrainingRouterDeps): {
     controller.prepareSelfUpload
   );
 
+  router.get("/public/self/:token/courses", learning.selfCourses);
+  router.post("/public/self/:token/attempts", learning.selfStartAttempt);
+  router.post("/public/self/:token/attempts/:id/submit", learning.selfSubmitAttempt);
+  router.post("/public/self/:token/assignments/:id/complete", learning.selfCompleteCourse);
+  router.get("/public/self/:token/assignments/:id/modules/:moduleId/file", learning.selfModuleFile);
+  router.get("/public/self/:token/assignments/:id/certificate", learning.selfCertificate);
+
   // Public RSVP
   router.get("/public/rsvp/:token", controller.getRsvpView);
   router.post("/public/rsvp/:token", controller.publicRsvp);
 
-  return { service, router };
+  return { service, assignmentService, router };
 }

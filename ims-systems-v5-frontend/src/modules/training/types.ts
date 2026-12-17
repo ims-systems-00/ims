@@ -74,7 +74,8 @@ export type TrainingLogEntry = {
 export type TrainingQuizQuestion = {
   q: string;
   opts: string[];
-  a: number;
+  /** The correct option. Not sent to public (self-service) pages. */
+  a?: number;
 };
 
 export type TrainingExemption = {
@@ -126,6 +127,8 @@ export type TrainingCompetency = {
   provider: string;
   archived: boolean;
   custom: boolean;
+  /** The published course content, when it has one. */
+  contentId?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -184,6 +187,11 @@ export type TrainingRecord = {
   note: string;
   toVerify: boolean;
   t: string;
+  /** Training Courses: a scored assessment's result. */
+  score?: number | null;
+  passMark?: number | null;
+  attemptId?: string | null;
+  contentVersion?: number | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -231,6 +239,10 @@ export type TrainingSettings = {
   inviteSubject: string;
   inviteBody: string;
   organiserEmail: string;
+  /** Training Courses: assign courses automatically from the matrix (off by default). */
+  autoAssign?: boolean;
+  /** Days given to complete a course assigned for a gap. */
+  missingDueDays?: number;
   log: TrainingLogEntry[];
   updatedBy: string | null;
   updatedOn: string | null;
@@ -337,6 +349,8 @@ export type UpdateTrainingSettingsInput = {
   inviteSubject?: string;
   inviteBody?: string;
   organiserEmail?: string;
+  autoAssign?: boolean;
+  missingDueDays?: number;
 };
 
 export type TrainingOverview = {
@@ -470,9 +484,398 @@ export const TRAINING_HUB_VIEWS = [
   "plan",
   "sessions",
   "courses",
+  "assignments",
+  "insights",
   "roles",
   "auditor",
   "settings",
   "log",
 ] as const;
 export type TrainingHubView = (typeof TRAINING_HUB_VIEWS)[number];
+
+/* ------------------------- Course content (Training Courses) ------------------------- */
+
+export const TRAINING_MODULE_TYPES = [
+  "document",
+  "video",
+  "slides",
+  "link",
+  "toolbox-talk",
+  "checklist",
+] as const;
+export type TrainingModuleType = (typeof TRAINING_MODULE_TYPES)[number];
+
+export type TrainingCourseModule = {
+  id: string;
+  type: TrainingModuleType;
+  title: string;
+  body: string;
+  url: string;
+  fileId: string | null;
+  fileName: string;
+  items: string[];
+  minutes: number;
+  locked: boolean;
+  org: boolean;
+};
+
+export type TrainingCourseQuestion = {
+  id: string;
+  q: string;
+  opts: string[];
+  a: number;
+  why: string;
+  locked: boolean;
+};
+
+export type TrainingAssessment = {
+  passMark: number;
+  attempts: number;
+  shuffle: boolean;
+  timeLimitMin: number;
+  questions: TrainingCourseQuestion[];
+};
+
+export type TrainingCourseContent = {
+  id: string;
+  organizationId: string;
+  cid: string;
+  status: "draft" | "published";
+  version: number;
+  source: "org" | "library";
+  libraryKey: string | null;
+  libraryVersion: string | null;
+  title: string;
+  basis: string;
+  modules: TrainingCourseModule[];
+  assessment: TrainingAssessment | null;
+  publishedBy: string | null;
+  publishedAt: string | null;
+  updatedBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Without questions or answers: what someone without manage rights gets. */
+export type TrainingCourseLearnerView = Omit<TrainingCourseContent, "assessment"> & {
+  assessment: { passMark: number; attempts: number; timeLimitMin: number; count: number } | null;
+};
+
+export type TrainingCourseVersion = {
+  id: string;
+  version: number;
+  publishedAt: string | null;
+  publishedBy: string | null;
+};
+
+export type TrainingCourseContentView = {
+  cid: string;
+  canManage: boolean;
+  published: TrainingCourseContent | TrainingCourseLearnerView | null;
+  draft: TrainingCourseContent | null;
+  draftErrors: string[];
+  versions: TrainingCourseVersion[];
+};
+
+export type TrainingCourseSummary = {
+  cid: string;
+  published: {
+    id: string;
+    version: number;
+    publishedAt: string | null;
+    publishedBy: string | null;
+    modules: number;
+    minutes: number;
+    questions: number;
+    passMark: number | null;
+  } | null;
+  hasDraft: boolean;
+};
+
+export type SaveCourseDraftInput = {
+  title?: string;
+  basis?: string;
+  modules: Array<{
+    id?: string;
+    type: TrainingModuleType;
+    title: string;
+    body?: string;
+    url?: string;
+    fileId?: string | null;
+    fileName?: string;
+    items?: string[];
+    minutes?: number;
+  }>;
+  assessment: {
+    passMark: number;
+    attempts: number;
+    shuffle: boolean;
+    timeLimitMin: number;
+    questions: Array<{ id?: string; q: string; opts: string[]; a: number; why?: string }>;
+  } | null;
+};
+
+/* ------------------------- Assignments & attempts (Training Courses) ------------------------- */
+
+export const TRAINING_ASSIGNMENT_STATUSES = [
+  "assigned",
+  "in-progress",
+  "failed",
+  "passed",
+  "needs-support",
+  "cancelled",
+] as const;
+export type TrainingAssignmentStatus = (typeof TRAINING_ASSIGNMENT_STATUSES)[number];
+
+/** Still to do. */
+export const TRAINING_OPEN_ASSIGNMENT_STATUSES: readonly TrainingAssignmentStatus[] = [
+  "assigned",
+  "in-progress",
+  "failed",
+];
+
+export type TrainingAssignmentReason = "role" | "renewal" | "new-starter" | "manual" | "session";
+
+export type TrainingAssignment = {
+  id: string;
+  organizationId: string;
+  personId: string;
+  cid: string;
+  reason: TrainingAssignmentReason;
+  sessionId: string | null;
+  status: TrainingAssignmentStatus;
+  /** YYYY-MM-DD. */
+  due: string;
+  /** course = has published content to take; evidence = upload a certificate or attend. */
+  kind: "course" | "evidence";
+  attemptsUsed: number;
+  bestScore: number | null;
+  lastScore: number | null;
+  scores: number[];
+  completedAt: string | null;
+  recordId: string | null;
+  assignedBy: string;
+  assignedById: string | null;
+  supportNote: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TrainingAssignmentList = {
+  items: TrainingAssignment[];
+  counts: Partial<Record<TrainingAssignmentStatus, number>>;
+};
+
+export type ListAssignmentsParams = {
+  status?: TrainingAssignmentStatus;
+  cid?: string;
+  personId?: string;
+};
+
+export type AssignCourseInput = {
+  personIds: string[];
+  cid: string;
+  due?: string;
+  sessionId?: string | null;
+};
+
+export type AssignCourseResult = {
+  created: number;
+  skipped: number;
+  withAccount: number;
+  kind: "course" | "evidence";
+  assignments: TrainingAssignment[];
+};
+
+export type AutoAssignResult = {
+  created: number;
+  byReason: Partial<Record<TrainingAssignmentReason, number>>;
+};
+
+export type UpdateAssignmentInput = {
+  due?: string;
+  cancel?: boolean;
+  grantAttempt?: boolean;
+  note?: string;
+};
+
+/** One of the learner's own assignments, with the published course to take. */
+export type MyTrainingAssignment = TrainingAssignment & {
+  course: string;
+  content: TrainingCourseLearnerView | null;
+  attemptsLeft: number | null;
+};
+
+export type MyTrainingCourses = {
+  person: { id: string; name: string } | null;
+  assignments: MyTrainingAssignment[];
+};
+
+export type TrainingAttemptPaper = {
+  attemptId: string;
+  n: number;
+  of: number;
+  passMark: number;
+  timeLimitMin: number;
+  startedAt: string;
+  /** Options in the order shown; answers are sent as the shown index. */
+  paper: Array<{ id: string; q: string; opts: string[] }>;
+};
+
+export type TrainingAttemptResult = {
+  score: number;
+  passMark: number;
+  passed: boolean;
+  late: boolean;
+  right: number;
+  total: number;
+  attemptsLeft: number;
+  /** answer and why only when passed or no attempts are left. */
+  review: Array<{ id: string; q: string; correct: boolean; answer?: string; why?: string }>;
+  recordId: string | null;
+  status: TrainingAssignmentStatus;
+};
+
+/* ------------------------- Scores, insights, 7.2 check (Training Courses) ------------------------- */
+
+export type TrainingScoreCell = {
+  score: number | null;
+  passMark: number | null;
+  assignment: {
+    id: string;
+    status: TrainingAssignmentStatus;
+    due: string;
+    attemptsUsed: number;
+    lastScore: number | null;
+  } | null;
+};
+
+export type TrainingScoreMatrix = {
+  people: Array<{
+    personId: string;
+    avgScore: number | null;
+    scored: number;
+    failed: number;
+    cells: Record<string, TrainingScoreCell>;
+  }>;
+  courses: Array<{ cid: string; avgScore: number | null; scored: number }>;
+};
+
+export type TrainingCourseInsights = {
+  cid: string;
+  course: string;
+  passMark?: number;
+  insights: {
+    version: number;
+    attempts: number;
+    firstAttempts: number;
+    firstTimePassRate: number | null;
+    avgScore: number | null;
+    passed: number;
+    mostMissed: Array<{
+      id: string;
+      q: string;
+      seen: number;
+      missed: number;
+      missRate: number;
+      commonWrong: string | null;
+    }>;
+  } | null;
+};
+
+export type TrainingAssessmentGapReason = "not-done" | "expired" | "no-score" | "below-pass-mark";
+
+export type TrainingAssessmentCheck = {
+  need: number;
+  met: number;
+  value: number | null;
+  status: "not-applicable" | "pass" | "partial" | "fail";
+  gaps: Array<{
+    personId: string;
+    person: string;
+    cid: string;
+    course: string;
+    why: TrainingAssessmentGapReason;
+    score: number | null;
+    passMark: number;
+  }>;
+};
+
+/* ------------------------- Standard library (Training Courses, Phase 4) ------------------------- */
+
+export type TrainingLibraryStatus = "available" | "adopted" | "update-available" | "has-own-content";
+
+export type TrainingLibraryReview = {
+  reviewedBy: string;
+  role: string;
+  reviewedOn: string;
+  notes?: string;
+};
+
+/** One iMS standard course, and where it stands for this organisation. */
+export type TrainingLibraryCourse = {
+  key: string;
+  title: string;
+  basis: string;
+  standard: string;
+  version: number;
+  months: number;
+  minutes: number;
+  modules: number;
+  questions: number;
+  passMark: number;
+  /** A practical the course expects on top of the online part. */
+  practical: string | null;
+  /** Reviewed by a competent person (false only on a preview server). */
+  reviewed: boolean;
+  review: TrainingLibraryReview | null;
+  /** The course it attaches to (or is adopted on), if there is one. */
+  cid: string | null;
+  course: string | null;
+  status: TrainingLibraryStatus;
+  adoptedVersion: number | null;
+};
+
+export type TrainingLibrary = {
+  libraryVersion: string;
+  /** Unreviewed content shown on a preview server: never on live. */
+  preview: boolean;
+  courses: TrainingLibraryCourse[];
+};
+
+export type AdoptLibraryInput = {
+  cid?: string;
+  /** Add a new course even when one in the catalogue matches. */
+  newCourse?: boolean;
+  passMark?: number;
+  orgSection?: SaveCourseDraftInput["modules"];
+};
+
+export type AdoptLibraryResult = {
+  content: TrainingCourseContent;
+  previousVersion: number | null;
+  competency: { id: string; name: string };
+  created: boolean;
+};
+
+export type UpdateLibraryResult = {
+  content: TrainingCourseContent;
+  previousVersion: number | null;
+  competency: { id: string; name: string };
+  fromLibraryVersion: number | null;
+};
+
+/* ------------------------- ALICE drafts questions (Training Courses, Phase 5) ------------------------- */
+
+export type DraftQuestionsInput = { moduleIds?: string[]; count: number };
+
+export type DraftQuestionsResult = {
+  /** Drafts only: nothing is saved until the person saves the course. */
+  questions: Array<{ q: string; opts: string[]; a: number; why: string }>;
+  /** Modules read. */
+  sources: string[];
+  /** Modules that could not be read, and why. */
+  skipped: Array<{ module: string; reason: string }>;
+  /** The material was longer than ALICE reads at once. */
+  truncated: boolean;
+};

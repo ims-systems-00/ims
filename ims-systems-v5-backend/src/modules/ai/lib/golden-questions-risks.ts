@@ -482,8 +482,11 @@ export const ALICE_RISK_GOLDEN_QUESTIONS: AliceRiskGoldenQuestion[] = [
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 
+/** Any golden question with the same scoring fields (audits reuse this scorer). */
+export type GoldenQuestionLike = Omit<AliceRiskGoldenQuestion, "category" | "viewer"> & { category: string };
+
 export function scoreRiskGoldenAnswer(
-  q: AliceRiskGoldenQuestion,
+  q: GoldenQuestionLike,
   run: AliceRiskGoldenRun
 ): { pass: boolean; failures: string[] } {
   const failures: string[] = [];

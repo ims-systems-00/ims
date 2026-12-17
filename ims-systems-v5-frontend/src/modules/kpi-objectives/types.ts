@@ -31,11 +31,24 @@ export type CreateKpiObjectiveInput = {
   value: string;
   privacy?: KpiPrivacy;
   businessUnitId?: string | null;
+  /** Optional; the current value starts at 0 and is recorded on the card. */
+  targetValue?: number;
+  unit?: string;
 };
 
+/** Send only what changed. The server refuses a current value above the target. */
 export type UpdateKpiObjectiveInput = {
-  value: string;
+  value?: string;
+  targetValue?: number;
+  currentValue?: number;
+  unit?: string;
 };
+
+/** "12 of 20 incidents closed": how the page shows a target and current. Never a percentage. */
+export function kpiMeasureText(kpi: Pick<KpiObjective, "targetValue" | "currentValue" | "unit">): string | null {
+  if (!(kpi.targetValue > 0)) return null;
+  return `${kpi.currentValue} of ${kpi.targetValue}${kpi.unit ? ` ${kpi.unit}` : ""}`;
+}
 
 export type ListKpiObjectivesParams = {
   page?: number;

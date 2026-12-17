@@ -1,0 +1,53 @@
+{
+  "_note": "Sample bid for Blue Manufacturing Ltd, a fictional company. Not a real tender response.",
+  "now": "2026-12-06T09:00:00Z",
+  "tender": {
+    "id": "st-lifting-2027", "title": "Lifting equipment maintenance 2027–2030", "buyer": "Severn Trent Water", "deadline": "2026-12-13", "contractStart": "2027-04-01", "value": 420000, "status": "review",
+    "sections": { "1": "Selection questions", "2": "Technical and quality", "3": "Social value", "4": "Environment", "5": "Commercial" },
+    "matrix": [
+      { "ref": "1.1", "text": "Confirm you hold ISO 9001 certification from a UKAS-accredited body.", "type": "pass_fail" },
+      { "ref": "1.2", "text": "Confirm public liability insurance of at least £10m and employers' liability of at least £10m.", "type": "pass_fail" },
+      { "ref": "1.3", "text": "Confirm you hold a current Cyber Essentials certificate.", "type": "pass_fail" },
+      { "ref": "1.4", "text": "Provide your modern slavery statement.", "type": "pass_fail" },
+      { "ref": "2.1", "text": "Describe how you will plan and deliver LOLER thorough examinations across our sites.", "type": "scored", "weight": 20, "limit": { "kind": "words", "n": 600 } },
+      { "ref": "2.2", "text": "Describe the competence of the people who will deliver the contract.", "type": "scored", "weight": 15, "limit": { "kind": "words", "n": 400 } },
+      { "ref": "2.3", "text": "Describe how you manage health and safety.", "type": "scored", "weight": 15, "limit": { "kind": "words", "n": 800 } },
+      { "ref": "2.4", "text": "Provide your mobilisation plan.", "type": "scored", "weight": 10, "limit": { "kind": "words", "n": 500 } },
+      { "ref": "3.1", "text": "Describe the social value you will deliver through this contract.", "type": "scored", "weight": 10, "limit": { "kind": "words", "n": 500 } },
+      { "ref": "4.1", "text": "Provide your carbon reduction plan (PPN 06/21).", "type": "pass_fail" },
+      { "ref": "5.1", "text": "Complete the pricing schedule.", "type": "price" }
+    ],
+    "answers": {
+      "1.1": { "text": "Yes. We are certified to ISO 9001:2015 by BSI (certificate 41872), valid to 14 March 2028 [1].", "sources": ["cert-9001"], "status": "draft", "engine": "alice" },
+      "1.2": { "text": "Yes. We hold public liability insurance of £10m [1] and employers' liability insurance of £10m [2], both with Aviva and valid to 30 June 2027.", "sources": ["ins-pl", "ins-el"], "status": "draft", "engine": "alice" },
+      "1.3": { "text": "Yes. We hold Cyber Essentials certification [1].", "sources": ["trust:ce"], "status": "draft", "engine": "alice" },
+      "1.4": { "text": "Our Modern Slavery Statement is approved by the board and published on our website [1].", "sources": ["pol-ms"], "status": "draft", "engine": "alice" },
+      "2.1": { "text": "We plan every thorough examination from our live LOLER register, so nothing is missed between sites [1]. All 42 items of lifting equipment are on the register with examinations in date: 6-monthly for accessories and equipment lifting people, 12-monthly for everything else [1]. Examinations are carried out by an independent competent person, and every defect is tracked to close in iMS OS [1]. Our engineers hold current lifting-equipment competence [2], and the schedule for your sites will be loaded into the same register at mobilisation, giving you a live view of status at any time.", "sources": ["inv-loler", "trn"], "status": "draft", "engine": "alice" },
+      "2.2": { "text": "The contract will be delivered by our lifting team. 6 engineers hold current lifting-equipment competence, and 96% of our 64 staff hold every competency their role requires [1]. Competence is tracked in our Org Matrix, so expiring tickets are booked for renewal before they lapse [1].", "sources": ["trn"], "status": "draft", "engine": "alice" },
+      "2.3": { "text": "Health and safety is managed through a certified system that is checked live in iMS OS. Our occupational health and safety management system is certified to ISO 45001:2018 [1]. Our Health and Safety Policy (POL-01, version 9) is signed by the Managing Director and briefed to every new starter on day one [2]. We have had no RIDDOR-reportable incidents in the last 3 years [3]. All 34 risks on our register are reviewed in date, and every site task has a current risk assessment and method statement [4].", "sources": ["cert-45001", "pol-hs", "inc", "rsk"], "status": "draft", "engine": "alice" },
+      "2.4": { "text": "We will mobilise within four weeks of award, starting on [confirm mobilisation date]. In week one we load your asset list into our inspection register; in weeks two to four we complete site inductions and the first examinations.", "sources": [], "status": "draft", "engine": "alice" },
+      "3.1": { "text": "We will recruit two apprentices from the Severn Trent region and spend at least 20% of subcontracted value with local SMEs, reporting progress quarterly [1].", "sources": ["lib-sv"], "status": "draft", "engine": "library" },
+      "4.1": { "text": "", "sources": [], "status": "draft", "gap": "No carbon reduction plan on file. Create one in CarbonOS or upload it to the Trust Centre" }
+    }
+  },
+  "records": [
+    { "id": "cert-9001", "kind": "certificate", "source": "certificates", "module": "Documents", "label": "ISO 9001:2015 certificate", "issuer": "BSI", "validTo": "2028-03-14", "verified": true, "verifiedBy": "BSI certificate register", "hash": "a1", "statement": "Certified to ISO 9001:2015 by BSI (certificate 41872), valid to 14 March 2028." },
+    { "id": "ins-pl", "kind": "insurance", "source": "trust", "module": "Trust Centre", "label": "Public liability insurance £10m", "issuer": "Aviva", "amount": 10000000, "validTo": "2027-06-30", "verified": true, "verifiedBy": "Broker confirmation", "hash": "i2", "statement": "Public liability insurance with Aviva, £10m cover, valid to 30 June 2027." },
+    { "id": "ins-el", "kind": "insurance", "source": "trust", "module": "Trust Centre", "label": "Employers' liability insurance £10m", "issuer": "Aviva", "amount": 10000000, "validTo": "2027-06-30", "verified": true, "verifiedBy": "Broker confirmation", "hash": "i1", "statement": "Employers' liability insurance with Aviva, £10m cover, valid to 30 June 2027." },
+    { "id": "trust:ce", "kind": "certificate", "source": "trust", "module": "Trust Centre", "label": "Cyber Essentials certificate", "issuer": "IASME", "validTo": "2026-11-20", "verified": true, "hash": "c1", "statement": "Cyber Essentials certificate, IASME." },
+    { "id": "pol-ms", "kind": "policy", "source": "policies", "module": "Documents", "label": "Modern Slavery Statement 2026", "status": "Approved", "reviewDate": "2027-10-01", "verified": true, "hash": "p5", "statement": "Our Modern Slavery Statement is published on our website and approved by the board." },
+    { "id": "inv-loler", "kind": "register", "source": "inventory", "module": "Inventory", "label": "LOLER inspection register · 42 records", "reviewDate": "2027-01-31", "verified": true, "hash": "l1", "statement": "All 42 items of lifting equipment are on the LOLER register with thorough examinations in date: 6-monthly for accessories and equipment lifting people, 12-monthly for other equipment. Examinations are by an independent competent person; defects are tracked to close." },
+    { "id": "trn", "kind": "metric", "source": "training", "module": "Training (Org Matrix)", "label": "Org Matrix · 6 lifting engineers in date", "verified": true, "hash": "t1", "statement": "6 engineers hold current lifting-equipment competence. Our Org Matrix maps all 64 employees to 41 roles; 96% hold every competency their role requires, and expiring tickets are booked for renewal." },
+    { "id": "cert-45001", "kind": "certificate", "source": "certificates", "module": "Documents", "label": "ISO 45001:2018 certificate", "issuer": "BSI", "validTo": "2027-02-14", "verified": true, "hash": "a3", "statement": "Our occupational health and safety management system is certified to ISO 45001:2018." },
+    { "id": "pol-hs", "kind": "policy", "source": "policies", "module": "Documents", "label": "Health & Safety Policy POL-01 v9", "status": "Approved", "reviewDate": "2027-02-01", "version": "9", "verified": true, "hash": "p2", "statement": "Our Health and Safety Policy (POL-01, version 9) is signed by the Managing Director and briefed to every new starter on day one." },
+    { "id": "inc", "kind": "metric", "source": "incidents", "module": "Incidents", "label": "Incidents · 0 RIDDOR in 3 years", "verified": true, "hash": "n1", "statement": "We have had no RIDDOR-reportable incidents in the last 3 years." },
+    { "id": "rsk", "kind": "metric", "source": "risks", "module": "Risk Register", "label": "Risk register · 34 risks in date", "verified": true, "hash": "r1", "statement": "All 34 risks on our register are reviewed in date, and every site task has a current risk assessment and method statement." },
+    { "id": "lib-sv", "kind": "answer", "source": "library", "module": "Tender library", "label": "Approved answer: social value (scored 9/10 at WMCA)", "verified": true, "hash": "s1", "statement": "We will recruit two apprentices from the region and spend at least 20% of subcontracted value with local SMEs, reporting progress quarterly." }
+  ],
+  "contracts": [
+    { "id": "c-bcc", "buyer": "Birmingham City Council", "title": "Plant maintenance framework", "how": "framework", "source": "tender", "start": "2025-10-01", "end": "2028-09-30", "wonOn": "2026-08-14", "annualValue": 420000, "totalValue": 1260000, "requires": ["iso9001", "iso45001", "employersLiability"] },
+    { "id": "c-wm", "buyer": "West Midlands Combined Authority", "title": "Depot equipment servicing", "how": "tender", "source": "tender", "start": "2026-01-01", "end": "2028-12-31", "wonOn": "2026-03-02", "annualValue": 380000, "totalValue": 1140000, "requires": ["iso9001", "ssip", "cyberEssentials"] },
+    { "id": "c-nhs", "buyer": "Royal Midlands NHS Trust", "title": "Estates engineering support", "how": "tender", "source": "tender", "start": "2026-06-01", "end": "2029-05-31", "wonOn": "2026-05-06", "annualValue": 410000, "totalValue": 1230000, "requires": ["iso9001", "iso14001", "carbonReductionPlan"] },
+    { "id": "c-ha", "buyer": "Greenway Housing", "title": "Planned maintenance", "how": "direct", "source": "manual", "start": "2025-04-01", "end": "2027-11-30", "wonOn": "2025-02-20", "annualValue": 520000, "totalValue": 1395000, "requires": ["iso9001", "publicLiability"], "otherRequirements": ["DBS checks for site staff"] }
+  ]
+}

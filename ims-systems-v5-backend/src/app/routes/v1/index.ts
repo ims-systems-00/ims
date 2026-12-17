@@ -115,6 +115,7 @@ import {
   createGrowthTenderAdapter,
 } from "../../../modules/growth";
 import { createAslSupplierRepository } from "../../../modules/supplier/repositories/asl-supplier.repository";
+import { isApprovedCalibrationLab } from "../../../modules/supplier/lib/calibration-labs";
 import {
   createAuditModule,
   createAuditNotificationAdapter,
@@ -262,6 +263,7 @@ import {
   createAliceRegisters,
   createAliceKnowledge,
   createKnowledgeFileReader,
+  extractDocumentText,
   createHashingEmbedder,
   createOpenAiEmbedder,
   createOpenAiGptAdapter,
@@ -747,17 +749,7 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
         });
         const today = new Date().toISOString().slice(0, 10);
         return page.items
-          .filter((s) => {
-            if (s.cat !== "Calibration / test") return false;
-            if (s.status !== "Approved" && s.status !== "Conditional") {
-              return false;
-            }
-            return s.docs.some((d) => {
-              if (d.type !== "UKAS schedule") return false;
-              if (!d.exp) return true;
-              return d.exp >= today;
-            });
-          })
+          .filter((s) => isApprovedCalibrationLab(s, today))
           .map((s) => ({ id: s.id, name: s.name }));
       },
     }),
@@ -859,31 +851,59 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
   router.use("/assets", assets.router);
   router.use("/inventory", inventory.router);
 
+  /** The organisation's private bucket for training uploads (same rule as uploads). */
+  const trainingBucket = (organizationId: string) => {
+    if (config?.NODE_ENV === "production" && config.AWS_BUCKET_SUFFIX) {
+      return `${organizationId}${config.AWS_BUCKET_SUFFIX}`;
+    }
+    if (config?.AWS_PRIVATE_BUCKET?.trim()) {
+      return config.AWS_PRIVATE_BUCKET.trim();
+    }
+    if (config?.AWS_BUCKET_SUFFIX) {
+      return `${organizationId}${config.AWS_BUCKET_SUFFIX}`;
+    }
+    return `ims-v5-${organizationId}`;
+  };
+  const trainingFileReader = objectStorage ? createKnowledgeFileReader(objectStorage, config) : null;
   const training = createTrainingModule({
     activity,
+    // ALICE drafts course questions (Phase 5). aiGpt is created further down;
+    // these run per request, after it exists.
+    ai: {
+      generate: ({ system, prompt }) =>
+        aiGpt.generateText({
+          prompt,
+          systemInstructions: [{ role: "system", content: system }],
+          conversation: [],
+          maxTokens: 2_500,
+        }),
+      readFileText: async ({ organizationId, bucket, key, fileName }) => {
+        if (!trainingFileReader) return { ok: false, reason: "File storage is not configured." };
+        const own = trainingBucket(organizationId);
+        if (bucket && bucket !== own) {
+          return { ok: false, reason: "This file is not in your organisation's storage." };
+        }
+        try {
+          const buffer = await trainingFileReader.read({ organizationId, bucket: own, key, fileName });
+          const res = await extractDocumentText(fileName, buffer);
+          if (res.status !== "ok") return { ok: false, reason: res.reason };
+          return { ok: true, text: res.blocks.map((b) => b.text).join("\n") };
+        } catch {
+          return { ok: false, reason: "The file could not be read." };
+        }
+      },
+    },
     authorizer: security.authorizer,
     clientUrl: clientAppUrl,
     documents: documentLibraryPort,
+    libraryPreview: Boolean(config?.TRAINING_LIBRARY_PREVIEW) && config?.NODE_ENV !== "production",
     tokenSecret:
       config?.TRAINING_TOKEN_SECRET?.trim() ||
       config?.ONLYOFFICE_JWT_SECRET?.trim() ||
       "dev-training-token-secret",
     email: email ? createTrainingEmailAdapter(email) : undefined,
     files: objectStorage
-      ? createTrainingFilesAdapter(objectStorage, {
-          resolveBucket: (organizationId) => {
-            if (config?.NODE_ENV === "production" && config.AWS_BUCKET_SUFFIX) {
-              return `${organizationId}${config.AWS_BUCKET_SUFFIX}`;
-            }
-            if (config?.AWS_PRIVATE_BUCKET?.trim()) {
-              return config.AWS_PRIVATE_BUCKET.trim();
-            }
-            if (config?.AWS_BUCKET_SUFFIX) {
-              return `${organizationId}${config.AWS_BUCKET_SUFFIX}`;
-            }
-            return `ims-v5-${organizationId}`;
-          },
-        })
+      ? createTrainingFilesAdapter(objectStorage, { resolveBucket: trainingBucket })
       : undefined,
     org: createTrainingOrgAdapter({
       getName: async (organizationId) => {
@@ -944,6 +964,8 @@ export function createV1Router(deps: V1RouterDeps): CreatedV1Router {
     },
     logger:
       logger ?? createLogger({ level: "silent", name: "training-chase" }),
+    autoAssign: (organizationId) =>
+      training.assignmentService.runDailyAutoAssign(organizationId),
   });
   router.use("/training", training.router);
   router.use("/business-premises", businessPremises.router);

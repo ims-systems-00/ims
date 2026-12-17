@@ -15,7 +15,7 @@ import { getIncidentModel } from "../../incidents/repositories/incident.model";
 import { getOfiModel } from "../../ofi/repositories/ofi.model";
 import { createOrganisationMembershipRepository } from "../../organisation/repositories/organisation-membership.repository";
 import { getRiskModel } from "../../risks/repositories/risk.model";
-import { getSupplierModel } from "../../suppliers/repositories/supplier.model";
+import { getAslSupplierModel } from "../../supplier/repositories/asl-supplier.model";
 import { getTaskModel } from "../../tasks/repositories/task.model";
 import { getUserModel } from "../../users/repositories/user.model";
 import {
@@ -55,7 +55,8 @@ export function createGlobalSearchService(deps: {
       risks: getRiskModel() as unknown as Counter,
       incidents: getIncidentModel() as unknown as Counter,
       audits: getAuditModel() as unknown as Counter,
-      suppliers: getSupplierModel() as unknown as Counter,
+      // The Approved Supplier List (what /suppliers shows), not the legacy SUP- register.
+      suppliers: getAslSupplierModel() as unknown as Counter,
       documents: getDocumentTreeModel() as unknown as Counter,
       ofi: getOfiModel() as unknown as Counter,
       compliance: getControlStatusModel() as unknown as Counter,
@@ -166,16 +167,25 @@ export function createGlobalSearchService(deps: {
             route: `/audits/${auditType}?audit=${encodeURIComponent(id)}`,
           };
         }),
-        run("supplier", "suppliers", m.suppliers!, { $or: [{ name: pattern }, { reference: pattern }] }, (d) => {
-          const id = String(d._id);
-          return {
-            type: "Supplier",
-            id,
-            title: String(d.name ?? "Supplier"),
-            subtitle: (d.reference as string) ?? null,
-            route: `/suppliers?supplier=${encodeURIComponent(id)}`,
-          };
-        }),
+        // The ASL has no business units: everyone who can read suppliers sees
+        // the whole list, as on the hub, so no unit scope applies.
+        run(
+          "supplier",
+          "suppliers",
+          m.suppliers!,
+          { $or: [{ name: pattern }, { reference: pattern }] },
+          (d) => {
+            const id = String(d._id);
+            return {
+              type: "Supplier",
+              id,
+              title: String(d.name ?? "Supplier"),
+              subtitle: (d.reference as string) ?? null,
+              route: `/suppliers?supplier=${encodeURIComponent(id)}`,
+            };
+          },
+          false,
+        ),
         run("document", "document-management", m.documents!, { name: pattern }, (d) => {
           const id = String(d._id);
           const repositoryId = d.repositoryId ? String(d.repositoryId) : null;

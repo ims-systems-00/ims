@@ -436,6 +436,21 @@ export const CLAUSE_RULES: ClauseRule[] = [
           detail: `${missing[0]!.personName} has untrained required competencies`,
         };
       }
+      // Training Courses: in-date records for courses with a scored assessment
+      // that carry no score, or one below the pass mark. Only when fewer than
+      // 95% are passed with a score (the check's own pass line).
+      const a = t.assessments;
+      if (a && a.unscored && a.value < 95) {
+        const ex = a.examples[0];
+        return {
+          status: "risk",
+          detail: `${a.met} of ${a.need} mandatory assessments passed with a score${
+            ex
+              ? ` (${ex.personName}: ${ex.competencyName}, ${ex.why === "no-score" ? "no score on record" : "below the pass mark"})`
+              : ""
+          }`,
+        };
+      }
       return { status: "sus", detail: "Everyone competent for their role" };
     },
   },

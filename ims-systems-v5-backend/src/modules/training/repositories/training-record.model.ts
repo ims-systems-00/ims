@@ -20,6 +20,11 @@ const trainingRecordSchema = new Schema(
     acknowledged: { type: Boolean, default: false },
     note: { type: String, default: "" },
     toVerify: { type: Boolean, default: false },
+    /** Training Courses: a scored assessment's result. */
+    score: { type: Number, default: null },
+    passMark: { type: Number, default: null },
+    attemptId: { type: String, default: null },
+    contentVersion: { type: Number, default: null },
     t: { type: String, required: true },
   },
   { timestamps: true, collection: "training_records" }

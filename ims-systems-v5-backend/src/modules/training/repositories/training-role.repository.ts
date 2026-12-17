@@ -123,3 +123,6 @@ export function createTrainingRoleRepository() {
     },
   };
 }
+
+/** The document mapper, for read-only callers that build their own filter (ALICE). */
+export const toTrainingRole = toDomain;

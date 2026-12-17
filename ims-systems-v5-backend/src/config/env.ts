@@ -465,6 +465,12 @@ const envSchema = z
     /** HS256 secret for Training self-service / RSVP JWTs. */
     TRAINING_TOKEN_SECRET: z.string().default(""),
     /**
+     * Training Courses: also offer iMS standard library courses that are not
+     * yet signed off by a competent person, so the reviewer can see them in a
+     * staging app. Ignored when NODE_ENV=production.
+     */
+    TRAINING_LIBRARY_PREVIEW: booleanFromEnv.default(false),
+    /**
      * API base URL reachable by the Document Server for editor callbacks
      * (no trailing slash), e.g. http://host.docker.internal:3001/api/v1
      */

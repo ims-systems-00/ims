@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
+  TRAINING_ASSIGNMENT_STATUSES,
   TRAINING_EVIDENCE_TYPES,
+  TRAINING_MODULE_TYPES,
   TRAINING_PERSON_STATUSES,
   TRAINING_RESULTS,
   TRAINING_RSVP_STATUSES,
@@ -187,6 +189,8 @@ export const updateSettingsBodySchema = z.object({
   inviteSubject: z.string().trim().max(500).optional(),
   inviteBody: z.string().trim().max(10000).optional(),
   organiserEmail: z.string().trim().email().optional().or(z.literal("")),
+  autoAssign: z.boolean().optional(),
+  missingDueDays: z.number().int().min(1).max(365).optional(),
 });
 
 export const competentQuerySchema = z.object({
@@ -229,3 +233,103 @@ export const prepareUploadBodySchema = z.object({
 });
 
 export { TRAINING_SESSION_STATUSES };
+
+/* ------------------------- Course content (Training Courses) ------------------------- */
+// Shape and size only: a draft may be unfinished. What a course needs before it
+// can be published is checked by validateContent (lib/course-rules.ts).
+
+const courseModuleSchema = z.object({
+  id: z.string().trim().max(40).optional(),
+  type: z.enum(TRAINING_MODULE_TYPES),
+  title: z.string().max(200),
+  body: z.string().max(20_000).optional(),
+  url: z.string().trim().max(2000).optional(),
+  fileId: z.string().trim().max(1000).nullable().optional(),
+  fileName: z.string().trim().max(300).optional(),
+  items: z.array(z.string().max(300)).max(30).optional(),
+  minutes: z.number().int().min(0).max(600).optional(),
+});
+
+const courseQuestionSchema = z.object({
+  id: z.string().trim().max(40).optional(),
+  q: z.string().max(1000),
+  opts: z.array(z.string().max(300)).max(8),
+  a: z.number().int().min(-1).max(7),
+  why: z.string().max(2000).optional(),
+});
+
+/** Training Courses, Phase 4: adopt an iMS standard library course. */
+export const libraryKeyParamSchema = z.object({
+  key: z.string().trim().regex(/^[a-z0-9-]{1,60}$/),
+});
+
+/** ALICE drafts questions from the course's saved modules (all, or the ones chosen). */
+export const draftQuestionsBodySchema = z.object({
+  moduleIds: z.array(z.string().trim().min(1).max(80)).max(30).optional(),
+  count: z.number().int().min(1).max(10).default(5),
+});
+
+export const adoptLibraryBodySchema = z.object({
+  cid: objectIdSchema.optional(),
+  /** Add a new course even when one in the catalogue matches. */
+  newCourse: z.boolean().optional(),
+  passMark: z.number().int().min(1).max(100).optional(),
+  orgSection: z.array(courseModuleSchema).max(20).default([]),
+});
+
+export const saveCourseDraftBodySchema = z.object({
+  title: z.string().max(200).optional(),
+  basis: z.string().max(500).optional(),
+  modules: z.array(courseModuleSchema).max(30),
+  assessment: z
+    .object({
+      passMark: z.number().int().min(1).max(100),
+      attempts: z.number().int().min(1).max(10),
+      shuffle: z.boolean().optional().default(true),
+      timeLimitMin: z.number().int().min(0).max(240).optional().default(0),
+      questions: z.array(courseQuestionSchema).max(50),
+    })
+    .nullable(),
+});
+
+/* ------------------------- Assignments & attempts (Training Courses) ------------------------- */
+
+export const listAssignmentsQuerySchema = z.object({
+  status: z.enum(TRAINING_ASSIGNMENT_STATUSES).optional(),
+  cid: objectIdSchema.optional(),
+  personId: objectIdSchema.optional(),
+});
+
+export const assignBodySchema = z.object({
+  personIds: z.array(objectIdSchema).min(1).max(500),
+  cid: objectIdSchema,
+  due: isoDateSchema.optional(),
+  sessionId: objectIdSchema.nullable().optional(),
+});
+
+export const updateAssignmentBodySchema = z.object({
+  due: isoDateSchema.optional(),
+  cancel: z.boolean().optional(),
+  grantAttempt: z.boolean().optional(),
+  note: z.string().trim().max(1000).optional(),
+});
+
+export const startAttemptBodySchema = z.object({ assignmentId: objectIdSchema });
+
+export const submitAttemptBodySchema = z.object({
+  answers: z.record(z.string().max(40), z.number().int().min(0).max(7).nullable()).default({}),
+});
+
+export const assignmentModuleParamSchema = z.object({
+  id: objectIdSchema,
+  moduleId: z.string().trim().min(1).max(40),
+});
+
+export const tokenIdParamSchema = z.object({
+  token: z.string().trim().min(1).max(2000),
+  id: objectIdSchema,
+});
+
+export const tokenAssignmentModuleParamSchema = tokenIdParamSchema.extend({
+  moduleId: z.string().trim().min(1).max(40),
+});

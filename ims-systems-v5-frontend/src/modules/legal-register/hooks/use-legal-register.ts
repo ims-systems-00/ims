@@ -7,9 +7,10 @@ import {
   markLegalRegisterReviewed,
   removeLegalDuty,
   removeLegalEvidence,
+  updateLegalDuty,
   updateLegalRegisterSettings,
 } from "../api/legal-register";
-import type { CreateLegalDutyInput } from "../types";
+import type { CreateLegalDutyInput, UpdateLegalDutyInput } from "../types";
 
 export const legalRegisterKeys = { all: ["legal-register"] as const };
 
@@ -31,6 +32,10 @@ export function useLegalRegisterMutations() {
   return {
     createDuty: useMutation({
       mutationFn: (body: CreateLegalDutyInput) => createLegalDuty(body),
+      onSuccess: invalidate,
+    }),
+    updateDuty: useMutation({
+      mutationFn: (input: { id: string; body: UpdateLegalDutyInput }) => updateLegalDuty(input.id, input.body),
       onSuccess: invalidate,
     }),
     addCommon: useMutation({ mutationFn: addCommonLegalDuties, onSuccess: invalidate }),

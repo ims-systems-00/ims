@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/shared/layout";
@@ -10,6 +10,7 @@ import {
   useSecurityCapabilitiesQuery,
 } from "@/modules/security/hooks/use-security-capabilities";
 import { cn } from "@/shared/lib/utils";
+import { useInventoryAssetQuery } from "../hooks/use-inventory";
 import {
   downloadModelJson,
   downloadRegisterCsv,
@@ -51,6 +52,10 @@ export function InventoryHubPage() {
   const sheetTab = searchParams.get("tab") || "details";
   // The check the link is about (L3): the form opens on it, not the first type.
   const sheetCheck = searchParams.get("check");
+  // ALICE's asset edit drafts open the form directly (edit=1).
+  const editParam = searchParams.get("edit") === "1";
+  const stockFocus = searchParams.get("stock");
+  const itemParam = searchParams.get("item");
   const [editMode, setEditMode] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -65,7 +70,7 @@ export function InventoryHubPage() {
   const sheetOpen = createOpen || Boolean(assetId);
   const sheetMode: InventoryAssetSheetMode = createOpen
     ? "create"
-    : editMode
+    : editMode || (editParam && Boolean(assetId))
       ? "edit"
       : "view";
 
@@ -80,6 +85,7 @@ export function InventoryHubPage() {
     params.delete("asset");
     params.delete("tab");
     params.delete("check");
+    params.delete("edit");
     setEditMode(false);
     setSearchParams(params);
   }
@@ -92,6 +98,7 @@ export function InventoryHubPage() {
     params.delete("asset");
     params.delete("tab");
     params.delete("check");
+    params.delete("edit");
     setSearchParams(params);
   }
 
@@ -103,6 +110,7 @@ export function InventoryHubPage() {
     params.set("tab", tab);
     if (check) params.set("check", check);
     else params.delete("check");
+    params.delete("edit");
     setSearchParams(params);
   }
 
@@ -113,8 +121,34 @@ export function InventoryHubPage() {
     params.delete("asset");
     params.delete("tab");
     params.delete("check");
+    params.delete("edit");
     setSearchParams(params);
   }
+
+  function setSheetMode(mode: InventoryAssetSheetMode) {
+    setEditMode(mode === "edit");
+    if (mode !== "edit" && editParam) {
+      const params = new URLSearchParams(paramsBase);
+      params.delete("edit");
+      setSearchParams(params, { replace: true });
+    }
+  }
+
+  // A task's source link (`item=<id>`) may be an asset or a stock item: both use
+  // the source type "inventory". Open whichever it is.
+  const itemQuery = useInventoryAssetQuery(itemParam ?? undefined);
+  useEffect(() => {
+    if (!itemParam || itemQuery.isLoading) return;
+    const params = new URLSearchParams(paramsBase);
+    params.delete("item");
+    if (itemQuery.data) {
+      params.set("asset", itemParam);
+    } else {
+      params.set("view", "stock");
+      params.set("stock", itemParam);
+    }
+    setSearchParams(params, { replace: true });
+  }, [itemParam, itemQuery.isLoading, itemQuery.data, paramsBase, setSearchParams]);
 
   async function handleExport(
     fn: () => Promise<void>,
@@ -226,7 +260,7 @@ export function InventoryHubPage() {
         <InventoryLabelsPanel onOpenAsset={(id) => openAsset(id)} />
       ) : null}
       {view === "stock" ? (
-        <InventoryStockPanel canCreate={canCreate} />
+        <InventoryStockPanel canCreate={canCreate} focusId={stockFocus} />
       ) : null}
       {view === "disposals" ? (
         <InventoryDisposalsPanel
@@ -248,7 +282,7 @@ export function InventoryHubPage() {
         onOpenChange={(next) => {
           if (!next) closeSheet();
         }}
-        onModeChange={(mode) => setEditMode(mode === "edit")}
+        onModeChange={setSheetMode}
         canCreate={canCreate}
       />
     </div>

@@ -34,6 +34,8 @@ function toDomain(doc: TrainingSettingsDocument): TrainingSettings {
     inviteSubject: doc.inviteSubject ?? DEFAULT_SETTINGS.inviteSubject,
     inviteBody: doc.inviteBody ?? DEFAULT_SETTINGS.inviteBody,
     organiserEmail: doc.organiserEmail ?? DEFAULT_SETTINGS.organiserEmail,
+    autoAssign: Boolean(doc.autoAssign),
+    missingDueDays: doc.missingDueDays ?? 30,
     log: (doc.log ?? []).map((e) => ({
       t: e.t,
       by: e.by,
@@ -106,6 +108,8 @@ export function createTrainingSettingsRepository() {
             inviteSubject: input.inviteSubject ?? current.inviteSubject,
             inviteBody: input.inviteBody ?? current.inviteBody,
             organiserEmail: input.organiserEmail ?? current.organiserEmail,
+            autoAssign: input.autoAssign ?? current.autoAssign,
+            missingDueDays: input.missingDueDays ?? current.missingDueDays,
             updatedBy: actorId,
             updatedOn: now,
           },
@@ -143,3 +147,6 @@ export function createTrainingSettingsRepository() {
     },
   };
 }
+
+/** The document mapper, for read-only callers that build their own filter (ALICE). */
+export const toTrainingSettings = toDomain;

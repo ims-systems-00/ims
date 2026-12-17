@@ -47,6 +47,7 @@ function UnitCell({ unitId }: { unitId?: string }) {
  * URL sheet state:
  * - `?create=1` → raise sheet
  * - `?ofi=<id>` → view (edit is in-sheet local mode)
+ * - `?ofi=<id>&edit=1` → edit (from an ALICE draft)
  */
 export function OfisListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -68,6 +69,15 @@ export function OfisListPage() {
     }, 300);
     return () => window.clearTimeout(handle);
   }, [searchInput]);
+
+  // `?ofi=<id>&edit=1` (from an ALICE draft) opens straight into the edit form.
+  useEffect(() => {
+    if (searchParams.get("edit") !== "1" || !searchParams.get("ofi")) return;
+    setEditMode(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete("edit");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const createOpen = searchParams.get("create") === "1";
   const ofiId = searchParams.get("ofi");

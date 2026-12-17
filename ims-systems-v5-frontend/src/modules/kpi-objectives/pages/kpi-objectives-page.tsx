@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Loader2, Target } from "lucide-react";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { EmptyState } from "@/shared/components/empty-state";
@@ -6,6 +7,8 @@ import { PageHeader } from "@/shared/layout";
 import { cn } from "@/shared/lib/utils";
 import { isApiClientError } from "@/shared/lib/http/errors";
 import { notify } from "@/shared/lib/toast";
+import { useSheetAction } from "@/shared/hooks/use-sheet-action";
+import { useAliceDraftStore, useKpiDraft } from "@/modules/ai";
 import { useSessionSubjectId } from "@/security";
 import { useFunctionalUnitsQuery } from "@/modules/functional-units/hooks/use-functional-units";
 import { KpiCard } from "../components/kpi-card";
@@ -16,11 +19,20 @@ import {
   useKpiObjectivesQuery,
   useUpdateKpiObjectiveMutation,
 } from "../hooks/use-kpi-objectives";
-import type { CreateKpiObjectiveInput, KpiObjective } from "../types";
+import {
+  kpiMeasureText,
+  type CreateKpiObjectiveInput,
+  type KpiObjective,
+  type UpdateKpiObjectiveInput,
+} from "../types";
 
 type TabId = "organisation" | "business-units" | "add";
 
 type PendingDelete = { id: string; label: string };
+
+/** Flags read once, then dropped from the URL (`objective` stays: it is the link to the card). */
+const ONE_SHOT = ["add", "edit"] as const;
+const objectiveHref = (id: string) => `/kpi-objectives?objective=${encodeURIComponent(id)}`;
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: "organisation", label: "Organisation" },
@@ -31,10 +43,25 @@ const TABS: Array<{ id: TabId; label: string }> = [
 /**
  * Reviews → KPI/Objectives.
  * Spec: docs/module-specifications/kpi-objective.md
+ *
+ * URL: `?add=1` opens Add KPI; `?objective=<id>` shows that objective's
+ * tab and rings its card; `&edit=1` opens its edit form. ALICE drafts land
+ * in these same forms; nothing is saved until the user presses Add KPI or
+ * Update.
  */
 export function KpiObjectivesPage() {
   const subjectId = useSessionSubjectId() ?? "";
-  const [tab, setTab] = useState<TabId>("organisation");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusId = searchParams.get("objective");
+  const createDraft = useKpiDraft(["create_kpi_objective"]);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+  const action = useSheetAction();
+  const [tab, setTab] = useState<TabId>(() =>
+    searchParams.get("add") === "1" || createDraft ? "add" : "organisation"
+  );
+  const [editId, setEditId] = useState<string | null>(() =>
+    searchParams.get("edit") === "1" ? focusId : null
+  );
   const [selectedUnitId, setSelectedUnitId] = useState("");
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(
     null
@@ -51,6 +78,35 @@ export function KpiObjectivesPage() {
   const createMutation = useCreateKpiObjectiveMutation();
   const updateMutation = useUpdateKpiObjectiveMutation();
   const deleteMutation = useDeleteKpiObjectiveMutation();
+
+  // Drop the one-shot flags once read, so a refresh does not reopen a form.
+  useEffect(() => {
+    if (!ONE_SHOT.some((k) => searchParams.has(k))) return;
+    if (searchParams.get("add") === "1") setTab("add");
+    if (searchParams.get("edit") === "1") setEditId(searchParams.get("objective"));
+    const next = new URLSearchParams(searchParams);
+    ONE_SHOT.forEach((k) => next.delete(k));
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  // An add draft opened while the page is already showing.
+  useEffect(() => {
+    if (createDraft) setTab("add");
+  }, [createDraft?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A linked objective: show the tab it lives on.
+  const focused = useMemo(
+    () => (focusId ? (listQuery.data?.items ?? []).find((k) => k.id === focusId) : undefined),
+    [focusId, listQuery.data]
+  );
+  useEffect(() => {
+    if (!focused) return;
+    if (focused.privacy === "Organisational") setTab("organisation");
+    else {
+      setTab("business-units");
+      setSelectedUnitId("");
+    }
+  }, [focused?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const unitNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -78,33 +134,51 @@ export function KpiObjectivesPage() {
     [listQuery.data, selectedUnitId]
   );
 
-  async function handleCreate(values: CreateKpiObjectiveInput) {
-    try {
-      await createMutation.mutateAsync(values);
-      notify.success("KPI/Objective added");
-      setTab(
-        values.privacy === "Business unit" ? "business-units" : "organisation"
-      );
-      if (values.privacy === "Business unit" && values.businessUnitId) {
-        setSelectedUnitId(values.businessUnitId);
-      }
-    } catch (error) {
-      notify.fromError(error, "Unable to add KPI/Objective");
-      throw error;
+  async function handleCreate(values: CreateKpiObjectiveInput): Promise<boolean> {
+    const unitName = values.businessUnitId ? unitNameById.get(values.businessUnitId) : undefined;
+    const result = await action.run("kpi.create", {
+      save: () => createMutation.mutateAsync(values),
+      record: { unitName },
+      fromSaved: (saved: KpiObjective) => ({
+        ref: saved.reference,
+        target: saved.targetValue > 0 ? `${saved.targetValue}${saved.unit ? ` ${saved.unit}` : ""}` : undefined,
+      }),
+      subtitle: (saved: KpiObjective) => saved.value.slice(0, 120),
+      errorMessage: "Unable to add KPI/Objective",
+      stay: true,
+    });
+    if (result.status !== "saved") return false;
+    if (createDraft) {
+      markDraftSaved(createDraft.key, { reference: result.saved.reference, href: objectiveHref(result.saved.id) });
     }
+    setTab(
+      values.privacy === "Business unit" ? "business-units" : "organisation"
+    );
+    if (values.privacy === "Business unit" && values.businessUnitId) {
+      setSelectedUnitId(values.businessUnitId);
+    }
+    return true;
   }
 
-  async function handleUpdate(kpi: KpiObjective, value: string) {
+  async function handleUpdate(
+    kpi: KpiObjective,
+    body: UpdateKpiObjectiveInput,
+    draftKey: string | null
+  ): Promise<boolean> {
     setUpdatingId(kpi.id);
-    try {
-      await updateMutation.mutateAsync({ id: kpi.id, body: { value } });
-      notify.success("KPI/Objective updated");
-    } catch (error) {
-      notify.fromError(error, "Unable to update KPI/Objective");
-      throw error;
-    } finally {
-      setUpdatingId(null);
-    }
+    // The wording changed → "updated"; only the figures → "now shows 12 of 20 audits".
+    const result = await action.run("value" in body ? "kpi.update" : "kpi.measures", {
+      save: () => updateMutation.mutateAsync({ id: kpi.id, body }),
+      record: { ref: kpi.reference },
+      fromSaved: (saved: KpiObjective) => ({ measure: kpiMeasureText(saved) ?? "no target" }),
+      errorMessage: "Unable to update KPI/Objective",
+      stay: true,
+    });
+    setUpdatingId(null);
+    if (result.status !== "saved") return false;
+    if (draftKey) markDraftSaved(draftKey, { reference: kpi.reference, href: objectiveHref(kpi.id) });
+    if (editId === kpi.id) setEditId(null);
+    return true;
   }
 
   async function handleDelete() {
@@ -151,8 +225,10 @@ export function KpiObjectivesPage() {
       <ul className="space-y-3" aria-label="KPI objectives">
         {items.map((kpi) => (
           <li key={kpi.id}>
-            <KpiCard
+            <KpiCardWithDraft
               kpi={kpi}
+              highlighted={kpi.id === focusId}
+              startEditing={kpi.id === editId}
               canManage={kpi.createdBy === subjectId}
               unitName={
                 kpi.businessUnitId
@@ -165,7 +241,7 @@ export function KpiObjectivesPage() {
               pendingDelete={
                 deleteMutation.isPending && pendingDelete?.id === kpi.id
               }
-              onUpdate={(value) => handleUpdate(kpi, value)}
+              onUpdate={(body, draftKey) => handleUpdate(kpi, body, draftKey)}
               onDelete={() =>
                 setPendingDelete({
                   id: kpi.id,
@@ -265,6 +341,7 @@ export function KpiObjectivesPage() {
           <KpiCreateForm
             pending={createMutation.isPending}
             onSubmit={handleCreate}
+            draft={createDraft}
           />
         </section>
       ) : null}
@@ -285,4 +362,14 @@ export function KpiObjectivesPage() {
       />
     </div>
   );
+}
+
+type KpiCardWithDraftProps = Omit<ComponentProps<typeof KpiCard>, "draft" | "onUpdate"> & {
+  onUpdate: (body: UpdateKpiObjectiveInput, draftKey: string | null) => Promise<boolean>;
+};
+
+/** A card with the open ALICE wording or measures draft for it, if any. */
+function KpiCardWithDraft({ onUpdate, ...props }: KpiCardWithDraftProps) {
+  const draft = useKpiDraft(["update_kpi_objective", "kpi_objective_measures"], props.kpi.id);
+  return <KpiCard {...props} draft={draft} onUpdate={(body) => onUpdate(body, draft?.key ?? null)} />;
 }

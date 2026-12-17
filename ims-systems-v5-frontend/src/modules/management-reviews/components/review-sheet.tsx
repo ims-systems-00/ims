@@ -20,6 +20,9 @@ import type {
 import { ReviewDetails, ReviewDetailsLoading } from "./review-details";
 import { ReviewForm, ReviewFormActions } from "./review-form";
 import { useCelebrate } from "@/shared/celebrate";
+import { useAliceDraftStore, useReviewDraft } from "@/modules/ai";
+
+const reviewHref = (id: string) => `/management-reviews?review=${encodeURIComponent(id)}`;
 
 export type ReviewSheetMode = "create" | "view" | "edit";
 
@@ -57,6 +60,10 @@ export function ReviewSheet({
   const completeMutation = useCompleteManagementReviewMutation();
   const c = useCelebrate();
   const action = useSheetAction();
+  // ALICE drafts land in the app's own forms; nothing is saved until the user saves.
+  const createDraft = useReviewDraft(["create_management_review"]);
+  const editDraft = useReviewDraft(["update_management_review"], reviewId ?? null);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
 
   const review = reviewQuery.data;
   const pending =
@@ -104,18 +111,25 @@ export function ReviewSheet({
       errorMessage: "Unable to schedule management review",
     });
     if (result.status !== "saved") return;
+    const first = result.saved.items[0];
+    if (createDraft && first) {
+      markDraftSaved(createDraft.key, { reference: first.reference, href: reviewHref(first.id) });
+    }
     signalSetupEvent("reviews.scheduled");
   }
 
   async function handleUpdate(
     values: CreateManagementReviewInput | UpdateManagementReviewInput
   ) {
-    await action.run("review.update", {
+    const result = await action.run("review.update", {
       save: () => updateMutation.mutateAsync(values as UpdateManagementReviewInput),
       close: () => onModeChange("view"),
       errorMessage: "Unable to update management review",
       stay: true,
     });
+    if (result.status === "saved" && editDraft) {
+      markDraftSaved(editDraft.key, { reference: result.saved.reference, href: reviewHref(result.saved.id) });
+    }
   }
 
   async function confirmDelete() {
@@ -201,6 +215,7 @@ export function ReviewSheet({
               submitLabel="Schedule review"
               pending={pending}
               onCancel={() => onOpenChange(false)}
+              highlight={Boolean(createDraft)}
             />
           ) : mode === "edit" ? (
             completed ? (
@@ -217,6 +232,7 @@ export function ReviewSheet({
                 submitLabel="Save"
                 pending={pending}
                 onCancel={() => onModeChange("view")}
+                highlight={Boolean(editDraft)}
               />
             )
           ) : review ? (
@@ -269,6 +285,7 @@ export function ReviewSheet({
             hideActions
             submitLabel="Schedule review"
             onSubmit={handleCreate}
+            draft={createDraft}
           />
         ) : null}
 
@@ -300,6 +317,7 @@ export function ReviewSheet({
               initialReview={review}
               submitLabel="Save"
               onSubmit={handleUpdate}
+              draft={editDraft}
             />
           )
         ) : null}

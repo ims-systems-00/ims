@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useAliceDraftStore, useSupplierDraft } from "@/modules/ai";
 import { PageHeader } from "@/shared/layout";
 import { loadPublicEnv } from "@/shared/lib/env";
 import {
@@ -49,6 +50,11 @@ export function AslHubPage() {
   const [notifyIds, setNotifyIds] = useState<string[]>([]);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [notifyResults, setNotifyResults] = useState<AslNotifyResult[]>([]);
+  // ALICE's chase draft opens Send upload link once, with her suppliers chosen.
+  const chaseDraft = useSupplierDraft(["supplier_chase"]);
+  const clearDraft = useAliceDraftStore((s) => s.clear);
+  const [notifyDraft, setNotifyDraft] = useState<typeof chaseDraft>(null);
+  const chaseOpened = useRef<string | null>(null);
 
   const capsQuery = useSecurityCapabilitiesQuery();
   const provider = loadPublicEnv().VITE_SECURITY_PROVIDER;
@@ -74,6 +80,24 @@ export function AslHubPage() {
     const next = new URLSearchParams(searchParams);
     return next;
   }, [searchParams]);
+
+  // `edit=1` (ALICE's edit drafts) opens the supplier straight in its edit form.
+  useEffect(() => {
+    if (searchParams.get("edit") !== "1") return;
+    if (supplierId) setEditMode(true);
+    const params = new URLSearchParams(searchParams);
+    params.delete("edit");
+    setSearchParams(params, { replace: true });
+  }, [searchParams, supplierId, setSearchParams]);
+
+  useEffect(() => {
+    if (!chaseDraft || chaseOpened.current === chaseDraft.key) return;
+    chaseOpened.current = chaseDraft.key;
+    const ids = chaseDraft.draft.fields.ids;
+    setNotifyIds(Array.isArray(ids) ? ids.map(String) : []);
+    setNotifyDraft(chaseDraft);
+    setNotifyOpen(true);
+  }, [chaseDraft]);
 
   function setView(next: AslHubView) {
     const params = new URLSearchParams(paramsBase);
@@ -115,7 +139,17 @@ export function AslHubPage() {
 
   function requestNotify(ids: string[]) {
     setNotifyIds(ids);
+    setNotifyDraft(null);
     setNotifyOpen(true);
+  }
+
+  function changeNotifyOpen(next: boolean) {
+    setNotifyOpen(next);
+    if (!next && notifyDraft) {
+      // Closed without sending: ALICE's selection is dropped (sending records it as saved first).
+      if (useAliceDraftStore.getState().active?.key === notifyDraft.key) clearDraft();
+      setNotifyDraft(null);
+    }
   }
 
   return (
@@ -213,9 +247,10 @@ export function AslHubPage() {
 
       <AslNotifyDialog
         open={notifyOpen}
-        onOpenChange={setNotifyOpen}
+        onOpenChange={changeNotifyOpen}
         ids={notifyIds}
         onDone={setNotifyResults}
+        draft={notifyDraft}
       />
     </div>
   );

@@ -24,7 +24,8 @@ function expiredItem(d: AslSupplier["docs"][number]): string {
   return `• ${d.type} (${d.ref || "on file"}) – expired ${d.exp}. Please send the renewed document.`;
 }
 
-function collectDocItems(
+/** The document lines a request email lists (expired, expiring, missing; or a confirmation line). */
+export function collectDocItems(
   supplier: AslSupplier,
   lead: number,
   today: Date

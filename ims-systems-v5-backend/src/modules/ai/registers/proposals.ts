@@ -133,13 +133,69 @@ export type RegisterDraftKind =
   | "update_risk"
   | "update_incident"
   | "escalate"
-  | "corrective_tasks";
+  | "corrective_tasks"
+  // Audits & OFI (audit-proposals.ts)
+  | "add_finding"
+  | "set_finding_status"
+  | "schedule_audit"
+  | "raise_ofi"
+  | "update_ofi"
+  | "implement_ofi"
+  // Inventory (inventory-proposals.ts)
+  | "record_check"
+  | "asset_lifecycle"
+  | "create_asset"
+  | "update_asset"
+  | "create_stock_item"
+  | "update_stock_item"
+  | "update_competent_persons"
+  | "inspection_tasks"
+  // Suppliers / ASL (supplier-proposals.ts)
+  | "create_supplier"
+  | "update_supplier"
+  | "supplier_document"
+  | "supplier_status"
+  | "asl_settings"
+  | "supplier_evaluation"
+  | "supplier_chase"
+  // Training & competency (training-proposals.ts)
+  | "training_record"
+  | "add_training_person"
+  | "update_training_person"
+  | "external_attendee"
+  | "training_leaver"
+  | "training_exemption"
+  | "book_training_session"
+  | "update_training_session"
+  | "cancel_training_session"
+  | "complete_training_session"
+  | "create_training_course"
+  | "update_training_course"
+  | "update_training_role"
+  | "training_settings"
+  | "training_invite"
+  // Legal register (legal-proposals.ts)
+  | "create_legal_duty"
+  | "update_legal_duty"
+  | "legal_evidence"
+  | "legal_review_interval"
+  // Management reviews and KPIs & objectives (review-proposals.ts)
+  | "create_management_review"
+  | "update_management_review"
+  | "management_review_inputs"
+  | "review_action_task"
+  | "create_kpi_objective"
+  | "update_kpi_objective"
+  | "kpi_objective_measures";
+
+/** Modules a draft can target. */
+export type DraftModule = RegisterModule | "audits" | "ofi" | "inventory" | "suppliers" | "training" | "legal_register" | "management_reviews" | "kpi_objectives";
 
 export type RegisterDraftChange = { field: string; label: string; before: string | null; after: string };
 
 export type RegisterDraft = {
   kind: RegisterDraftKind;
-  module: RegisterModule;
+  module: DraftModule;
   record?: { id: string; reference: string; title: string; updatedAt: string | null; href: string };
   /** API-shaped values for the form (ids, enums, ISO dates). */
   fields: Record<string, unknown>;
@@ -148,7 +204,16 @@ export type RegisterDraft = {
   changes: RegisterDraftChange[];
   reason?: string;
   warnings: string[];
-  tasks?: Array<{ name: string; description?: string; assigneeId?: string; assigneeName?: string; dueDate: string }>;
+  tasks?: Array<{
+    name: string;
+    description?: string;
+    assigneeId?: string;
+    assigneeName?: string;
+    dueDate: string;
+    /** Per-task source record (inventory inspection tasks: one asset each). */
+    sourceId?: string;
+    sourceRef?: string;
+  }>;
 };
 
 export type DraftResult =
@@ -163,7 +228,7 @@ export const REGISTER_PROPOSAL_NOTE = PROPOSAL_NOTE;
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-async function person(
+export async function person(
   organizationId: string,
   name: string | undefined,
   label: string
@@ -178,7 +243,7 @@ async function person(
   return { status: "zero_results", message: r.none };
 }
 
-async function unit(
+export async function unit(
   organizationId: string,
   name: string | undefined,
   scope: RegisterScope
@@ -197,9 +262,9 @@ async function unit(
   return { status: "zero_results", message: r.none };
 }
 
-const isResult = (v: unknown): v is DraftResult => Boolean(v && typeof v === "object" && "status" in v);
+export const isResult = (v: unknown): v is DraftResult => Boolean(v && typeof v === "object" && "status" in v);
 
-function schemaIssues(error: z.ZodError): string {
+export function schemaIssues(error: z.ZodError): string {
   return error.issues.map((i) => `${i.path.join(".") || "value"}: ${i.message}`).join("; ");
 }
 

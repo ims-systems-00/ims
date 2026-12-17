@@ -11,6 +11,8 @@ import {
 } from "../hooks/use-training";
 import { settingsFormSchema } from "../schemas";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { AliceDraftNotice, useAliceDraftPrefill, useAliceDraftStore, useTrainingDraft } from "@/modules/ai";
+import { draftIds } from "../lib/alice-draft";
 
 type TrainingSettingsPanelProps = {
   canEdit?: boolean;
@@ -36,6 +38,20 @@ export function TrainingSettingsPanel({
   const [inviteSubject, setInviteSubject] = useState("");
   const [inviteBody, setInviteBody] = useState("");
   const [organiserEmail, setOrganiserEmail] = useState("");
+  const [autoAssign, setAutoAssign] = useState(false);
+  const [missingDueDays, setMissingDueDays] = useState(30);
+  const draft = useTrainingDraft(["training_settings"]);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+
+  /** ALICE's changed values, on top of the saved settings. */
+  function applyDraft(f: Record<string, unknown>) {
+    if (typeof f.leadDays === "number") setLeadDays(f.leadDays);
+    if (typeof f.inductionDays === "number") setInductionDays(f.inductionDays);
+    const reminders = draftIds(f, "reminderDays") ?? (Array.isArray(f.reminderDays) ? (f.reminderDays as number[]).map(String) : undefined);
+    if (reminders) setReminderDaysText(reminders.join(", "));
+    if (typeof f.allowSelfUpload === "boolean") setAllowSelfUpload(f.allowSelfUpload);
+    if (typeof f.requireVerification === "boolean") setRequireVerification(f.requireVerification);
+  }
 
   useEffect(() => {
     const s = settingsQuery.data;
@@ -53,7 +69,14 @@ export function TrainingSettingsPanel({
     setInviteSubject(s.inviteSubject ?? "");
     setInviteBody(s.inviteBody ?? "");
     setOrganiserEmail(s.organiserEmail ?? "");
+    setAutoAssign(s.autoAssign ?? false);
+    setMissingDueDays(s.missingDueDays ?? 30);
+    // A refetch must not wipe what ALICE drafted.
+    if (draft) applyDraft(draft.draft.fields);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsQuery.data]);
+
+  const draftAnchor = useAliceDraftPrefill(settingsQuery.data ? draft : null, applyDraft);
 
   if (settingsQuery.isLoading) {
     return (
@@ -102,6 +125,10 @@ export function TrainingSettingsPanel({
       .split(/,|\s+/)
       .map((s) => Number(s.trim()))
       .filter((n) => !Number.isNaN(n));
+    if (!Number.isInteger(missingDueDays) || missingDueDays < 1 || missingDueDays > 365) {
+      notify.error("Days to complete a course must be between 1 and 365");
+      return;
+    }
     try {
       await updateMutation.mutateAsync({
         orgName: parsed.data.orgName || undefined,
@@ -117,8 +144,11 @@ export function TrainingSettingsPanel({
         inviteSubject: parsed.data.inviteSubject || undefined,
         inviteBody: parsed.data.inviteBody || undefined,
         organiserEmail: parsed.data.organiserEmail || undefined,
+        autoAssign,
+        missingDueDays,
       });
       notify.success("Settings saved");
+      if (draft) markDraftSaved(draft.key, { reference: "Training settings", href: "/training?view=settings" });
     } catch (error) {
       notify.fromError(error, "Unable to save settings");
     }
@@ -138,13 +168,14 @@ export function TrainingSettingsPanel({
   }
 
   return (
-    <div className="space-y-5">
+    <div ref={draftAnchor} className="scroll-mt-4 space-y-5">
       <div>
         <h2 className="text-lg font-semibold tracking-tight">Settings</h2>
         <p className="text-sm text-muted-foreground">
           Lead days, induction window, sites, providers, and invite templates.
         </p>
       </div>
+      {draft ? <AliceDraftNotice draft={draft.draft} /> : null}
 
       <FormSection title="General">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -229,6 +260,41 @@ export function TrainingSettingsPanel({
             Require manager verification of self-uploads
           </label>
         </div>
+      </FormSection>
+
+      <FormSection title="Course assignments">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField
+            label="Days to complete a course"
+            description="Used for missing training. Renewals are due on the expiry date, new starters at the end of the induction window."
+          >
+            <input
+              type="number"
+              min={1}
+              max={365}
+              className="ims-field"
+              value={missingDueDays}
+              disabled={!canEdit || updateMutation.isPending}
+              onChange={(e) => setMissingDueDays(Number(e.target.value) || 0)}
+            />
+          </FormField>
+        </div>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={autoAssign}
+            disabled={!canEdit || updateMutation.isPending}
+            onChange={(e) => setAutoAssign(e.target.checked)}
+          />
+          <span>
+            Assign courses automatically each night
+            <span className="block text-xs text-muted-foreground">
+              Everyone with a gap, a renewal coming up or an induction to finish
+              gets the course for their role. Nobody is assigned the same course twice.
+            </span>
+          </span>
+        </label>
       </FormSection>
 
       <FormSection title="Sites">

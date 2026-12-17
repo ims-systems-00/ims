@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { ModuleEmptyState } from "@/shared/components/module-empty-state";
 import { EntityTableRow } from "@/shared/components/entity-table-row";
@@ -24,6 +25,21 @@ export function TrainingRolesPanel({ canEdit = true }: TrainingRolesPanelProps) 
   const [roleId, setRoleId] = useState<string | null>(null);
 
   const rolesQuery = useRolesQuery();
+  // Links (ALICE's role drafts): `role=<id>`, with `edit=1` to open the form.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkRole = searchParams.get("role");
+  const linkEdit = searchParams.get("edit") === "1";
+  useEffect(() => {
+    if (!linkRole) return;
+    setRoleId(linkRole);
+    setSheetMode(linkEdit && canEdit ? "edit" : "view");
+    setSheetOpen(true);
+    const params = new URLSearchParams(searchParams);
+    params.delete("role");
+    params.delete("edit");
+    setSearchParams(params, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkRole, linkEdit]);
   const compsQuery = useCompetenciesQuery();
 
   const roles = rolesQuery.data ?? [];

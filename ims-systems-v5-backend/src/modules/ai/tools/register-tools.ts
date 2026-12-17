@@ -30,6 +30,41 @@ import { getGuidance, GUIDANCE_TOPICS } from "../guidance";
 import { toAbsoluteAppHref } from "../lib/rewrite-app-urls";
 import type { GptToolDefinition } from "../types";
 import type { AiContextCard } from "../types/chat";
+import {
+  ALICE_AUDIT_DRAFT_TOOLS,
+  ALICE_AUDIT_TOOLS,
+  AUDIT_PROPOSAL_TOOLS,
+  AUDIT_QUERY_TOOL_NAMES,
+  runAuditProposal,
+  runAuditQuery,
+} from "./audit-tools";
+import {
+  ALICE_INVENTORY_DRAFT_TOOLS,
+  ALICE_INVENTORY_TOOLS,
+  INVENTORY_PROPOSAL_TOOLS,
+  INVENTORY_QUERY_TOOL_NAMES,
+  runInventoryProposal,
+  runInventoryQuery,
+} from "./inventory-tools";
+import {
+  ALICE_SUPPLIER_DRAFT_TOOLS,
+  ALICE_SUPPLIER_TOOLS,
+  runSupplierProposal,
+  runSupplierQuery,
+  SUPPLIER_PROPOSAL_TOOLS,
+  SUPPLIER_QUERY_TOOL_NAMES,
+} from "./supplier-tools";
+import {
+  ALICE_TRAINING_DRAFT_TOOLS,
+  ALICE_TRAINING_TOOLS,
+  runTrainingProposal,
+  runTrainingQuery,
+  TRAINING_PROPOSAL_TOOLS,
+  TRAINING_QUERY_TOOL_NAMES,
+} from "./training-tools";
+import { ALICE_LEGAL_DRAFT_TOOLS, ALICE_LEGAL_TOOLS, LEGAL_PROPOSAL_TOOLS, LEGAL_QUERY_TOOL_NAMES, runLegalProposal, runLegalQuery } from "./legal-tools";
+import { ALICE_REVIEW_DRAFT_TOOLS, ALICE_REVIEW_TOOLS, REVIEW_PROPOSAL_TOOLS, REVIEW_QUERY_TOOL_NAMES, runReviewProposal, runReviewQuery } from "./review-tools";
+import { catalogueClauses } from "../registers/readiness";
 
 /** Draft tools → proposals method. */
 const PROPOSAL_TOOLS = new Map<string, keyof RegisterProposals>([
@@ -49,10 +84,30 @@ export const REGISTER_TOOL_NAMES = new Set([
   "analytics_registers",
   "get_guidance",
   ...PROPOSAL_TOOLS.keys(),
+  ...AUDIT_QUERY_TOOL_NAMES,
+  ...AUDIT_PROPOSAL_TOOLS.keys(),
+  ...INVENTORY_QUERY_TOOL_NAMES,
+  ...INVENTORY_PROPOSAL_TOOLS.keys(),
+  ...SUPPLIER_QUERY_TOOL_NAMES,
+  ...SUPPLIER_PROPOSAL_TOOLS.keys(),
+  ...TRAINING_QUERY_TOOL_NAMES,
+  ...TRAINING_PROPOSAL_TOOLS.keys(),
+  ...LEGAL_QUERY_TOOL_NAMES,
+  ...LEGAL_PROPOSAL_TOOLS.keys(),
+  ...REVIEW_QUERY_TOOL_NAMES,
+  ...REVIEW_PROPOSAL_TOOLS.keys(),
 ]);
 
 /** Legacy tools replaced by the query layer when it is on. */
-export const LEGACY_REGISTER_TOOL_NAMES = new Set(["list_risks", "list_incidents", "analytics_risks"]);
+export const LEGACY_REGISTER_TOOL_NAMES = new Set([
+  "list_risks",
+  "list_incidents",
+  "analytics_risks",
+  "list_audits",
+  "list_ofi",
+  // Replaced by propose_raise_ofi (checked draft that opens the OFI form).
+  "propose_create_ofi",
+]);
 
 const nameProps = {
   unitName: { type: "string", description: "Functional unit name, as the user said it (e.g. 'warehouse')." },
@@ -203,14 +258,18 @@ ALICE_REGISTER_TOOLS.push({
     description:
       "Curated UK guidance for this organisation's industry: hazards and controls, laws and regulators, " +
       "reporting duties and deadlines (RIDDOR, ICO, CQC, EA...), what auditors look for, investigation method, " +
-      "hierarchy of controls, the app's scoring and priority definitions, and ISO clause guides. Cite it as " +
+      "hierarchy of controls, the app's scoring and priority definitions, ISO clause guides (clauses 4-10 for " +
+      "ISO 9001, 14001, 45001, 27001, 22301; clause titles only for other toolkits) and the certification process " +
+      "(topic certification: stage 1/2, surveillance, major vs minor NC, records auditors ask for first) and equipment " +
+      "inspection (topic equipment, focus e.g. 'LOLER', 'PAT', 'calibration', 'extinguisher': legal interval, competent " +
+      "person, records, what to do on a failure, and where the app's default interval differs). Cite it as " +
       "'iMS guidance', never as the organisation's data. Combine with query tools for 'how do we compare' questions.",
     parameters: {
       type: "object",
       properties: {
         topic: { type: "string", enum: [...GUIDANCE_TOPICS] },
-        standard: { type: "string", description: "For topic standard or audit, e.g. 'ISO 45001'." },
-        focus: { type: "string", description: "Narrow to words, e.g. 'forklift', 'dermatitis', 'data breach'." },
+        standard: { type: "string", description: "For topic standard, audit or certification, e.g. 'ISO 45001'." },
+        focus: { type: "string", description: "Narrow to words, e.g. 'forklift', 'dermatitis', 'data breach', 'LOLER'." },
       },
       required: ["topic"],
     },
@@ -363,6 +422,8 @@ ALICE_REGISTER_TOOLS.push(
   }
 );
 
+ALICE_REGISTER_TOOLS.push(...ALICE_AUDIT_TOOLS, ...ALICE_AUDIT_DRAFT_TOOLS, ...ALICE_INVENTORY_TOOLS, ...ALICE_INVENTORY_DRAFT_TOOLS, ...ALICE_SUPPLIER_TOOLS, ...ALICE_SUPPLIER_DRAFT_TOOLS, ...ALICE_TRAINING_TOOLS, ...ALICE_TRAINING_DRAFT_TOOLS, ...ALICE_LEGAL_TOOLS, ...ALICE_LEGAL_DRAFT_TOOLS, ...ALICE_REVIEW_TOOLS, ...ALICE_REVIEW_DRAFT_TOOLS);
+
 // ── Legacy translation ─────────────────────────────────────────────────────
 
 type Args = Record<string, unknown>;
@@ -400,6 +461,29 @@ export function translateLegacyRegisterCall(name: string, args: Args): { name: s
       args: {
         status: ["Open", "Escalated"],
         ...(args.priorityHigh ? { priority: ["P1", "P2"] } : {}),
+        ...(args.ownerName ? { ownerName: args.ownerName } : {}),
+        ...(args.unitName ? { unitName: args.unitName } : {}),
+        ...(args.limit ? { limit: args.limit } : {}),
+      },
+    };
+  }
+  if (name === "list_audits") {
+    // "Open / in-progress audits" = not completed, soonest first.
+    return {
+      name: "query_audits",
+      args: { status: ["Scheduled"], sort: "start_asc", ...(args.limit ? { limit: args.limit } : {}) },
+    };
+  }
+  if (name === "propose_create_ofi") {
+    const title = typeof args.title === "string" ? args.title : "";
+    const description = typeof args.description === "string" && args.description.trim() ? args.description : title;
+    return { name: "propose_raise_ofi", args: { title, opportunityForImprovement: description } };
+  }
+  if (name === "list_ofi") {
+    return {
+      name: "query_ofis",
+      args: {
+        status: ["Open"],
         ...(args.ownerName ? { ownerName: args.ownerName } : {}),
         ...(args.unitName ? { unitName: args.unitName } : {}),
         ...(args.limit ? { limit: args.limit } : {}),
@@ -462,9 +546,28 @@ export async function executeRegisterTool(
     : { name: rawName, args: rawArgs };
   const { identity, organizationId, registers } = ctx;
   const proposalMethod = PROPOSAL_TOOLS.get(name);
-  if (proposalMethod) {
-    const proposals = createRegisterProposals({ authorizer: registers.authorizer, registers });
-    const result = await proposals[proposalMethod](identity, organizationId, args);
+  if (
+    proposalMethod ||
+    AUDIT_PROPOSAL_TOOLS.has(name) ||
+    INVENTORY_PROPOSAL_TOOLS.has(name) ||
+    SUPPLIER_PROPOSAL_TOOLS.has(name) ||
+    TRAINING_PROPOSAL_TOOLS.has(name) ||
+    LEGAL_PROPOSAL_TOOLS.has(name) ||
+    REVIEW_PROPOSAL_TOOLS.has(name)
+  ) {
+    const result = proposalMethod
+      ? await createRegisterProposals({ authorizer: registers.authorizer, registers })[proposalMethod](identity, organizationId, args)
+      : REVIEW_PROPOSAL_TOOLS.has(name)
+        ? await runReviewProposal(name, args, { identity, organizationId, registers })
+      : LEGAL_PROPOSAL_TOOLS.has(name)
+        ? await runLegalProposal(name, args, { identity, organizationId, registers })
+      : TRAINING_PROPOSAL_TOOLS.has(name)
+        ? await runTrainingProposal(name, args, { identity, organizationId, registers })
+      : SUPPLIER_PROPOSAL_TOOLS.has(name)
+        ? await runSupplierProposal(name, args, { identity, organizationId, registers })
+        : INVENTORY_PROPOSAL_TOOLS.has(name)
+        ? await runInventoryProposal(name, args, { identity, organizationId, registers })
+        : await runAuditProposal(name, args, { identity, organizationId, registers });
     if (result.status !== "ok") {
       return {
         ok: result.status !== "forbidden",
@@ -497,7 +600,9 @@ export async function executeRegisterTool(
             record: d.record ?? null,
             changes: d.changes,
             warnings: d.warnings,
-            ...(d.tasks ? { tasks: d.tasks.map((t) => ({ name: t.name, assignee: t.assigneeName ?? null, dueDate: t.dueDate })) } : {}),
+            ...(d.tasks
+              ? { tasks: d.tasks.map((t) => ({ name: t.name, assignee: t.assigneeName ?? null, dueDate: t.dueDate, ...(t.sourceRef ? { [d.module === "management_reviews" ? "review" : "asset"]: t.sourceRef } : {}) })) }
+              : {}),
             note: REGISTER_PROPOSAL_NOTE,
           },
           ctx.clientAppOrigin
@@ -512,16 +617,42 @@ export async function executeRegisterTool(
       .findById(organizationId, { industry: 1 })
       .lean()
       .catch(() => null)) as { industry?: string } | null;
+    const guidance = getGuidance({ industry: org?.industry, ...g });
+    // No curated guide for this standard: fall back to the compliance catalogue's clause titles.
+    if (guidance.curated === false && g.standard) {
+      const cat = await catalogueClauses(g.standard);
+      if (cat) {
+        delete guidance.status;
+        Object.assign(guidance, {
+          catalogue: {
+            toolkit: cat.toolkit,
+            clauses: cat.clauses.map((c) => `${c.clause} ${c.title}`),
+            note: "Clause titles from the iMS compliance catalogue. There is no curated 'what the auditor looks for' guide for this standard; say so.",
+          },
+        });
+      }
+    }
     return {
       ok: true,
       tool: rawName,
       cards: [],
-      content: JSON.stringify({ tool: name, status: "ok", ...getGuidance({ industry: org?.industry, ...g }) }),
+      content: JSON.stringify({ tool: name, status: "ok", ...guidance }),
       meta: { status: "ok" },
     };
   }
-  const result =
-    name === "query_risks"
+  const result = REVIEW_QUERY_TOOL_NAMES.has(name)
+    ? await runReviewQuery(name, args, { identity, organizationId, registers })
+    : LEGAL_QUERY_TOOL_NAMES.has(name)
+    ? await runLegalQuery(name, args, { identity, organizationId, registers })
+    : TRAINING_QUERY_TOOL_NAMES.has(name)
+    ? await runTrainingQuery(name, args, { identity, organizationId, registers })
+    : SUPPLIER_QUERY_TOOL_NAMES.has(name)
+    ? await runSupplierQuery(name, args, { identity, organizationId, registers })
+    : INVENTORY_QUERY_TOOL_NAMES.has(name)
+    ? await runInventoryQuery(name, args, { identity, organizationId, registers })
+    : AUDIT_QUERY_TOOL_NAMES.has(name)
+    ? await runAuditQuery(name, args, { identity, organizationId, registers })
+    : name === "query_risks"
       ? await registers.queryRisks(identity, organizationId, args)
       : name === "query_incidents"
         ? await registers.queryIncidents(identity, organizationId, args)
@@ -538,7 +669,7 @@ export async function executeRegisterTool(
       ...(result.cards.length || result.status === "ok"
         ? {
             note2:
-              "Cite records by reference (RK-/INC-) and link them. Counts and groups are computed by the system: " +
+              "Cite records by reference (RK-/INC-/AUD-/OFI-, asset tags, stock codes, suppliers by name and reference, people, courses, training sessions and legal duties by name, management reviews by MR- reference, objectives by KPI- reference, actions by task reference) and link them. Counts and groups are computed by the system: " +
               "use them as given, never recount or estimate. recordId values are internal; never show them.",
           }
         : {}),

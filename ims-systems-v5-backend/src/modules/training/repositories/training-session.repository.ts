@@ -224,3 +224,6 @@ export function createTrainingSessionRepository() {
     },
   };
 }
+
+/** The document mapper, for read-only callers that build their own filter (ALICE). */
+export const toTrainingSession = toDomain;

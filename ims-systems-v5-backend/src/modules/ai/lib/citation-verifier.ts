@@ -12,11 +12,24 @@ const REF_PATTERNS = [
   /\bDOC-[\w.-]+\b/gi,
   /\bOFI-[\w.-]+\b/gi,
   /\bCIP-[\w.-]+\b/gi,
+  // Approved supplier list references, in capitals like the app: SUP-010, ASL-MB2K8A-7TQD.
+  SUPPLIER_REF_RE(),
 ];
 
-export function extractClaimedReferences(text: string): string[] {
+function SUPPLIER_REF_RE(): RegExp {
+  return /\b(?:SUP-\d{2,6}|ASL-[A-Z0-9]{4,10}-[A-Z0-9]{3,8})\b/g;
+}
+
+/** Asset tags with one of these prefixes (e.g. LE-0201), case-sensitive like the app. */
+function tagPattern(prefixes: string[]): RegExp | null {
+  const safe = prefixes.filter((p) => /^[A-Z]{2,4}$/.test(p));
+  return safe.length ? new RegExp(String.raw`\b(?:${safe.join("|")})-\d{2,6}\b`, "g") : null;
+}
+
+export function extractClaimedReferences(text: string, tagPrefixes: string[] = []): string[] {
   const found = new Set<string>();
-  for (const re of REF_PATTERNS) {
+  const tags = tagPattern(tagPrefixes);
+  for (const re of tags ? [...REF_PATTERNS, tags] : REF_PATTERNS) {
     re.lastIndex = 0;
     let match: RegExpExecArray | null;
     while ((match = re.exec(text)) !== null) {
@@ -46,14 +59,28 @@ export type CitationVerifyResult = {
  */
 export function verifyAliceCitations(
   answer: string,
-  cards: AiContextCard[]
+  cards: AiContextCard[],
+  opts: {
+    /** Asset-tag prefixes this organisation uses; their tags must come from tools too. */
+    tagPrefixes?: string[];
+    /** The user's own message: a tag they typed may be repeated back. */
+    alsoAllowed?: string;
+  } = {}
 ): CitationVerifyResult {
-  const claimed = extractClaimedReferences(answer);
+  const tagPrefixes = opts.tagPrefixes ?? [];
+  const claimed = extractClaimedReferences(answer, tagPrefixes);
   if (claimed.length === 0) {
     return { ok: true, invented: [], sanitizedText: answer };
   }
   const allowed = allowedReferencesFromCards(cards);
+  const tags = tagPattern(tagPrefixes);
+  const userTyped = new Set([
+    ...(tags && opts.alsoAllowed ? (opts.alsoAllowed.toUpperCase().match(tags) ?? []) : []),
+    // A supplier reference the user typed may be repeated back ("SUP-099 is not on the list").
+    ...(opts.alsoAllowed ? (opts.alsoAllowed.toUpperCase().match(SUPPLIER_REF_RE()) ?? []) : []),
+  ]);
   const invented = claimed.filter((ref) => {
+    if (userTyped.has(ref)) return false;
     const lower = ref.toLowerCase();
     return ![...allowed].some((a) => {
       const al = a.toLowerCase();
@@ -71,6 +98,75 @@ export function verifyAliceCitations(
     invented,
     sanitizedText: `${answer.trim()}${note}`,
   };
+}
+
+// ── Links to records with no reference code (training, legal register) ────
+
+/** A training hub link naming one person, course or session (with or without the app origin). */
+const TRAINING_LINK_RE = /(?:https?:\/\/[^\s)\]]+)?\/training\?[^\s)\]]*?\b(person|course|session)=([A-Za-z0-9_-]{6,64})[^\s)\]]*/g;
+/** A legal register link naming one duty. */
+const LEGAL_LINK_RE = /(?:https?:\/\/[^\s)\]]+)?\/compliance\/legal-register\?[^\s)\]]*?\b(duty)=([A-Za-z0-9_-]{6,64})[^\s)\]]*/g;
+
+export type TrainingLinkResult = { text: string; invented: string[] };
+export type IdLinkResult = TrainingLinkResult;
+
+/**
+ * Records with no reference code are claimed by their links, so the links are
+ * checked: every id in a matching link must be one the tools returned, as a
+ * card or as an href in a tool's result this turn (lists name more records
+ * than they carry cards for). An invented link keeps its words but loses the
+ * link, and a note says so.
+ */
+function verifyIdLinks(
+  answer: string,
+  cards: AiContextCard[],
+  toolText: string,
+  opts: { path: string; re: RegExp; noun: string; openFrom: string }
+): IdLinkResult {
+  if (!answer.includes(opts.path)) return { text: answer, invented: [] };
+  const known = new Set(cards.map((c) => c.id));
+  // A fresh regex: matchAll copies lastIndex, which bad() below leaves set.
+  for (const m of toolText.matchAll(new RegExp(opts.re.source, "g"))) known.add(m[2]!);
+  const one = new RegExp(opts.re.source);
+  const invented: string[] = [];
+  const bad = (url: string) => {
+    const m = one.exec(url);
+    if (!m || known.has(m[2]!)) return false;
+    invented.push(`${m[1]}=${m[2]}`);
+    return true;
+  };
+  // Markdown links first: keep the words, drop the link.
+  let text = answer.replace(/\[([^\]\n]{1,200})\]\(([^)\s]+)\)/g, (match, words: string, url: string) =>
+    url.includes(opts.path) && bad(url) ? words : match
+  );
+  // Bare links left in the text.
+  text = text.replace(new RegExp(opts.re.source, "g"), (url) => (bad(url) ? "" : url));
+  if (!invented.length) return { text: answer, invented: [] };
+  const n = invented.length;
+  return {
+    text: `${text.trim()}\n\n_Note: ${n === 1 ? `one ${opts.noun} link was` : `${n} ${opts.noun} links were`} not returned by live tools and ${n === 1 ? "was" : "were"} removed. ${opts.openFrom}_`,
+    invented,
+  };
+}
+
+/** Training people, courses and sessions: person=, course= and session= ids. */
+export function verifyTrainingLinks(answer: string, cards: AiContextCard[], toolText = ""): TrainingLinkResult {
+  return verifyIdLinks(answer, cards, toolText, {
+    path: "/training?",
+    re: TRAINING_LINK_RE,
+    noun: "training",
+    openFrom: "Open people, courses and sessions from the cited records above.",
+  });
+}
+
+/** Legal register duties: duty= ids. */
+export function verifyLegalLinks(answer: string, cards: AiContextCard[], toolText = ""): IdLinkResult {
+  return verifyIdLinks(answer, cards, toolText, {
+    path: "/compliance/legal-register?",
+    re: LEGAL_LINK_RE,
+    noun: "legal register",
+    openFrom: "Open duties from the cited records above.",
+  });
 }
 
 // ── Document quotes and citation locations ──────────────────────────────────

@@ -9,9 +9,19 @@ export { AliceChatPanel } from "./components/alice-chat-panel";
 export { AliceChatSheet } from "./components/alice-chat-sheet";
 export { AliceProposalCard } from "./components/alice-proposal-card";
 export { AliceDraftNotice } from "./components/alice-draft-notice";
+export { ALICE_DRAFT_RING } from "./lib/draft-ring";
 export {
   useAliceDraftStore,
   useRegisterDraft,
+  useAuditFindingDraft,
+  useOfiNoteDraft,
+  useInventoryDraft,
+  useSupplierDraft,
+  useTrainingDraft,
+  useLegalDraft,
+  useReviewDraft,
+  useKpiDraft,
+  useAliceDraftPrefill,
   registerDraftKey,
 } from "./store/use-alice-draft-store";
 export { AliceCitationChip } from "./components/alice-citation-chip";

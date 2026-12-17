@@ -19,6 +19,14 @@ import {
   type DocumentModuleLibraryPort,
 } from "../../document-management";
 import { createOrganisationEmailBrandingResolver } from "../../organisation/adapters/email-branding.adapter";
+import { aslLibrarySourceKey } from "../lib/library-key";
+import {
+  buildAslOverview,
+  hasOutstandingDocs,
+  lastChaseComm,
+  newlyExpiredDocs,
+  recentlyEscalated,
+} from "../lib/asl-overview";
 import {
   appendTrail,
   applyEvaluationOutcome,
@@ -155,7 +163,7 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
         organizationId: input.organizationId,
         createdBy: input.createdBy,
         sourceModule: "supplier",
-        sourceKey: `supplier:doc:${input.supplierId}:${input.doc.id}`,
+        sourceKey: aslLibrarySourceKey(input.supplierId, input.doc.id),
         name: `${input.supplierName} — ${input.doc.type}`,
         storageInfo,
         purpose: "Document",
@@ -235,158 +243,7 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
     settings: Awaited<ReturnType<AslSettingsRepository["getOrCreate"]>>,
     today = startOfToday()
   ): AslOverview {
-    const live = suppliers.filter((s) => s.status !== "Removed");
-    const attention: AslOverview["attention"] = [];
-    for (const s of live) {
-      for (const issue of collectIssues(s, settings, today)) {
-        attention.push({
-          supplierId: s.id,
-          name: s.name,
-          crit: s.crit,
-          cat: s.cat,
-          status: s.status,
-          issue,
-        });
-      }
-    }
-    const order: Record<string, number> = {
-      expired: 0,
-      missing: 1,
-      eval: 2,
-      score: 3,
-      reqs: 4,
-      soon: 5,
-      evalsoon: 6,
-    };
-    attention.sort(
-      (a, b) => (order[a.issue.k] ?? 9) - (order[b.issue.k] ?? 9)
-    );
-
-    const critical = live.filter((s) => s.crit === "Critical");
-    const sum = (count: (s: (typeof live)[number]) => number) =>
-      live.reduce((n, s) => n + count(s), 0);
-    const docsExpired = sum((s) => expiredDocs(s, settings.lead, today).length);
-    const docsSoon = sum((s) => soonDocs(s, settings.lead, today).length);
-    const expiringCount = docsExpired + docsSoon;
-    const evalIssues = live.map((s) =>
-      collectIssues(s, settings, today).map((i) => i.k)
-    );
-    const evalDue = live.filter((_, i) =>
-      evalIssues[i]!.some((k) => k === "eval" || k === "evalsoon")
-    );
-    const evaluationsOverdue = evalIssues.filter((ks) => ks.includes("eval")).length;
-    const chasedThisMonth = suppliers.reduce(
-      (n, s) =>
-        n +
-        s.comms.filter((c) => daysUntil(c.date, today) > -31).length,
-      0
-    );
-
-    const readiness: AslOverview["readiness"] = [
-      {
-        label:
-          "Criteria for selection, evaluation and re-evaluation are documented",
-        pass: settings.criteria.length >= 3,
-        detail: "Criteria & settings",
-        clause: "8.4.1",
-      },
-      {
-        label: "Every approved supplier has an approval record (who, when)",
-        pass: live
-          .filter((s) => s.status === "Approved")
-          .every((s) => Boolean(s.appby && s.appon)),
-        detail: "Approval recorded on each supplier",
-        clause: "8.4.1",
-      },
-      {
-        label: "Every critical supplier evaluated within interval",
-        pass: critical.every((s) => {
-          const issues = collectIssues(s, settings, today);
-          return !issues.some((i) => i.k === "eval");
-        }),
-        detail: `${critical.filter((s) => collectIssues(s, settings, today).some((i) => i.k === "eval")).length} critical supplier(s) overdue`,
-        clause: "8.4.1",
-      },
-      {
-        label:
-          "No approved supplier with an expired or missing mandatory document",
-        pass: live
-          .filter((s) => s.status === "Approved")
-          .every(
-            (s) =>
-              expiredDocs(s, settings.lead, today).filter((d) => d.req)
-                .length === 0 &&
-              missingDocs(s, settings.lead, today).length === 0
-          ),
-        detail: "Rule moves them to Conditional automatically",
-        clause: "8.4.2",
-      },
-      {
-        label:
-          "Controls proportionate to risk (criticality set on every supplier)",
-        pass: live.every((s) => Boolean(s.crit)),
-        detail: "Criticality drives required documents and interval",
-        clause: "8.4.2",
-      },
-      {
-        label: "Requirements communicated to each supplier are recorded",
-        pass: live
-          .filter((s) => s.status !== "Prospective")
-          .every((s) => Boolean(s.reqs)),
-        detail: `${live.filter((s) => s.status !== "Prospective" && !s.reqs).length} supplier(s) without recorded requirements`,
-        clause: "8.4.3",
-      },
-      {
-        label: "Contractors on site: RAMS and SSIP/competence on file",
-        pass: live
-          .filter((s) => s.cat === "Contractor on site")
-          .every((s) => missingDocs(s, settings.lead, today).length === 0),
-        detail: "ISO 45001 8.1.4.2",
-        clause: "45001",
-      },
-      {
-        label: "Data processors: DPA and security assurance on file",
-        pass: live
-          .filter((s) => s.cat === "IT / data processor")
-          .every((s) => missingDocs(s, settings.lead, today).length === 0),
-        detail: "ISO 27001 A.5.19–5.22",
-        clause: "27001",
-      },
-      {
-        label: "Expiries chased and chases logged",
-        pass: live
-          .filter(
-            (s) =>
-              soonDocs(s, settings.lead, today).length +
-                expiredDocs(s, settings.lead, today).length >
-              0
-          )
-          .every((s) =>
-            s.comms.some((c) => /chase|request|notif|follow|escal/i.test(c.type))
-          ),
-        detail: "Communications log",
-        clause: "Records",
-      },
-    ];
-
-    return {
-      asOf: toIsoDate(today),
-      totals: {
-        live: live.length,
-        critical: critical.length,
-        approved: live.filter((s) => s.status === "Approved").length,
-        conditional: live.filter((s) => s.status === "Conditional").length,
-        docsExpiring: expiringCount,
-        docsExpired,
-        docsSoon,
-        docsMissing: sum((s) => missingDocs(s, settings.lead, today).length),
-        evaluationsOverdue,
-        evaluationsDue: evalDue.length,
-        chasedThisMonth,
-      },
-      attention: attention.slice(0, 50),
-      readiness,
-    };
+    return buildAslOverview(suppliers, settings, today);
   }
 
   function uploadPublicUrl(token: string): string {
@@ -1280,16 +1137,9 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
           }
         }
 
-        const outstanding =
-          soonDocs(supplier, settings.lead, today).length +
-            expiredDocs(supplier, settings.lead, today).length +
-            missingDocs(supplier, settings.lead, today).length >
-          0;
-        if (!outstanding) continue;
+        if (!hasOutstandingDocs(supplier, settings.lead, today)) continue;
 
-        const lastChase = supplier.comms
-          .filter((c) => /chase|request|notif|follow/i.test(c.type))
-          .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+        const lastChase = lastChaseComm(supplier);
 
         const daysSinceChase = lastChase
           ? Math.abs(daysUntil(lastChase.date, today))
@@ -1297,9 +1147,7 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
 
         // Email once per expiry. A chase dated on or before the expiry date
         // was sent while the document was still valid, so it does not count.
-        const newlyExpired = expiredDocs(supplier, settings.lead, today).filter(
-          (d) => d.exp && (!d.chased || d.chased <= d.exp)
-        );
+        const newlyExpired = newlyExpiredDocs(supplier, settings.lead, today);
         if (newlyExpired.length) {
           if (supplier.email.trim()) {
             const uploadToken = await signUploadToken(deps.tokenSecret, {
@@ -1372,11 +1220,7 @@ export function createAslSupplierService(deps: AslSupplierServiceDeps) {
         }
 
         if (lastChase && daysSinceChase >= settings.esc) {
-          const alreadyEscalated = supplier.comms.some(
-            (c) =>
-              /escalation/i.test(c.type) &&
-              daysUntil(c.date, today) > -settings.esc
-          );
+          const alreadyEscalated = recentlyEscalated(supplier, settings.esc, today);
           if (!alreadyEscalated) {
             await deps.tasks.createEscalationTask({
               organizationId,

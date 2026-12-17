@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
+import { AliceDraftNotice, useAliceDraftPrefill, useAliceDraftStore, useSupplierDraft } from "@/modules/ai";
 import { FormField, FormSection } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
+import { cn } from "@/shared/lib/utils";
 import { CATREQ, REQ } from "../lib/asl-display";
 import {
   useAslSettingsQuery,
@@ -28,6 +30,21 @@ export function AslSettingsPanel({ canEdit = true }: AslSettingsPanelProps) {
   const [intervalStandard, setIntervalStandard] = useState(24);
   const [criteria, setCriteria] = useState<AslCriterion[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const draft = useSupplierDraft(["asl_settings"]);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+
+  /** ALICE's changed values, on top of the saved settings. */
+  function applyDraft(f: Record<string, unknown>) {
+    if (typeof f.lead === "number") setLead(f.lead);
+    if (typeof f.follow === "number") setFollow(f.follow);
+    if (typeof f.esc === "number") setEsc(f.esc);
+    if (typeof f.from === "string") setFrom(f.from);
+    const interval = (f.interval ?? {}) as Partial<Record<"Critical" | "High" | "Standard", number>>;
+    if (typeof interval.Critical === "number") setIntervalCritical(interval.Critical);
+    if (typeof interval.High === "number") setIntervalHigh(interval.High);
+    if (typeof interval.Standard === "number") setIntervalStandard(interval.Standard);
+    if (Array.isArray(f.criteria)) setCriteria((f.criteria as AslCriterion[]).map((c) => ({ ...c })));
+  }
 
   useEffect(() => {
     const s = settingsQuery.data;
@@ -40,7 +57,12 @@ export function AslSettingsPanel({ canEdit = true }: AslSettingsPanelProps) {
     setIntervalHigh(s.interval.High);
     setIntervalStandard(s.interval.Standard);
     setCriteria(s.criteria.map((c) => ({ ...c })));
+    // A refetch must not wipe what ALICE drafted.
+    if (draft) applyDraft(draft.draft.fields);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsQuery.data]);
+
+  const draftAnchor = useAliceDraftPrefill(settingsQuery.data ? draft : null, applyDraft);
 
   async function handleSave() {
     setError(null);
@@ -72,6 +94,7 @@ export function AslSettingsPanel({ canEdit = true }: AslSettingsPanelProps) {
         criteria: parsed.data.criteria,
       });
       notify.success("Settings saved");
+      if (draft) markDraftSaved(draft.key, { reference: "Supplier settings", href: "/suppliers?view=settings" });
     } catch (err) {
       notify.fromError(err, "Unable to save settings");
     }
@@ -86,7 +109,8 @@ export function AslSettingsPanel({ canEdit = true }: AslSettingsPanelProps) {
   const weightTotal = criteria.reduce((sum, c) => sum + c.w, 0);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div ref={draftAnchor} className={cn("mx-auto max-w-3xl space-y-6", draft && "scroll-mt-4")}>
+      {draft ? <AliceDraftNotice draft={draft.draft} /> : null}
       <FormSection
         title="Notification timing"
         description="Lead time for ‘expiring soon’, follow-up and escalation intervals (days)."

@@ -16,6 +16,8 @@ import {
 import { roleFormSchema } from "../schemas";
 import { TrainingLevelBadge } from "./training-badges";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { AliceDraftNotice, useAliceDraftStore, useTrainingDraft } from "@/modules/ai";
+import { draftIds } from "../lib/alice-draft";
 
 export type TrainingRoleSheetMode = "create" | "view" | "edit";
 
@@ -51,6 +53,8 @@ export function TrainingRoleSheet({
 
   const roles = rolesQuery.data ?? [];
   const role = roles.find((r) => r.id === roleId) ?? null;
+  const draft = useTrainingDraft(mode === "edit" ? ["update_training_role"] : [], roleId ?? null);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
   const comps = (compsQuery.data ?? []).filter((c) => !c.archived);
   const compName = (id: string) =>
     comps.find((c) => c.id === id || c.key === id)?.name ?? id;
@@ -69,7 +73,15 @@ export function TrainingRoleSheet({
     setDescription(role.description ?? "");
     setMandatory(role.mandatory ?? []);
     setDesirable(role.desirable ?? []);
-  }, [open, mode, role]);
+    // ALICE's course lists on top (kept across refetches).
+    if (draft) {
+      const m = draftIds(draft.draft.fields, "mandatory");
+      const d = draftIds(draft.draft.fields, "desirable");
+      if (m) setMandatory(m);
+      if (d) setDesirable(d);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, mode, role, draft?.key]);
 
   function toggle(list: string[], id: string, set: (v: string[]) => void) {
     set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -119,6 +131,7 @@ export function TrainingRoleSheet({
           },
         });
         notify.success("Role updated");
+        if (draft) markDraftSaved(draft.key, { reference: parsed.data.name, href: "/training?view=roles" });
         onModeChange("view");
       }
     } catch (error) {
@@ -267,6 +280,7 @@ export function TrainingRoleSheet({
 
       {editing ? (
         <div className="space-y-4">
+          {draft ? <AliceDraftNotice draft={draft.draft} currentUpdatedAt={role?.updatedAt} /> : null}
           <FormSection title="Details">
             <div className="grid gap-3">
               <FormField label="Name">

@@ -2,6 +2,13 @@ import { useMemo, useState, type FormEvent } from "react";
 import { FormField, FormSection } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
+import { cn } from "@/shared/lib/utils";
+import {
+  ALICE_DRAFT_RING,
+  AliceDraftNotice,
+  useAliceDraftPrefill,
+  type useReviewDraft,
+} from "@/modules/ai";
 import { FileDropZone, type FileMetaInfo } from "@/modules/files";
 import { useFunctionalUnitsQuery } from "@/modules/functional-units/hooks/use-functional-units";
 import { useUsersQuery } from "@/modules/users/hooks/use-users";
@@ -32,6 +39,8 @@ type ReviewFormProps = {
   ) => Promise<void> | void;
   onCancel?: () => void;
   submitLabel: string;
+  /** An ALICE draft for this form: prefills it once; the user still saves. */
+  draft?: ReturnType<typeof useReviewDraft>;
 };
 
 function toDateInputValue(value?: string): string {
@@ -58,6 +67,7 @@ export function ReviewForm({
   onSubmit,
   onCancel,
   submitLabel,
+  draft = null,
 }: ReviewFormProps) {
   const [title, setTitle] = useState(initialReview?.title ?? "");
   const [date, setDate] = useState(toDateInputValue(initialReview?.date));
@@ -77,6 +87,20 @@ export function ReviewForm({
   const [agendaFiles, setAgendaFiles] = useState<AttachmentInput[]>([]);
   const [minutesFiles, setMinutesFiles] = useState<AttachmentInput[]>([]);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  // ALICE's draft: only the fields she drafted change; the rest keep the review's values.
+  const anchor = useAliceDraftPrefill<HTMLFormElement>(draft, (f) => {
+    if (typeof f.title === "string") setTitle(f.title);
+    if (typeof f.date === "string") setDate(f.date.slice(0, 10));
+    if (typeof f.time === "string") setTime(f.time);
+    else if (f.time === null) setTime("");
+    if (mode === "create") {
+      if (typeof f.interval === "string") setInterval(f.interval as ReviewInterval);
+      if (typeof f.privacy === "string") setPrivacy(f.privacy as ReviewPrivacy);
+      if (typeof f.businessUnitId === "string") setBusinessUnitId(f.businessUnitId);
+    }
+    if (Array.isArray(f.attendees)) setAttendees(f.attendees.filter((a): a is string => typeof a === "string"));
+  });
 
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
   const unitsQuery = useFunctionalUnitsQuery({ page: 1, pageSize: 100 });
@@ -214,11 +238,18 @@ export function ReviewForm({
 
   return (
     <form
+      ref={anchor}
       id={formId}
       className="space-y-6"
       onSubmit={(e) => void handleSubmit(e)}
       noValidate
     >
+      {draft ? (
+        <AliceDraftNotice
+          draft={draft.draft}
+          currentUpdatedAt={initialReview?.updatedAt ?? null}
+        />
+      ) : null}
       <FormSection title="Review details">
         <FormField label="Title" required error={fieldErrors.title}>
           <input
@@ -410,6 +441,7 @@ export function ReviewForm({
           submitLabel={submitLabel}
           pending={pending}
           onCancel={onCancel}
+          highlight={Boolean(draft)}
         />
       ) : null}
     </form>
@@ -421,11 +453,14 @@ export function ReviewFormActions({
   submitLabel,
   pending,
   onCancel,
+  highlight = false,
 }: {
   formId: string;
   submitLabel: string;
   pending?: boolean;
   onCancel?: () => void;
+  /** Ring the save button: an ALICE draft is waiting for it. */
+  highlight?: boolean;
 }) {
   return (
     <div className="flex flex-wrap justify-end gap-2">
@@ -443,6 +478,7 @@ export function ReviewFormActions({
         type="submit"
         form={formId}
         disabled={pending}
+        className={cn(highlight && ALICE_DRAFT_RING)}
         data-tour="reviews.submit"
       >
         {pending ? "Saving…" : submitLabel}

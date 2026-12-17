@@ -1,0 +1,162 @@
+{
+ "_note": "Constructed from each portal's documented response shape, for tests. Not real notices.",
+ "uri": "https://api.publiccontractsscotland.gov.uk/v1/Notices",
+ "version": "1.1",
+ "license": "http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+ "releases": [
+  {
+   "ocid": "ocds-r6ebe6-0000812345",
+   "id": "DEC512345",
+   "date": "2026-12-10T09:30:00Z",
+   "tag": [
+    "tender"
+   ],
+   "language": "en",
+   "buyer": {
+    "id": "GB-GCC",
+    "name": "Glasgow City Council"
+   },
+   "parties": [
+    {
+     "id": "GB-GCC",
+     "name": "Glasgow City Council",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "locality": "Glasgow",
+      "region": "UKM82",
+      "postalCode": "G1 1DU"
+     }
+    }
+   ],
+   "tender": {
+    "id": "DEC512345",
+    "title": "Maintenance and LOLER Inspection of Lifting Equipment",
+    "description": "Planned maintenance and thorough examination under LOLER of hoists, lifts and lifting accessories across 120 council buildings. ISO 9001 certification is required. Public liability insurance of at least \u00a310m is required.",
+    "status": "active",
+    "mainProcurementCategory": "services",
+    "classification": {
+     "scheme": "CPV",
+     "id": "50532000"
+    },
+    "items": [
+     {
+      "id": "1",
+      "classification": {
+       "scheme": "CPV",
+       "id": "50532000"
+      },
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "71631300"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKM82"
+       }
+      ]
+     }
+    ],
+    "value": {
+     "amount": 640000,
+     "currency": "GBP"
+    },
+    "minValue": {
+     "amount": 480000,
+     "currency": "GBP"
+    },
+    "tenderPeriod": {
+     "endDate": "2027-01-22T12:00:00Z"
+    },
+    "documents": [
+     {
+      "id": "d1",
+      "documentType": "tenderNotice",
+      "title": "Contract notice",
+      "url": "https://www.publiccontractsscotland.gov.uk/search/show/search_view.aspx?ID=DEC512345",
+      "format": "text/html"
+     }
+    ]
+   }
+  },
+  {
+   "ocid": "ocds-r6ebe6-0000799001",
+   "id": "NOV499001",
+   "date": "2026-12-08T14:00:00Z",
+   "tag": [
+    "award"
+   ],
+   "buyer": {
+    "id": "GB-NHSL",
+    "name": "NHS Lothian"
+   },
+   "parties": [
+    {
+     "id": "GB-NHSL",
+     "name": "NHS Lothian",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKM75"
+     }
+    },
+    {
+     "id": "S1",
+     "name": "Caledonian Lifting Ltd",
+     "roles": [
+      "supplier"
+     ]
+    }
+   ],
+   "tender": {
+    "title": "Patient Hoist Servicing",
+    "classification": {
+     "scheme": "CPV",
+     "id": "50421000"
+    }
+   },
+   "awards": [
+    {
+     "id": "a1",
+     "status": "active",
+     "date": "2026-12-01",
+     "value": {
+      "amount": 210000,
+      "currency": "GBP"
+     },
+     "suppliers": [
+      {
+       "id": "S1",
+       "name": "Caledonian Lifting Ltd"
+      }
+     ],
+     "contractPeriod": {
+      "startDate": "2027-01-01",
+      "endDate": "2029-12-31"
+     }
+    }
+   ]
+  },
+  {
+   "ocid": "ocds-r6ebe6-0000700000",
+   "id": "OCT400000",
+   "date": "2026-10-02T10:00:00Z",
+   "tag": [
+    "tender"
+   ],
+   "buyer": {
+    "name": "Fife Council"
+   },
+   "tender": {
+    "title": "Old notice before the checkpoint",
+    "tenderPeriod": {
+     "endDate": "2026-11-01T12:00:00Z"
+    }
+   }
+  }
+ ]
+}

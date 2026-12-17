@@ -88,6 +88,14 @@ export function createTrainingFilesAdapter(
         },
       };
     },
+    async writeFile(input) {
+      if (!storage.writeObject) return null;
+      const bucket = resolveBucket(input.organizationId);
+      const ext = input.fileName.includes(".") ? input.fileName.slice(input.fileName.lastIndexOf(".") + 1) : "bin";
+      const key = `${randomUUID()}.${ext}`;
+      await storage.writeObject({ bucket, key, body: input.body, contentType: input.contentType });
+      return { Name: input.fileName, Key: key, key, Bucket: bucket, Size: input.body.length };
+    },
   };
 }
 

@@ -21,7 +21,8 @@ function iso(value: Date | string | null | undefined): string | null {
   return value.toISOString();
 }
 
-function toDomain(doc: AslSupplierDocument): AslSupplier {
+/** Stored document → domain supplier (exported for read-only callers such as ALICE). */
+export function toAslSupplier(doc: AslSupplierDocument): AslSupplier {
   return {
     id: String(doc._id),
     organizationId: doc.organizationId,
@@ -132,7 +133,7 @@ export function createAslSupplierRepository() {
         updatedOn: null,
         deletedAt: null,
       });
-      return toDomain(doc.toObject() as AslSupplierDocument);
+      return toAslSupplier(doc.toObject() as AslSupplierDocument);
     },
 
     async findById(
@@ -144,7 +145,7 @@ export function createAslSupplierRepository() {
         organizationId,
         deletedAt: null,
       }).lean();
-      return doc ? toDomain(doc as AslSupplierDocument) : null;
+      return doc ? toAslSupplier(doc as AslSupplierDocument) : null;
     },
 
     async findByIdIncludingDeleted(
@@ -152,7 +153,7 @@ export function createAslSupplierRepository() {
       id: string
     ): Promise<AslSupplier | null> {
       const doc = await Model.findOne({ _id: id, organizationId }).lean();
-      return doc ? toDomain(doc as AslSupplierDocument) : null;
+      return doc ? toAslSupplier(doc as AslSupplierDocument) : null;
     },
 
     async listAllLive(organizationId: string): Promise<AslSupplier[]> {
@@ -163,7 +164,7 @@ export function createAslSupplierRepository() {
       })
         .sort({ createdAt: -1, name: 1 })
         .lean();
-      return docs.map((d) => toDomain(d as AslSupplierDocument));
+      return docs.map((d) => toAslSupplier(d as AslSupplierDocument));
     },
 
     async listAllInOrg(organizationId: string): Promise<AslSupplier[]> {
@@ -173,7 +174,7 @@ export function createAslSupplierRepository() {
       })
         .sort({ createdAt: -1, name: 1 })
         .lean();
-      return docs.map((d) => toDomain(d as AslSupplierDocument));
+      return docs.map((d) => toAslSupplier(d as AslSupplierDocument));
     },
 
     async list(
@@ -211,7 +212,7 @@ export function createAslSupplierRepository() {
       ]);
 
       return {
-        items: docs.map((d) => toDomain(d as AslSupplierDocument)),
+        items: docs.map((d) => toAslSupplier(d as AslSupplierDocument)),
         page,
         pageSize,
         total,
@@ -253,7 +254,7 @@ export function createAslSupplierRepository() {
         },
         { returnDocument: "after" }
       ).lean();
-      return doc ? toDomain(doc as AslSupplierDocument) : null;
+      return doc ? toAslSupplier(doc as AslSupplierDocument) : null;
     },
 
     async softDelete(

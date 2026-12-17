@@ -5,8 +5,11 @@ import { EmptyState } from "@/shared/components/empty-state";
 import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
-import { uploadViaPublicSelfToken } from "../api/training";
+import { uploadViaPublicSelfToken, type LearnerChannel } from "../api/training";
+import { CoursePlayer } from "../components/course-player";
+import { MyCoursesSection } from "../components/my-courses-section";
 import {
+  useMyCoursesQuery,
   usePublicSelfAcknowledgeMutation,
   usePublicSelfQuery,
   usePublicSelfUploadMutation,
@@ -36,6 +39,13 @@ export function PublicMyTrainingPage() {
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Training Courses: the person's assigned courses, through the same link.
+  const channel = useMemo<LearnerChannel | null>(
+    () => (token ? { kind: "token", token } : null),
+    [token]
+  );
+  const coursesQuery = useMyCoursesQuery(channel);
+  const [playingId, setPlayingId] = useState<string | null>(null);
 
   const data = selfQuery.data;
 
@@ -148,6 +158,16 @@ export function PublicMyTrainingPage() {
     );
   }
 
+  const courses = coursesQuery.data?.assignments ?? [];
+  const playing = courses.find((a) => a.id === playingId) ?? null;
+  if (playing && channel) {
+    return (
+      <div className="flex min-h-screen justify-center bg-muted/40 px-4 py-10">
+        <CoursePlayer channel={channel} assignment={playing} onExit={() => setPlayingId(null)} />
+      </div>
+    );
+  }
+
   const { person, summary, booked, orgName, competencies } = data;
   const compById = (cid: string): TrainingCompetency | undefined =>
     competencies.find((c) => c.id === cid || c.key === cid);
@@ -173,6 +193,22 @@ export function PublicMyTrainingPage() {
             ) : null}
           </p>
         </div>
+
+        {courses.length > 0 ? (
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold">Courses</h2>
+            <MyCoursesSection
+              assignments={courses}
+              onOpen={(a) => setPlayingId(a.id)}
+              channel={{ kind: "token", token }}
+              evidenceHint={
+                data.settings.allowSelfUpload
+                  ? "upload a certificate below or attend a session"
+                  : "attend a session or give your certificate to your manager"
+              }
+            />
+          </section>
+        ) : null}
 
         <section className="rounded-xl border border-border-subtle bg-card p-5 shadow-sm">
           <h2 className="text-sm font-semibold">Outstanding</h2>

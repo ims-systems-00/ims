@@ -1,4 +1,6 @@
 import type {
+  TrainingAssignmentReason,
+  TrainingAssignmentStatus,
   TrainingCellState,
   TrainingHubView,
   TrainingPersonStatus,
@@ -12,6 +14,8 @@ export const TRAINING_VIEW_LABELS: Record<TrainingHubView, string> = {
   plan: "Training plan",
   sessions: "Sessions",
   courses: "Courses",
+  assignments: "Assignments",
+  insights: "Insights",
   roles: "Roles",
   auditor: "Auditor pack",
   settings: "Settings",
@@ -178,3 +182,22 @@ export function nextWorkingDaySlot(
   while (slot.getDay() === 0 || slot.getDay() === 6) slot.setDate(slot.getDate() + 1);
   return { date: localIsoDate(slot), time: `${String(hour).padStart(2, "0")}:00` };
 }
+
+/* ------------------------- Assignments (Training Courses) ------------------------- */
+
+export const ASSIGNMENT_STATUS_LABELS: Record<TrainingAssignmentStatus, string> = {
+  assigned: "Assigned",
+  "in-progress": "In progress",
+  failed: "Not passed yet",
+  passed: "Passed",
+  "needs-support": "Needs support",
+  cancelled: "Cancelled",
+};
+
+export const ASSIGNMENT_REASON_LABELS: Record<TrainingAssignmentReason, string> = {
+  role: "Role requirement",
+  renewal: "Renewal",
+  "new-starter": "New starter",
+  manual: "Assigned by hand",
+  session: "From a session",
+};

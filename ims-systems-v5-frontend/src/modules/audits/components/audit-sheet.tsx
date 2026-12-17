@@ -9,8 +9,11 @@ import { notify } from "@/shared/lib/toast";
 import { formatDate } from "@/shared/lib/format-date";
 import { SheetPanelTabs } from "@/modules/activities";
 import {
+  AliceDraftNotice,
   AnalyticalAssistantSheet,
   buildAuditAssistantContext,
+  useAliceDraftStore,
+  useRegisterDraft,
 } from "@/modules/ai";
 import { useCurrentOrganisationQuery } from "@/modules/organisation";
 import {
@@ -40,7 +43,7 @@ import type {
   UpdateAuditInput,
 } from "../types";
 import { AuditDetails, AuditDetailsLoading } from "./audit-details";
-import { AuditForm, AuditFormActions } from "./audit-form";
+import { AuditForm, AuditFormActions, type AuditDraftValues } from "./audit-form";
 import { AuditLifecyclePanel } from "./audit-lifecycle-panel";
 import { AuditLinkedControls } from "./audit-linked-controls";
 import { AuditRelatedTasks } from "./audit-related-tasks";
@@ -113,6 +116,13 @@ export function AuditSheet({
   }, [open]);
 
   useSetupSignal("audits.assist-opened", aliceOpen);
+
+  // A schedule draft ALICE prepared (the user still checks and saves). It
+  // belongs to the list of its own type.
+  const aliceDraftRaw = useRegisterDraft("audits", "create");
+  const aliceDraft =
+    aliceDraftRaw && aliceDraftRaw.draft.fields.type === auditType ? aliceDraftRaw : null;
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
 
   const auditQuery = useAuditQuery(
     mode === "create" ? undefined : (auditId ?? undefined)
@@ -197,6 +207,13 @@ export function AuditSheet({
     });
     if (result.status !== "saved") return;
     const created = result.saved.items[0];
+    if (aliceDraft && created) {
+      const count = result.saved.items.length;
+      markDraftSaved(aliceDraft.key, {
+        reference: count > 1 ? `${created.reference} and ${count - 1} more` : created.reference,
+        href: `/audits/${auditType.toLowerCase()}?audit=${created.id}`,
+      });
+    }
     if (created) setLastAuditContext({ auditId: created.id });
     signalSetupEvent("audits.scheduled");
   }
@@ -377,15 +394,20 @@ export function AuditSheet({
         }
       >
         {mode === "create" ? (
-          <AuditForm
-            mode="create"
-            formId={formId}
-            pending={pending}
-            hideActions
-            fixedType={auditType}
-            submitLabel="Schedule audit"
-            onSubmit={handleCreate}
-          />
+          <>
+            {aliceDraft ? <AliceDraftNotice draft={aliceDraft.draft} /> : null}
+            <AuditForm
+              key={aliceDraft?.key ?? "blank"}
+              mode="create"
+              formId={formId}
+              pending={pending}
+              hideActions
+              fixedType={auditType}
+              draft={aliceDraft?.draft.fields as AuditDraftValues | undefined}
+              submitLabel="Schedule audit"
+              onSubmit={handleCreate}
+            />
+          </>
         ) : null}
 
         {mode !== "create" && auditQuery.isLoading ? (

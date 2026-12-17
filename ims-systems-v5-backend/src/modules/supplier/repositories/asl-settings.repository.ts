@@ -1,4 +1,5 @@
 import {
+  ASL_SETTINGS_DEFAULTS,
   DEFAULT_ASL_CRITERIA,
   DEFAULT_ASL_INTERVAL,
   type AslCriticality,
@@ -16,7 +17,8 @@ function iso(value: Date | string | null | undefined): string | null {
   return value.toISOString();
 }
 
-function toDomain(doc: AslSettingsDocument): AslSettings {
+/** Stored document → domain settings (exported for read-only callers such as ALICE). */
+export function toAslSettings(doc: AslSettingsDocument): AslSettings {
   const interval = doc.interval ?? DEFAULT_ASL_INTERVAL;
   return {
     id: String(doc._id),
@@ -52,20 +54,18 @@ export function createAslSettingsRepository(defaultFromEmail: string) {
   return {
     async getOrCreate(organizationId: string): Promise<AslSettings> {
       const existing = await Model.findOne({ organizationId }).lean();
-      if (existing) return toDomain(existing as AslSettingsDocument);
+      if (existing) return toAslSettings(existing as AslSettingsDocument);
 
       const created = await Model.create({
         organizationId,
-        lead: 30,
-        follow: 7,
-        esc: 14,
+        ...ASL_SETTINGS_DEFAULTS,
         from: defaultFromEmail,
         interval: { ...DEFAULT_ASL_INTERVAL },
         criteria: [...DEFAULT_ASL_CRITERIA],
         updatedBy: null,
         updatedOn: null,
       });
-      return toDomain(created.toObject() as AslSettingsDocument);
+      return toAslSettings(created.toObject() as AslSettingsDocument);
     },
 
     async update(
@@ -98,7 +98,7 @@ export function createAslSettingsRepository(defaultFromEmail: string) {
       if (!doc) {
         return this.getOrCreate(organizationId);
       }
-      return toDomain(doc as AslSettingsDocument);
+      return toAslSettings(doc as AslSettingsDocument);
     },
   };
 }

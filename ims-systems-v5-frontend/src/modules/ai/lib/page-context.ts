@@ -5,11 +5,15 @@ function moduleFromPath(pathname: string): AiChatModuleHint {
   if (pathname.startsWith("/incidents")) return "incidents";
   if (pathname.startsWith("/audits")) return "audits";
   if (pathname.startsWith("/documents")) return "documents";
+  // Before the rest of Compliance: the legal register has its own tools.
+  if (pathname.startsWith("/compliance/legal-register")) return "legal_register";
   if (pathname.startsWith("/compliance")) return "compliance";
   if (pathname.startsWith("/ofi")) return "ofi";
   if (pathname.startsWith("/tasks")) return "tasks";
   if (pathname.startsWith("/suppliers")) return "suppliers";
   if (pathname.startsWith("/customers")) return "customers";
+  if (pathname.startsWith("/inventory")) return "inventory";
+  if (pathname.startsWith("/training")) return "training";
   return "other";
 }
 
@@ -36,6 +40,33 @@ export function buildPageContext(
   if (control) selectedIds.push({ module: "compliance", id: control });
   const task = params.get("task");
   if (task) selectedIds.push({ module: "tasks", id: task });
+  if (moduleHint === "inventory") {
+    const asset = params.get("asset");
+    if (asset) selectedIds.push({ module: "inventory", id: asset });
+    const stock = params.get("stock");
+    if (stock) selectedIds.push({ module: "inventory_stock", id: stock });
+  }
+  if (moduleHint === "suppliers") {
+    // The ASL hub's open supplier; ALICE reads it with get_supplier.
+    const supplier = params.get("supplier");
+    if (supplier) selectedIds.push({ module: "suppliers", id: supplier });
+  }
+
+  if (moduleHint === "training") {
+    // The training hub's open person, session or course; ALICE reads each with its get_training_ tool.
+    const person = params.get("person");
+    if (person) selectedIds.push({ module: "training", id: person });
+    const session = params.get("session");
+    if (session) selectedIds.push({ module: "training_session", id: session });
+    const course = params.get("course");
+    if (course) selectedIds.push({ module: "training_course", id: course });
+  }
+
+  if (moduleHint === "legal_register") {
+    // The register's open duty (?duty=); ALICE reads it with get_legal_duty.
+    const duty = params.get("duty");
+    if (duty) selectedIds.push({ module: "legal_duty", id: duty });
+  }
 
   const nodeMatch = pathname.match(
     /\/documents\/repositories\/([^/]+)\/nodes\/([^/]+)/
@@ -82,6 +113,12 @@ export function moduleLabelForHint(moduleHint: string): string {
       return "Suppliers";
     case "customers":
       return "Customers";
+    case "inventory":
+      return "Inventory";
+    case "training":
+      return "Training";
+    case "legal_register":
+      return "Legal register";
     default:
       return "IMS";
   }
@@ -151,8 +188,35 @@ export function suggestedPromptsForModule(
       ];
     case "suppliers":
       return [
-        "Which suppliers need attention or review?",
-        "Summarise supplier-related risks or incidents",
+        "Which suppliers need attention first?",
+        "Which supplier documents have expired or expire soon?",
+        "Which supplier evaluations are overdue or due soon?",
+        "Is our approved supplier list ready for the audit?",
+        "Can we still use this supplier?",
+      ];
+    case "inventory":
+      return [
+        "What inspections are overdue or due soon?",
+        "Is this asset OK to use?",
+        "Who can sign off LOLER and calibration checks?",
+        "Which consumables are low or expiring?",
+      ];
+    case "training":
+      return [
+        "Where are our training gaps?",
+        "What training expires in the next 60 days?",
+        "Who do I need to book on courses?",
+        "Is our training ready for the audit (7.2)?",
+        "Which training results are waiting to be verified?",
+        "Which online courses are overdue or need support?",
+      ];
+    case "legal_register":
+      return [
+        "What legislation applies to us?",
+        "Which items are overdue for review?",
+        "Which legal duties have no evidence linked?",
+        "What changed in the register this year?",
+        "Is the legal register ready for the audit (6.1.3 / 9.1.2)?",
       ];
     case "customers":
       return [

@@ -28,6 +28,10 @@ function toDomain(doc: TrainingRecordDocument): TrainingRecord {
     acknowledged: Boolean(doc.acknowledged),
     note: doc.note ?? "",
     toVerify: Boolean(doc.toVerify),
+    score: doc.score ?? null,
+    passMark: doc.passMark ?? null,
+    attemptId: doc.attemptId ?? null,
+    contentVersion: doc.contentVersion ?? null,
     t: doc.t,
     createdAt: iso(doc.createdAt) ?? new Date().toISOString(),
     updatedAt: iso(doc.updatedAt) ?? new Date().toISOString(),
@@ -92,6 +96,10 @@ export function createTrainingRecordRepository() {
         enteredById?: string | null;
         acknowledged?: boolean;
         toVerify?: boolean;
+        score?: number | null;
+        passMark?: number | null;
+        attemptId?: string | null;
+        contentVersion?: number | null;
       }
     ): Promise<TrainingRecord> {
       const doc = await Model.create({
@@ -110,6 +118,10 @@ export function createTrainingRecordRepository() {
         acknowledged: Boolean(input.acknowledged),
         note: input.note?.trim() ?? "",
         toVerify: Boolean(input.toVerify),
+        score: input.score ?? null,
+        passMark: input.passMark ?? null,
+        attemptId: input.attemptId ?? null,
+        contentVersion: input.contentVersion ?? null,
         t: input.t,
       });
       return toDomain(doc.toObject() as TrainingRecordDocument);
@@ -145,3 +157,6 @@ export function createTrainingRecordRepository() {
     },
   };
 }
+
+/** The document mapper, for read-only callers that build their own filter (ALICE). */
+export const toTrainingRecord = toDomain;

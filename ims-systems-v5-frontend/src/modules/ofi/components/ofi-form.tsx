@@ -21,10 +21,21 @@ type OfiFormProps = {
   /** Audit-sourced OFIs lock title and description. */
   lockContent?: boolean;
   initialOfi?: Ofi;
+  /** Values ALICE drafted; they win over the record's own values. */
+  draft?: OfiDraftValues;
   onSubmit: (values: CreateOfiInput | UpdateOfiInput) => Promise<void> | void;
   onCancel?: () => void;
   submitLabel: string;
 };
+
+/** The API-shaped fields of an ALICE OFI draft that this form shows. */
+export type OfiDraftValues = Partial<{
+  title: string;
+  opportunityForImprovement: string;
+  ownerId: string;
+  businessUnitId: string;
+  cost: number;
+}>;
 
 function parseCost(value: string): number | undefined {
   const trimmed = value.trim();
@@ -40,20 +51,21 @@ export function OfiForm({
   hideActions = false,
   lockContent = false,
   initialOfi,
+  draft,
   onSubmit,
   onCancel,
   submitLabel,
 }: OfiFormProps) {
-  const [title, setTitle] = useState(initialOfi?.title ?? "");
+  const [title, setTitle] = useState(draft?.title ?? initialOfi?.title ?? "");
   const [opportunityForImprovement, setOpportunityForImprovement] = useState(
-    initialOfi?.opportunityForImprovement ?? ""
+    draft?.opportunityForImprovement ?? initialOfi?.opportunityForImprovement ?? ""
   );
-  const [ownerId, setOwnerId] = useState(initialOfi?.ownerId ?? "");
+  const [ownerId, setOwnerId] = useState(draft?.ownerId ?? initialOfi?.ownerId ?? "");
   const [businessUnitId, setBusinessUnitId] = useState(
-    initialOfi?.businessUnitId ?? ""
+    draft?.businessUnitId ?? initialOfi?.businessUnitId ?? ""
   );
   const [cost, setCost] = useState(
-    initialOfi?.cost != null ? String(initialOfi.cost) : ""
+    draft?.cost != null ? String(draft.cost) : initialOfi?.cost != null ? String(initialOfi.cost) : ""
   );
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 

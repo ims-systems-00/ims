@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileText } from "lucide-react";
 import { FileDropZone, createViewUrl } from "@/modules/files";
+import { AliceDraftNotice, useAliceDraftPrefill, useAliceDraftStore, useInventoryDraft } from "@/modules/ai";
 import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { notify } from "@/shared/lib/toast";
@@ -103,6 +104,23 @@ export function InventoryChecksPanel({
   const [fileId, setFileId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // ALICE's drafted result: fill the form once; the user checks, attaches the certificate and saves.
+  const draft = useInventoryDraft(["record_check"], asset.id);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+  const listed = settingsQuery.data?.competentPersons ?? [];
+  const formAnchor = useAliceDraftPrefill<HTMLFormElement>(settingsQuery.data ? draft : null, (f) => {
+    const name = String(f.by ?? "");
+    // Use the list's own spelling so the competent-person select shows it.
+    const spelled = listed.find((p) => p.trim().toLowerCase() === name.trim().toLowerCase()) ?? name;
+    setCheckName(String(f.checkName ?? ""));
+    setDate(typeof f.date === "string" ? f.date : todayIso());
+    setResult((f.result as (typeof INVENTORY_CHECK_RESULTS)[number]) ?? "Pass");
+    setBy(spelled);
+    setRef(String(f.ref ?? ""));
+    setNote(String(f.note ?? ""));
+    setError(null);
+  });
+
   const selectedCheck =
     (checkName && scheduled.some((d) => d.name === checkName) ? checkName : "") ||
     defaultCheckName(
@@ -171,6 +189,12 @@ export function InventoryChecksPanel({
       errorMessage: "Unable to save check result",
     });
     if (res.status === "saved") {
+      if (draft) {
+        markDraftSaved(draft.key, {
+          reference: asset.tag,
+          href: `/inventory?asset=${encodeURIComponent(asset.id)}&tab=checks`,
+        });
+      }
       setBy("");
       setRef("");
       setNote("");
@@ -249,10 +273,12 @@ export function InventoryChecksPanel({
 
       {canEdit && scheduled.length > 0 ? (
         <form
+          ref={formAnchor}
           className="space-y-3 rounded-xl border border-border-subtle p-3"
           onSubmit={(e) => void handleSave(e)}
         >
           <div className="text-sm font-semibold">Record a result</div>
+          {draft ? <AliceDraftNotice draft={draft.draft} compact /> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <FormField label="Check" required>
               <select

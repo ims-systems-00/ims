@@ -23,6 +23,8 @@ const trainingCompetencySchema = new Schema(
     provider: { type: String, default: "" },
     archived: { type: Boolean, default: false },
     custom: { type: Boolean, default: true },
+    /** Training Courses: the published course content, when it has one. */
+    contentId: { type: String, default: null },
   },
   { timestamps: true, collection: "training_competencies" }
 );

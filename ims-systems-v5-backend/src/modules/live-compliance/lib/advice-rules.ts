@@ -195,6 +195,22 @@ export function buildAdvice(s: ComplianceSnapshot): AdviceItem[] {
         fix: { kind: "training.verify", params: { count: unverified } },
       });
     }
+    const support = s.training.needsSupport ?? 0;
+    if (support > 0) {
+      // Training Courses: every attempt used without a pass. A person decides
+      // what help to give, so this hands off to Assignments (no guided fix).
+      add({
+        id: "training-support",
+        module: "training",
+        clause: "7.2",
+        standards: inScope(ALL),
+        severity: "med",
+        due: null,
+        title: `${plural(support, "person", "people")} need${support === 1 ? "s" : ""} support on a course`,
+        why: "They used every attempt without reaching the pass mark. Give them help, then another attempt.",
+        action: { type: "navigate", label: "Open assignments", href: `/training${q({ view: "assignments", status: "needs-support" })}` },
+      });
+    }
     for (const ack of s.training.acknowledgements) {
       if (!ack.required || ack.acknowledged / ack.required >= ACK_TARGET) continue;
       const outstanding = ack.required - ack.acknowledged;

@@ -38,6 +38,14 @@ import {
 } from "../types";
 import { TrainingPersonStatusBadge } from "./training-badges";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { cn } from "@/shared/lib/utils";
+import {
+  AliceDraftNotice,
+  useAliceDraftPrefill,
+  useAliceDraftStore,
+  useTrainingDraft,
+} from "@/modules/ai";
+import { ALICE_DRAFT_RING, draftIds, draftString } from "../lib/alice-draft";
 
 export type TrainingPersonSheetMode = "create" | "view" | "edit";
 
@@ -78,6 +86,7 @@ export function TrainingPersonSheet({
     "Active"
   );
   const [roles, setRoles] = useState<string[]>([]);
+  const [extra, setExtra] = useState<string[]>([]);
   const [company, setCompany] = useState("");
   const [selfUrl, setSelfUrl] = useState("");
   const [qr, setQr] = useState("");
@@ -110,6 +119,14 @@ export function TrainingPersonSheet({
   const usersQuery = useUsersQuery({ page: 1, pageSize: 100 });
   const verifyRecordMutation = useVerifyRecordMutation();
   const action = useSheetAction();
+  // ALICE's drafts for this sheet (the user still saves each one).
+  const formDraft = useTrainingDraft(
+    mode === "create" ? ["add_training_person"] : mode === "edit" ? ["update_training_person"] : [],
+    mode === "create" ? undefined : (personId ?? null)
+  );
+  const recordDraft = useTrainingDraft(["training_record"], personId ?? null);
+  const leaverDraft = useTrainingDraft(["training_leaver"], personId ?? null);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
 
   const person = personQuery.data;
   const allRoles = rolesQuery.data ?? [];
@@ -161,6 +178,7 @@ export function TrainingPersonSheet({
       setEmail("");
       setStatus("Active");
       setRoles([]);
+      setExtra([]);
       setCompany("");
       return;
     }
@@ -172,8 +190,44 @@ export function TrainingPersonSheet({
     setEmail(person.email ?? "");
     setStatus(person.status);
     setRoles(person.roles ?? []);
+    setExtra(person.extra ?? []);
     setCompany(person.company ?? "");
   }, [open, initKey, mode, person]);
+
+  /** ALICE's values on top of the form (after it is initialised). */
+  function applyFormDraft(f: Record<string, unknown>) {
+    const v = (k: string) => draftString(f, k);
+    if (v("name") !== undefined) setName(v("name")!);
+    if (v("site") !== undefined) setSite(v("site")!);
+    if (v("manager") !== undefined) setManager(v("manager")!);
+    if (v("start") !== undefined) setStart(v("start")!);
+    if (v("email") !== undefined) setEmail(v("email")!);
+    const st = v("status");
+    if (st && (TRAINING_PERSON_STATUSES as readonly string[]).includes(st)) {
+      setStatus(st as (typeof TRAINING_PERSON_STATUSES)[number]);
+    }
+    const r = draftIds(f, "roles");
+    if (r) setRoles(r);
+    const x = draftIds(f, "extra");
+    if (x) setExtra(x);
+  }
+  const formAnchor = useAliceDraftPrefill(
+    open && (mode === "create" || (mode === "edit" && person)) ? formDraft : null,
+    applyFormDraft
+  );
+
+  function applyRecordDraft(f: Record<string, unknown>) {
+    if (draftString(f, "cid")) setRecCid(draftString(f, "cid")!);
+    if (draftString(f, "date")) setRecDate(draftString(f, "date")!);
+    const r = draftString(f, "result");
+    if (r === "Pass" || r === "Pass with observations" || r === "Fail") setRecResult(r);
+    setRecProvider(draftString(f, "provider") ?? "");
+    setRecRef(draftString(f, "ref") ?? "");
+  }
+  const recordAnchor = useAliceDraftPrefill(
+    open && person && tab === "records" ? recordDraft : null,
+    applyRecordDraft
+  );
 
   // The first site arrives with the settings: fill it only if still blank.
   useEffect(() => {
@@ -210,6 +264,7 @@ export function TrainingPersonSheet({
       status: parsed.data.status,
       roles: parsed.data.roles,
       company: parsed.data.company || undefined,
+      ...(mode === "create" ? (extra.length ? { extra } : {}) : { extra }),
     };
   }
 
@@ -220,7 +275,8 @@ export function TrainingPersonSheet({
       const roleNames = (body.roles ?? [])
         .map((id) => allRoles.find((r) => r.id === id || r.key === id)?.name)
         .filter(Boolean);
-      await action.run("training.person.add", {
+      const draftKey = formDraft?.key;
+      const result = await action.run("training.person.add", {
         save: () => createMutation.mutateAsync(body as CreatePersonInput),
         record: {
           name: body.name,
@@ -233,11 +289,17 @@ export function TrainingPersonSheet({
         close: () => onOpenChange(false),
         errorMessage: "Unable to save person",
       });
+      if (result.status === "saved" && draftKey) {
+        markDraftSaved(draftKey, { reference: result.saved.name, href: `/training?view=people&person=${result.saved.id}` });
+      }
       return;
     }
     try {
       await updateMutation.mutateAsync(body);
       notify.success("Person updated");
+      if (formDraft && personId) {
+        markDraftSaved(formDraft.key, { reference: body.name ?? person?.name ?? "Person", href: `/training?view=people&person=${personId}` });
+      }
       onModeChange("view");
     } catch (error) {
       notify.fromError(error, "Unable to save person");
@@ -246,23 +308,33 @@ export function TrainingPersonSheet({
 
   async function handleLeaver() {
     if (!personId) return;
+    // ALICE's draft carries the last day the user gave; otherwise today.
+    const day = (leaverDraft && draftString(leaverDraft.draft.fields, "date")) || todayIso();
+    const alreadyLeaver = person?.status === "Leaver";
     if (
       !(await askConfirm({
-        title: "Mark this person as a leaver?",
-        description: "Their status changes to Leaver from today. Their training records are kept.",
-        confirmLabel: "Mark as leaver",
+        title: alreadyLeaver ? "Record this leaver's last day?" : "Mark this person as a leaver?",
+        description: alreadyLeaver
+          ? `Their last day is recorded as ${formatDate(day)}. Their training records are kept.`
+          : day === todayIso()
+            ? "Their status changes to Leaver from today. Their training records are kept."
+            : `Their status changes to Leaver now, with ${formatDate(day)} as their last day. Their training records are kept.`,
+        confirmLabel: alreadyLeaver ? "Record last day" : "Mark as leaver",
       }))
     )
       return;
-    const today = todayIso();
-    await action.run("training.person.leaver", {
-      save: () => leaverMutation.mutateAsync({ id: personId, date: today }),
+    const draftKey = leaverDraft?.key;
+    const result = await action.run("training.person.leaver", {
+      save: () => leaverMutation.mutateAsync({ id: personId, date: day }),
       confirmed: true,
-      record: { name: person?.name ?? "This person", date: formatDate(today) },
+      record: { name: person?.name ?? "This person", date: formatDate(day) },
       subtitle: person?.name,
       close: () => onOpenChange(false),
       errorMessage: "Unable to mark leaver",
     });
+    if (result.status === "saved" && draftKey) {
+      markDraftSaved(draftKey, { reference: person?.name ?? "Leaver", href: `/training?view=people&person=${personId}` });
+    }
   }
 
   async function handleSelfToken() {
@@ -302,6 +374,7 @@ export function TrainingPersonSheet({
       notify.error("Certificate courses need a reference or uploaded file");
       return;
     }
+    const draftKey = recordDraft && recordDraft.draft.fields.cid === recCid ? recordDraft.key : null;
     const result = await action.run("training.result", {
       save: () =>
         createRecordMutation.mutateAsync({
@@ -329,6 +402,12 @@ export function TrainingPersonSheet({
       errorMessage: "Unable to save record",
     });
     if (result.status !== "saved") return;
+    if (draftKey) {
+      markDraftSaved(draftKey, {
+        reference: `${course?.name ?? "Result"} · ${formatDate(recDate)}`,
+        href: `/training?view=people&person=${personId}`,
+      });
+    }
     setRecCid("");
     setRecProvider("");
     setRecRef("");
@@ -343,6 +422,10 @@ export function TrainingPersonSheet({
       subtitle: person?.name,
       errorMessage: "Unable to verify record",
     });
+  }
+
+  function toggleExtra(id: string) {
+    setExtra((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
   function toggleRole(id: string) {
@@ -385,18 +468,23 @@ export function TrainingPersonSheet({
                   <Pencil className="size-3.5" /> Edit
                 </Button>
               ) : null}
-              {canCreate && person.status !== "Leaver" ? (
+              {canCreate && (person.status !== "Leaver" || (leaverDraft && !person.end)) ? (
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
+                  variant={leaverDraft ? "default" : "outline"}
                   disabled={pending}
+                  className={cn(leaverDraft && ALICE_DRAFT_RING)}
                   onClick={() => void handleLeaver()}
                 >
-                  Mark leaver
+                  {person.status === "Leaver" ? "Record last day" : "Mark leaver"}
                 </Button>
               ) : null}
             </div>
+          ) : null}
+
+          {mode === "view" && leaverDraft ? (
+            <AliceDraftNotice draft={leaverDraft.draft} currentUpdatedAt={person?.updatedAt} className="mb-0" />
           ) : null}
 
           {mode !== "create" ? (
@@ -404,6 +492,10 @@ export function TrainingPersonSheet({
           ) : null}
 
           {mode === "create" || mode === "edit" ? (
+            <div ref={formAnchor} className="scroll-mt-4">
+            {formDraft ? (
+              <AliceDraftNotice draft={formDraft.draft} currentUpdatedAt={mode === "edit" ? person?.updatedAt : undefined} />
+            ) : null}
             <FormSection title="Person">
               <div className="grid gap-3 sm:grid-cols-2">
                 <FormField label="Name">
@@ -510,6 +602,27 @@ export function TrainingPersonSheet({
                     ))}
                 </div>
               </FormField>
+              <FormField
+                label="Extra courses"
+                description="Required of this person on top of their roles."
+              >
+                <div className="flex flex-wrap gap-2">
+                  {comps.map((c) => (
+                    <label
+                      key={c.id}
+                      className="flex items-center gap-1.5 rounded-md border border-border-subtle px-2 py-1 text-xs"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={extra.includes(c.id) || extra.includes(c.key)}
+                        disabled={pending}
+                        onChange={() => toggleExtra(c.id)}
+                      />
+                      {c.name}
+                    </label>
+                  ))}
+                </div>
+              </FormField>
               <div className="flex gap-2">
                 <Button
                   type="button"
@@ -529,6 +642,7 @@ export function TrainingPersonSheet({
                 ) : null}
               </div>
             </FormSection>
+            </div>
           ) : null}
 
           {mode === "view" && tab === "details" && person ? (
@@ -560,6 +674,11 @@ export function TrainingPersonSheet({
 
           {mode !== "create" && tab === "records" ? (
             <div className="space-y-4">
+              {canCreate && recordDraft ? (
+                <div ref={recordAnchor} className="scroll-mt-4">
+                  <AliceDraftNotice draft={recordDraft.draft} className="mb-0" />
+                </div>
+              ) : null}
               {canCreate ? (
                 <FormSection title="Record result">
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -666,6 +785,7 @@ export function TrainingPersonSheet({
                     type="button"
                     size="sm"
                     disabled={createRecordMutation.isPending}
+                    className={cn(recordDraft && ALICE_DRAFT_RING)}
                     onClick={() => void handleRecord()}
                   >
                     Save record

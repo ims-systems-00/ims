@@ -1,5 +1,5 @@
 import { apiRequest } from "@/shared/lib/http";
-import type { CreateLegalDutyInput, LegalDuty, LegalRegister } from "../types";
+import type { CreateLegalDutyInput, LegalDuty, LegalRegister, UpdateLegalDutyInput } from "../types";
 
 export const getLegalRegister = () => apiRequest<LegalRegister>("/legal-register");
 
@@ -8,6 +8,9 @@ export const createLegalDuty = (body: CreateLegalDutyInput) =>
 
 export const addCommonLegalDuties = () =>
   apiRequest<{ added: number }>("/legal-register/duties/common", { method: "POST" });
+
+export const updateLegalDuty = (id: string, body: UpdateLegalDutyInput) =>
+  apiRequest<LegalDuty>(`/legal-register/duties/${id}`, { method: "PATCH", body });
 
 export const removeLegalDuty = (id: string) =>
   apiRequest<{ id: string }>(`/legal-register/duties/${id}`, { method: "DELETE" });

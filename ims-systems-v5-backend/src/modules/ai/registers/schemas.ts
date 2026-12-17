@@ -13,7 +13,7 @@ import { clampedInt } from "../tools/schemas";
  * One value or a list, matched case-insensitively to the allowed values.
  * An unknown value is an error (silently dropping it would widen the query).
  */
-function enumList<const T extends readonly [string, ...string[]]>(values: T) {
+export function enumList<const T extends readonly [string, ...string[]]>(values: T) {
   const byLower = new Map(values.map((v) => [v.toLowerCase(), v]));
   return z.preprocess(
     (raw) => {
@@ -25,7 +25,7 @@ function enumList<const T extends readonly [string, ...string[]]>(values: T) {
   );
 }
 
-function enumOne<const T extends readonly [string, ...string[]]>(values: T) {
+export function enumOne<const T extends readonly [string, ...string[]]>(values: T) {
   const byLower = new Map(values.map((v) => [v.toLowerCase(), v]));
   return z.preprocess(
     (raw) =>
@@ -38,7 +38,7 @@ function enumOne<const T extends readonly [string, ...string[]]>(values: T) {
   );
 }
 
-const text = (max: number) =>
+export const text = (max: number) =>
   z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().trim().max(max).optional());
 
 /** "Unresolved" = Open + Escalated (what people mean by "open"). */

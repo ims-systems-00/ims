@@ -33,6 +33,7 @@ function toDomain(doc: TrainingCompetencyDocument): TrainingCompetency {
     provider: doc.provider ?? "",
     archived: Boolean(doc.archived),
     custom: Boolean(doc.custom),
+    contentId: doc.contentId ?? null,
     createdAt: iso(doc.createdAt) ?? new Date().toISOString(),
     updatedAt: iso(doc.updatedAt) ?? new Date().toISOString(),
   };
@@ -133,6 +134,15 @@ export function createTrainingCompetencyRepository() {
       return doc ? toDomain(doc as TrainingCompetencyDocument) : null;
     },
 
+    /** Training Courses: point the competency at its published course. */
+    async setContentId(
+      organizationId: string,
+      id: string,
+      contentId: string | null
+    ): Promise<void> {
+      await Model.updateOne({ _id: id, organizationId }, { $set: { contentId } });
+    },
+
     async archive(
       organizationId: string,
       id: string
@@ -146,3 +156,6 @@ export function createTrainingCompetencyRepository() {
     },
   };
 }
+
+/** The document mapper, for read-only callers that build their own filter (ALICE). */
+export const toTrainingCompetency = toDomain;

@@ -130,6 +130,8 @@ export type TrainingCompetency = {
   provider: string;
   archived: boolean;
   custom: boolean;
+  /** The published course (Training Courses), when it has one. */
+  contentId?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -189,6 +191,11 @@ export type TrainingRecord = {
   note: string;
   /** Self-upload awaiting manager confirmation. */
   toVerify: boolean;
+  /** Scored assessment (Training Courses): the score in %, null otherwise. */
+  score?: number | null;
+  passMark?: number | null;
+  attemptId?: string | null;
+  contentVersion?: number | null;
   t: string;
   createdAt: string;
   updatedAt: string;
@@ -237,6 +244,10 @@ export type TrainingSettings = {
   inviteSubject: string;
   inviteBody: string;
   organiserEmail: string;
+  /** Training Courses: nightly auto-assign of mandatory courses. */
+  autoAssign: boolean;
+  /** Training Courses: days to complete a course never done before. */
+  missingDueDays: number;
   log: TrainingLogEntry[];
   updatedBy: string | null;
   updatedOn: string | null;
@@ -276,7 +287,15 @@ export type TrainingModel = {
   records: TrainingRecord[];
   sessions: TrainingSession[];
   log?: TrainingLogEntry[];
+  /**
+   * Training Courses: courses whose newest published version ends with a
+   * scored assessment. Feeds the "passed with a score" check; loaders that
+   * leave it out get the readiness list as it was before courses.
+   */
+  assessed?: TrainingAssessedCourse[];
 };
+
+export type TrainingAssessedCourse = { cid: string; passMark: number; version: number };
 
 export type CreateCompetencyInput = {
   key?: string;
@@ -377,6 +396,8 @@ export type UpdateTrainingSettingsInput = {
   inviteSubject?: string;
   inviteBody?: string;
   organiserEmail?: string;
+  autoAssign?: boolean;
+  missingDueDays?: number;
 };
 
 export type TrainingOverview = {
@@ -398,4 +419,193 @@ export type CompetentResult = {
   reason: string;
   competencies?: string[];
   required?: string[];
+};
+
+/* ------------------------- Course content (Training Courses) ------------------------- */
+
+export const TRAINING_MODULE_TYPES = [
+  "document",
+  "video",
+  "slides",
+  "link",
+  "toolbox-talk",
+  "checklist",
+] as const;
+export type TrainingModuleType = (typeof TRAINING_MODULE_TYPES)[number];
+
+export const TRAINING_CONTENT_SOURCES = ["org", "library"] as const;
+export type TrainingContentSource = (typeof TRAINING_CONTENT_SOURCES)[number];
+
+export type TrainingCourseModule = {
+  id: string;
+  type: TrainingModuleType;
+  title: string;
+  body: string;
+  url: string;
+  fileId: string | null;
+  fileName: string;
+  items: string[];
+  minutes: number;
+  /** iMS standard content: cannot be changed or removed by the organisation. */
+  locked: boolean;
+  /** The organisation's own section of an adopted library course. */
+  org: boolean;
+};
+
+export type TrainingCourseQuestion = {
+  id: string;
+  q: string;
+  opts: string[];
+  /** Index of the correct option. Never sent to learners. */
+  a: number;
+  /** Explanation, shown only once the answer may be revealed. */
+  why: string;
+  locked: boolean;
+};
+
+export type TrainingAssessment = {
+  passMark: number;
+  attempts: number;
+  shuffle: boolean;
+  /** 0 = no time limit. */
+  timeLimitMin: number;
+  questions: TrainingCourseQuestion[];
+};
+
+/** A draft, or a published version, of a competency's course. */
+export type TrainingCourseContent = {
+  id: string;
+  organizationId: string;
+  cid: string;
+  status: "draft" | "published";
+  /** 0 for a draft; 1, 2, 3… once published. */
+  version: number;
+  source: TrainingContentSource;
+  libraryKey: string | null;
+  libraryVersion: string | null;
+  title: string;
+  basis: string;
+  modules: TrainingCourseModule[];
+  assessment: TrainingAssessment | null;
+  publishedBy: string | null;
+  publishedById: string | null;
+  publishedAt: string | null;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** What a learner may see: no answers, no explanations, no question text. */
+export type TrainingCourseLearnerView = Omit<
+  TrainingCourseContent,
+  "assessment" | "publishedById" | "updatedBy"
+> & {
+  assessment: {
+    passMark: number;
+    attempts: number;
+    timeLimitMin: number;
+    count: number;
+  } | null;
+};
+
+export type TrainingCourseModuleInput = Partial<
+  Omit<TrainingCourseModule, "locked" | "org">
+> & { type: TrainingModuleType; title: string };
+
+export type TrainingCourseQuestionInput = Partial<
+  Omit<TrainingCourseQuestion, "locked">
+> & { q: string; opts: string[]; a: number };
+
+export type SaveCourseDraftInput = {
+  title?: string;
+  basis?: string;
+  modules: TrainingCourseModuleInput[];
+  assessment: (Omit<TrainingAssessment, "questions"> & {
+    questions: TrainingCourseQuestionInput[];
+  }) | null;
+};
+
+/** One line per competency with content, for the Courses tab. */
+export type TrainingCourseSummary = {
+  cid: string;
+  published: {
+    id: string;
+    version: number;
+    publishedAt: string | null;
+    publishedBy: string | null;
+    modules: number;
+    minutes: number;
+    questions: number;
+    passMark: number | null;
+  } | null;
+  hasDraft: boolean;
+};
+
+/* ------------------------- Assignments & attempts (Training Courses) ------------------------- */
+
+export const TRAINING_ASSIGNMENT_STATUSES = [
+  "assigned",
+  "in-progress",
+  "failed",
+  "passed",
+  "needs-support",
+  "cancelled",
+] as const;
+export type TrainingAssignmentStatus = (typeof TRAINING_ASSIGNMENT_STATUSES)[number];
+
+/** Still to do: these block a second assignment of the same course. */
+export const TRAINING_OPEN_ASSIGNMENT_STATUSES = ["assigned", "in-progress", "failed"] as const;
+
+export const TRAINING_ASSIGNMENT_REASONS = [
+  "role",
+  "renewal",
+  "new-starter",
+  "manual",
+  "session",
+] as const;
+export type TrainingAssignmentReason = (typeof TRAINING_ASSIGNMENT_REASONS)[number];
+
+export type TrainingAssignment = {
+  id: string;
+  organizationId: string;
+  personId: string;
+  cid: string;
+  reason: TrainingAssignmentReason;
+  sessionId: string | null;
+  status: TrainingAssignmentStatus;
+  /** YYYY-MM-DD. */
+  due: string;
+  /** course = has published content to take; evidence = upload a certificate or attend. */
+  kind: "course" | "evidence";
+  attemptsUsed: number;
+  bestScore: number | null;
+  lastScore: number | null;
+  scores: number[];
+  completedAt: string | null;
+  recordId: string | null;
+  assignedBy: string;
+  assignedById: string | null;
+  supportNote: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TrainingAttempt = {
+  id: string;
+  organizationId: string;
+  assignmentId: string;
+  personId: string;
+  cid: string;
+  contentVersion: number;
+  n: number;
+  order: string[];
+  optOrder: Record<string, number[]>;
+  startedAt: string;
+  status: "open" | "submitted";
+  submittedAt: string | null;
+  items: Array<{ id: string; chosen: number | null; correct: boolean }>;
+  score: number | null;
+  passed: boolean | null;
+  late: boolean;
+  createdAt: string;
 };

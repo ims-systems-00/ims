@@ -82,3 +82,4 @@ export {
   createOpenAiEmbedder,
 } from "./knowledge";
 export type { AliceKnowledge, AliceKnowledgeConfig } from "./knowledge";
+export { extractDocumentText } from "./knowledge/extract";

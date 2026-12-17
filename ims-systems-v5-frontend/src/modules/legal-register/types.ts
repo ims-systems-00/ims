@@ -34,3 +34,11 @@ export type CreateLegalDutyInput = {
   reference?: string;
   appliesTo?: string;
 };
+
+/** PATCH body: null clears an optional field. */
+export type UpdateLegalDutyInput = {
+  name?: string;
+  legislation?: string;
+  reference?: string | null;
+  appliesTo?: string | null;
+};

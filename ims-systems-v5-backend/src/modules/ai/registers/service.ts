@@ -113,7 +113,7 @@ export async function allows(
   authorizer: Authorizer,
   identity: SecurityIdentity,
   resourceType: string,
-  action: "read" | "create" | "update" = "read"
+  action: "read" | "create" | "update" | "delete" = "read"
 ): Promise<boolean> {
   try {
     return await authorizer.allow({
@@ -150,7 +150,7 @@ export async function nameMaps(organizationId: string, userIds: unknown[], unitI
   };
 }
 
-type Names = Awaited<ReturnType<typeof nameMaps>>;
+export type Names = Awaited<ReturnType<typeof nameMaps>>;
 
 /**
  * Resolve one free-text name. Several different people match and none
@@ -794,16 +794,19 @@ export function createAliceRegisters(deps: {
     scopeOf,
     findRecord: findOne,
     authorizer: deps.authorizer,
+    /** Same scope port and clock, for the audit/OFI layer (audit-service.ts). */
+    recordScope: deps.recordScope,
+    now: deps.now,
   };
 }
 
-function scopeNote(scope: RegisterScope): Record<string, unknown> {
+export function scopeNote(scope: RegisterScope): Record<string, unknown> {
   return scope.mode === "all"
     ? {}
     : { visibility: "Only records in the units this user can see are included. Say so if the user asks about the whole organisation." };
 }
 
-function appliedFilters(args: Record<string, unknown>): Record<string, unknown> {
+export function appliedFilters(args: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(args)) {
     if (v == null || k === "limit" || (Array.isArray(v) && !v.length)) continue;

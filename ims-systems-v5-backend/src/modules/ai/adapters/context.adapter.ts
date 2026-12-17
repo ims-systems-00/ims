@@ -96,7 +96,7 @@ export function createAiContextAdapter(deps: {
 }): AiContextPort {
   const scopeFor = (identity: SecurityIdentity, organizationId: string) =>
     resolveRegisterScope(deps.recordScope, identity, organizationId);
-  return {
+  const adapter: AiContextPort = {
     async searchRecords(input) {
       const results = await deps.search.search(
         input.identity,
@@ -144,7 +144,7 @@ export function createAiContextAdapter(deps: {
       }
       if (module === "audits") {
         const doc = await getAuditModel()
-          .findOne({ _id: id, organizationId, deletedAt: null })
+          .findOne(withScope({ _id: id, organizationId, deletedAt: null }, await scopeFor(identity, organizationId)))
           .lean();
         return enrichAliceCard(
           organizationId,
@@ -182,7 +182,7 @@ export function createAiContextAdapter(deps: {
       }
       if (module === "ofi" || module === "cips") {
         const doc = await getOfiModel()
-          .findOne({ _id: id, organizationId, deletedAt: null })
+          .findOne(withScope({ _id: id, organizationId, deletedAt: null }, await scopeFor(identity, organizationId)))
           .lean();
         return enrichAliceCard(
           organizationId,
@@ -401,13 +401,15 @@ export function createAiContextAdapter(deps: {
         );
       }
       if (module === "audits") {
+        // Audits have no status field: open = not completed.
         const docs = await getAuditModel()
-          .find({
-            organizationId,
-            deletedAt: null,
-            status: { $nin: ["Completed", "Cancelled"] },
-          })
-          .sort({ updatedAt: -1 })
+          .find(
+            withScope(
+              { organizationId, deletedAt: null, "completed.status": { $ne: true } },
+              await scopeFor(identity, organizationId)
+            )
+          )
+          .sort({ startDate: 1, updatedAt: -1 })
           .limit(limit)
           .lean();
         return await asList(docs.map((d) => auditCard(d as Record<string, unknown>)));
@@ -416,7 +418,8 @@ export function createAiContextAdapter(deps: {
         const ofiFilter: Record<string, unknown> = {
           organizationId,
           deletedAt: null,
-          status: { $nin: ["Completed", "Closed", "Cancelled"] },
+          // OFIs have no status field: open = not implemented.
+          "implemented.status": { $ne: "Implemented" },
         };
         if (filters.ownerIds && filters.ownerIds.length > 0) {
           ofiFilter.ownerId = { $in: filters.ownerIds };
@@ -425,7 +428,7 @@ export function createAiContextAdapter(deps: {
           ofiFilter.businessUnitId = { $in: filters.businessUnitIds };
         }
         const docs = await getOfiModel()
-          .find(ofiFilter)
+          .find(withScope(ofiFilter, await scopeFor(identity, organizationId)))
           .sort({ updatedAt: -1 })
           .limit(limit)
           .lean();
@@ -724,6 +727,15 @@ export function createAiContextAdapter(deps: {
     },
 
     async getActivitiesSummary(input) {
+      // Activity text belongs to its record: read it only when the record is
+      // readable by this user (permission + unit scope).
+      const card = await adapter.getRecordCard({
+        organizationId: input.organizationId,
+        identity: input.identity,
+        module: input.module,
+        id: input.id,
+      }).catch(() => null);
+      if (!card) return [];
       const moduleType =
         input.module === "documents"
           ? "documenttrees"
@@ -807,4 +819,5 @@ export function createAiContextAdapter(deps: {
       );
     },
   };
+  return adapter;
 }

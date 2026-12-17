@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { FormField } from "@/shared/components/form-field";
+import { AliceDraftNotice, useAliceDraftPrefill, useAliceDraftStore, useInventoryDraft } from "@/modules/ai";
 import { Button } from "@/shared/components/ui/button";
 import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 import type { ActionType } from "@/shared/lib/actions/registry";
@@ -49,6 +50,25 @@ export function InventoryLifecyclePanel({
   useEffect(() => {
     setStage(ALLOWED[asset.stage]?.[0] ?? "");
   }, [asset.stage, asset.id]);
+
+  // ALICE's stage move (faults and moves open in the sheet header instead).
+  const opDraft = useInventoryDraft(["asset_lifecycle"], asset.id);
+  const draft = opDraft && typeof opDraft.draft.fields.stage === "string" ? opDraft : null;
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+  const formAnchor = useAliceDraftPrefill<HTMLFormElement>(draft, (f) => {
+    // Runs after the stage reset above (effects run in order), so the drafted stage wins.
+    setStage(f.stage as InventoryStage);
+    setReason(String(f.reason ?? ""));
+    setApprovedBy(String(f.approvedBy ?? ""));
+    setRoute(String(f.route ?? ""));
+    setEvidence(String(f.evidence ?? ""));
+    setWipeCert(String(f.wipeCert ?? ""));
+    setError(null);
+  });
+  const routeOptions =
+    route && !(INVENTORY_DISPOSAL_ROUTES as readonly string[]).includes(route)
+      ? [...INVENTORY_DISPOSAL_ROUTES, route]
+      : INVENTORY_DISPOSAL_ROUTES;
 
   const needsDisposalFields = stage === "Retired" || stage === "Disposed";
   const needsRoute = stage === "Disposed";
@@ -115,6 +135,12 @@ export function InventoryLifecyclePanel({
       errorMessage: "Unable to move stage",
     });
     if (res.status === "saved") {
+      if (draft) {
+        markDraftSaved(draft.key, {
+          reference: asset.tag,
+          href: `/inventory?asset=${encodeURIComponent(asset.id)}&tab=lifecycle`,
+        });
+      }
       setReason("");
       setApprovedBy("");
       setRoute("");
@@ -156,9 +182,11 @@ export function InventoryLifecyclePanel({
 
       {canEdit && stageOptions.length > 0 ? (
         <form
+          ref={formAnchor}
           className="space-y-3 rounded-xl border border-border-subtle p-3"
           onSubmit={(e) => void handleMove(e)}
         >
+          {draft ? <AliceDraftNotice draft={draft.draft} compact /> : null}
           <FormField label="Move to stage" required>
             <select
               className="ims-select ims-field"
@@ -218,7 +246,7 @@ export function InventoryLifecyclePanel({
                   onChange={(e) => setRoute(e.target.value)}
                 >
                   <option value="">Select route…</option>
-                  {INVENTORY_DISPOSAL_ROUTES.map((r) => (
+                  {routeOptions.map((r) => (
                     <option key={r} value={r}>
                       {r}
                     </option>

@@ -11,6 +11,11 @@ import { getOrganisationModel } from "../../organisation/repositories/organisati
 import { sectorPromptLines } from "../guidance";
 import type { AliceKnowledge } from "../knowledge";
 import type { AliceRegisters } from "../registers/service";
+import { auditsFor } from "../tools/audit-tools";
+import { inventoryFor } from "../tools/inventory-tools";
+import { suppliersFor } from "../tools/supplier-tools";
+import { legalFor } from "../tools/legal-tools";
+import { trainingFor } from "../tools/training-tools";
 
 const TTL_MS = 10 * 60 * 1000;
 const cache = new Map<string, { at: number; text: string }>();
@@ -109,6 +114,77 @@ export async function buildOrgContextBlock(input: {
       n(incidents) != null ? `${n(incidents)} unresolved incidents (${n(p1p2) ?? 0} P1/P2)` : null,
     ].filter(Boolean);
     if (parts.length) lines.push(`Registers (visible to this user): ${parts.join("; ")}`);
+
+    const audits = auditsFor(input.registers);
+    const id = input.identity;
+    const orgId = input.organizationId;
+    const [overdueAudits, upcoming, openNcs, overdueNcs, openOfis, staleOfis] = await Promise.all([
+      audits.queryAudits(id, orgId, { status: ["Overdue"], limit: 1 }).catch(() => null),
+      audits.queryAudits(id, orgId, { status: ["Upcoming"], startsWithinDays: 90, limit: 1 }).catch(() => null),
+      audits.queryFindings(id, orgId, { kind: "nc", status: ["open", "overdue"], limit: 1 }).catch(() => null),
+      audits.queryFindings(id, orgId, { kind: "nc", status: ["overdue"], limit: 1 }).catch(() => null),
+      audits.queryOfis(id, orgId, { status: ["Open"], limit: 1 }).catch(() => null),
+      audits.queryOfis(id, orgId, { status: ["Open"], staleDays: 90, limit: 1 }).catch(() => null),
+    ]);
+    const auditParts = [
+      n(overdueAudits) != null ? `${n(overdueAudits)} overdue audits, ${n(upcoming) ?? 0} due in the next 90 days` : null,
+      n(openNcs) != null ? `${n(openNcs)} open NCs (${n(overdueNcs) ?? 0} overdue)` : null,
+      n(openOfis) != null ? `${n(openOfis)} open OFIs (${n(staleOfis) ?? 0} with no progress in 90 days)` : null,
+    ].filter(Boolean);
+    if (auditParts.length) lines.push(`Audits and improvements (visible to this user): ${auditParts.join("; ")}`);
+
+    // Only for users who can read inventory (snapshot is null otherwise).
+    const inv = await inventoryFor(input.registers).snapshot(id, orgId).catch(() => null);
+    if (inv) {
+      lines.push(
+        `Inventory: ${inv.assets} assets; ${inv.overdueChecks} overdue checks, ${inv.dueSoonChecks} due within ${inv.leadDays} days, ` +
+          `${inv.neverRecorded} never recorded, ${inv.quarantined} quarantined; ` +
+          `${inv.stockItems} stock items: ${inv.lowStock} low, ${inv.expiredStock} expired, ${inv.expiringStock} expiring within ${inv.leadDays} days`
+      );
+    }
+
+    // Only for users who can read the supplier list: the hub's overview totals.
+    const sup = await suppliersFor(input.registers).snapshot(id, orgId).catch(() => null);
+    if (sup) {
+      lines.push(
+        `Approved supplier list: ${sup.live} live suppliers (${sup.critical} critical); ${sup.approved} Approved, ${sup.conditional} Conditional, ` +
+          `${sup.prospective} Prospective, ${sup.suspended} Suspended; documents: ${sup.docsExpired} expired, ` +
+          `${sup.docsSoon} expiring within ${sup.leadDays} days, ${sup.docsMissing} required but missing; ` +
+          `evaluations: ${sup.evaluationsOverdue} overdue, ${sup.evaluationsDue - sup.evaluationsOverdue} due within 30 days; ` +
+          `audit checklist: ${sup.readinessGaps} of ${sup.readinessChecks} checks show a gap` +
+          (sup.capped ? " (first 2000 suppliers only)" : "")
+      );
+    }
+
+    // Only for users who can read Training: the hub's overview cards.
+    const tr = await trainingFor(input.registers).snapshot(id, orgId).catch(() => null);
+    if (tr) {
+      lines.push(
+        tr.setUp
+          ? `Training matrix: ${tr.active} active people, ${tr.fullyCompliant} fully compliant; gaps: ${tr.neverRecorded + tr.inductionWindow} missing ` +
+              `(${tr.neverRecorded} never recorded, ${tr.inductionWindow} in the induction window), ${tr.expired} expired, ` +
+              `${tr.dueSoon} due within ${tr.leadDays} days; ${tr.sessionsPlanned} sessions planned; ` +
+              `readiness: ${tr.checksPassing}/${tr.checks} live checks passing` +
+              (tr.courses
+                ? `; online courses: ${tr.courses.toDo} to do (${tr.courses.overdue} overdue), ${tr.courses.needsSupport} need support`
+                : "") +
+              (tr.capped ? " (partial: the data was capped)" : "")
+          : `Training matrix: not set up yet (no roles or no courses); ${tr.active} active people`
+      );
+    }
+  }
+
+  if (input.registers) {
+    // Only for users who can read the legal register (compliance): the page's own line.
+    const lg = await legalFor(input.registers).snapshot(input.identity, input.organizationId).catch(() => null);
+    if (lg) {
+      lines.push(
+        lg.duties
+          ? `Legal register: ${lg.pageText}; compliance strip: ${lg.clauses.join(", ")}` +
+              (lg.capped ? " (first 2000 duties only)" : "")
+          : `Legal register: no duties recorded yet; compliance strip: ${lg.clauses.join(", ")}`
+      );
+    }
   }
 
   const text = lines.length ? `ORGANISATION CONTEXT (from the system, not the user):\n- ${lines.join("\n- ")}` : "";

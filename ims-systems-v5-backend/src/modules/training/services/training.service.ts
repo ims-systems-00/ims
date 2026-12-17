@@ -16,6 +16,7 @@ import {
 } from "../lib/auditor-pack";
 import { buildIcs } from "../lib/ics";
 import { buildInviteMail, buildReminderMail } from "../lib/mail";
+import { trainingRecordLibraryKey, trainingSessionLibraryKey } from "../lib/library-key";
 import {
   acknowledgePolicyAnswers,
   activePeople,
@@ -76,7 +77,9 @@ import {
   type CreateRoleInput,
   type CreateSessionInput,
   type SessionOutcome,
+  type TrainingAssessedCourse,
   type TrainingAttachment,
+  type TrainingCompetency,
   type TrainingHistoryEntry,
   type TrainingInviteLog,
   type TrainingModel,
@@ -92,7 +95,7 @@ import {
   type UpdateTrainingSettingsInput,
 } from "../types";
 
-function requireOrgIdentity(identity: SecurityIdentity | null | undefined): {
+export function requireOrgIdentity(identity: SecurityIdentity | null | undefined): {
   identity: SecurityIdentity;
   organizationId: string;
   subjectId: string;
@@ -109,8 +112,15 @@ function requireOrgIdentity(identity: SecurityIdentity | null | undefined): {
 }
 
 /** Who did it, as people read it: the user's name, never their email (L17). */
-function actorName(identity: SecurityIdentity): string {
+export function actorName(identity: SecurityIdentity): string {
   return identity.displayName?.trim() || (identity.subjectId ? "A team member" : "System");
+}
+
+/** A competency as a learner may see it: quiz questions and options, never the answer. */
+function withoutQuizAnswers<T extends TrainingCompetency>(
+  comp: T
+): Omit<T, "quiz"> & { quiz: Array<{ q: string; opts: string[] }> } {
+  return { ...comp, quiz: (comp.quiz || []).map((x) => ({ q: x.q, opts: [...x.opts] })) };
 }
 
 function histEntry(what: string, by: string, now?: Date): TrainingHistoryEntry {
@@ -154,6 +164,8 @@ export type TrainingServiceDeps = {
   documents: DocumentModuleLibraryPort;
   clientUrl: string;
   tokenSecret: string;
+  /** Training Courses: courses with a scored assessment (the 7.2 "passed with a score" check). */
+  assessedCourses?: (organizationId: string) => Promise<TrainingAssessedCourse[]>;
 };
 
 export type TrainingService = ReturnType<typeof createTrainingService>;
@@ -305,7 +317,7 @@ export function createTrainingService(deps: TrainingServiceDeps) {
   }
 
   async function loadModel(organizationId: string): Promise<TrainingModel> {
-    const [settings, competencies, roles, people, records, sessions] =
+    const [settings, competencies, roles, people, records, sessions, assessed] =
       await Promise.all([
         deps.settings.getOrCreate(organizationId),
         deps.competencies.list(organizationId, { includeArchived: true }),
@@ -313,6 +325,7 @@ export function createTrainingService(deps: TrainingServiceDeps) {
         deps.people.list(organizationId),
         deps.records.list(organizationId),
         deps.sessions.list(organizationId),
+        deps.assessedCourses ? deps.assessedCourses(organizationId) : Promise.resolve(undefined),
       ]);
     return {
       org: settings.orgName || "",
@@ -336,6 +349,7 @@ export function createTrainingService(deps: TrainingServiceDeps) {
       records,
       sessions,
       log: settings.log,
+      ...(assessed ? { assessed } : {}),
     };
   }
 
@@ -1198,7 +1212,7 @@ export function createTrainingService(deps: TrainingServiceDeps) {
       queueTrainingFile({
         organizationId,
         createdBy: actor.subjectId,
-        sourceKey: `training:record:${record.id}`,
+        sourceKey: trainingRecordLibraryKey(record.id),
         name: `${person?.name || "Person"} — ${comp.name} — ${fileName}`,
         fileId: input.fileId,
         sourceLabel: person?.name || null,
@@ -1541,7 +1555,7 @@ export function createTrainingService(deps: TrainingServiceDeps) {
         queueTrainingFile({
           organizationId,
           createdBy: actor.subjectId,
-          sourceKey: `training:record:${record.id}`,
+          sourceKey: trainingRecordLibraryKey(record.id),
           name: `${person?.name || "Person"} — ${comp?.name || session.cid} — ${fileName}`,
           fileId,
           sourceLabel: person?.name || null,
@@ -1607,7 +1621,7 @@ export function createTrainingService(deps: TrainingServiceDeps) {
       queueTrainingFile({
         organizationId,
         createdBy: actor.subjectId,
-        sourceKey: `training:session:${sessionId}:${attachment.id}`,
+        sourceKey: trainingSessionLibraryKey(sessionId, attachment.id),
         name: `${competency?.name || "Session"} — ${attachment.name}`,
         fileId: attachment.fileId,
         sourceLabel: competency?.name || null,
@@ -1946,7 +1960,11 @@ export function createTrainingService(deps: TrainingServiceDeps) {
       if (person.status === "Leaver") {
         throw new ForbiddenError("This person is no longer active");
       }
-      const cells = matrixRow(M, person);
+      // A public page: policy quiz answers stay on the server, which checks them.
+      const cells = matrixRow(M, person).map((c) => ({
+        ...c,
+        req: { ...c.req, comp: withoutQuizAnswers(c.req.comp) },
+      }));
       const summary = personSummary(M, person);
       const booked = M.sessions.filter(
         (s) =>
@@ -1963,7 +1981,9 @@ export function createTrainingService(deps: TrainingServiceDeps) {
           allowSelfUpload: M.settings.allowSelfUpload,
           requireVerification: M.settings.requireVerification,
         },
-        competencies: M.competencies.filter((c) => !c.archived),
+        competencies: M.competencies
+          .filter((c) => !c.archived)
+          .map(withoutQuizAnswers),
       };
     },
 
@@ -2066,7 +2086,7 @@ export function createTrainingService(deps: TrainingServiceDeps) {
       queueTrainingFile({
         organizationId: claims.organizationId,
         createdBy: person.userId || person.id,
-        sourceKey: `training:record:${record.id}`,
+        sourceKey: trainingRecordLibraryKey(record.id),
         name: `${person.name} — ${comp.name} — ${fileName}`,
         fileId: input.fileId,
         sourceLabel: person.name,
@@ -2335,7 +2355,7 @@ export function createTrainingService(deps: TrainingServiceDeps) {
           await registerTrainingFile({
             organizationId,
             createdBy: subjectId,
-            sourceKey: `training:record:${record.id}`,
+            sourceKey: trainingRecordLibraryKey(record.id),
             name: `${person?.name || "Person"} — ${comp?.name || record.cid} — ${fileName}`,
             fileId: record.fileId,
             sourceLabel: person?.name || null,
@@ -2355,7 +2375,7 @@ export function createTrainingService(deps: TrainingServiceDeps) {
               await registerTrainingFile({
                 organizationId,
                 createdBy: subjectId,
-                sourceKey: `training:session:${session.id}:${attachment.id}`,
+                sourceKey: trainingSessionLibraryKey(session.id, attachment.id),
                 name: `${competency?.name || "Session"} — ${attachment.name}`,
                 fileId: attachment.fileId,
                 sourceLabel: competency?.name || null,

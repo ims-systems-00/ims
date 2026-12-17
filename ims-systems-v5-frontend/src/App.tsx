@@ -14,6 +14,7 @@ import {
   PublicInventoryScanPage,
 } from "@/modules/inventory";
 import {
+  MyTrainingPage,
   PublicMyTrainingPage,
   PublicRsvpPage,
   TrainingHubPage,
@@ -314,6 +315,7 @@ export function App() {
             <Route path="report-bug" element={<ReportBugPage />} />
             <Route path="inventory" element={<InventoryHubPage />} />
             <Route path="training" element={<TrainingHubPage />} />
+            <Route path="training/my" element={<MyTrainingPage />} />
             <Route path="growth" element={<GrowthHome />} />
             <Route path="growth/won" element={<WonWorkPage />} />
             <Route path="growth/opportunities" element={<OpportunitiesPage />} />

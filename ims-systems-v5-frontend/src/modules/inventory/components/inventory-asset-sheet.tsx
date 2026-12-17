@@ -5,8 +5,12 @@ import { FormField } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { SheetPanelTabs } from "@/modules/activities";
 import {
+  AliceDraftNotice,
   AnalyticalAssistantSheet,
   buildInventoryAssistantContext,
+  useAliceDraftPrefill,
+  useAliceDraftStore,
+  useInventoryDraft,
 } from "@/modules/ai";
 import { useCurrentOrganisationQuery } from "@/modules/organisation";
 import { notify } from "@/shared/lib/toast";
@@ -95,6 +99,29 @@ export function InventoryAssetSheet({
   const moveMutation = useMoveInventoryLocationMutation(assetId ?? "");
   const sightMutation = useConfirmInventorySightingMutation(assetId ?? "");
   const action = useSheetAction();
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+
+  // ALICE drafts that open in this sheet (the checks and lifecycle panels read their own).
+  const createDraft = useInventoryDraft(["create_asset"]);
+  const editDraft = useInventoryDraft(["update_asset"], assetId ?? null);
+  const opDraft = useInventoryDraft(["asset_lifecycle"], assetId ?? null);
+  const quickDraft =
+    opDraft && (opDraft.draft.fields.action === "report_fault" || opDraft.draft.fields.action === "move_location")
+      ? opDraft
+      : null;
+  const quickAnchor = useAliceDraftPrefill(mode === "view" ? quickDraft : null, (f) => {
+    if (f.action === "report_fault") {
+      setFaultNote(String(f.note ?? ""));
+      setFaultOpen(true);
+      setMoveOpen(false);
+      setSightOpen(false);
+    } else {
+      setMoveLocation(String(f.location ?? ""));
+      setMoveOpen(true);
+      setFaultOpen(false);
+      setSightOpen(false);
+    }
+  });
 
   const asset = assetQuery.data;
   const categories = categoriesQuery.data ?? [];
@@ -108,7 +135,7 @@ export function InventoryAssetSheet({
   async function handleCreate(
     values: CreateInventoryAssetInput | UpdateInventoryAssetInput
   ) {
-    await action.run("inventory.asset.create", {
+    const res = await action.run("inventory.asset.create", {
       save: () => createMutation.mutateAsync(values as CreateInventoryAssetInput),
       fromSaved: (saved) => ({
         tag: saved.tag,
@@ -119,14 +146,18 @@ export function InventoryAssetSheet({
       close: () => onOpenChange(false),
       errorMessage: "Unable to create asset",
     });
+    if (res.status === "saved" && createDraft) {
+      markDraftSaved(createDraft.key, { reference: res.saved.tag, href: `/inventory?asset=${res.saved.id}` });
+    }
   }
 
   async function handleUpdate(
     values: CreateInventoryAssetInput | UpdateInventoryAssetInput
   ) {
     try {
-      await updateMutation.mutateAsync(values as UpdateInventoryAssetInput);
+      const saved = await updateMutation.mutateAsync(values as UpdateInventoryAssetInput);
       notify.success("Asset updated");
+      if (editDraft) markDraftSaved(editDraft.key, { reference: saved.tag, href: `/inventory?asset=${saved.id}` });
       onModeChange("view");
     } catch (error) {
       notify.fromError(error, "Unable to update asset");
@@ -138,7 +169,7 @@ export function InventoryAssetSheet({
       notify.error("Fault note is required");
       return;
     }
-    await action.run("inventory.fault", {
+    const res = await action.run("inventory.fault", {
       save: () => faultMutation.mutateAsync({ note: faultNote.trim() }),
       fromSaved: (saved) => ({ tag: saved.tag, ncr: Boolean(saved.incidentId) }),
       subtitle: asset?.name,
@@ -149,6 +180,9 @@ export function InventoryAssetSheet({
       },
       errorMessage: "Unable to report fault",
     });
+    if (res.status === "saved" && quickDraft && asset) {
+      markDraftSaved(quickDraft.key, { reference: asset.tag, href: `/inventory?asset=${asset.id}` });
+    }
   }
 
   const aliceContext = useMemo(() => {
@@ -167,6 +201,7 @@ export function InventoryAssetSheet({
     try {
       await moveMutation.mutateAsync({ location: moveLocation.trim() });
       notify.success("Location updated");
+      if (quickDraft && asset) markDraftSaved(quickDraft.key, { reference: asset.tag, href: `/inventory?asset=${asset.id}` });
       setMoveOpen(false);
     } catch (error) {
       notify.fromError(error, "Unable to move location");
@@ -209,13 +244,18 @@ export function InventoryAssetSheet({
       ) : null}
 
       {mode === "create" ? (
+        <>
+        {createDraft ? <AliceDraftNotice draft={createDraft.draft} /> : null}
         <InventoryAssetForm
+          key={createDraft?.key ?? "create"}
           mode="create"
+          draft={createDraft?.draft.fields}
           categories={categories}
           pending={pending}
           onSubmit={handleCreate}
           onCancel={() => onOpenChange(false)}
         />
+        </>
       ) : null}
 
       {mode !== "create" && asset ? (
@@ -303,7 +343,10 @@ export function InventoryAssetSheet({
           </div>
 
           {faultOpen ? (
-            <div className="space-y-2 rounded-lg border border-border-subtle p-3">
+            <div ref={quickDraft?.draft.fields.action === "report_fault" ? quickAnchor : undefined} className="space-y-2 rounded-lg border border-border-subtle p-3">
+              {quickDraft?.draft.fields.action === "report_fault" ? (
+                <AliceDraftNotice draft={quickDraft.draft} compact className="mb-1" />
+              ) : null}
               <FormField label="Fault note" required>
                 <input
                   className="ims-field"
@@ -335,7 +378,10 @@ export function InventoryAssetSheet({
           ) : null}
 
           {moveOpen ? (
-            <div className="space-y-2 rounded-lg border border-border-subtle p-3">
+            <div ref={quickDraft?.draft.fields.action === "move_location" ? quickAnchor : undefined} className="space-y-2 rounded-lg border border-border-subtle p-3">
+              {quickDraft?.draft.fields.action === "move_location" ? (
+                <AliceDraftNotice draft={quickDraft.draft} compact className="mb-1" />
+              ) : null}
               <FormField label="New location" required>
                 <input
                   className="ims-field"
@@ -398,14 +444,19 @@ export function InventoryAssetSheet({
           ) : null}
 
           {mode === "edit" ? (
+            <>
+            {editDraft ? <AliceDraftNotice draft={editDraft.draft} currentUpdatedAt={asset.updatedAt} /> : null}
             <InventoryAssetForm
+              key={editDraft?.key ?? "edit"}
               mode="edit"
               initial={asset}
+              draft={editDraft?.draft.fields}
               categories={categories}
               pending={pending}
               onSubmit={handleUpdate}
               onCancel={() => onModeChange("view")}
             />
+            </>
           ) : (
             <>
               <SheetPanelTabs

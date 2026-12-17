@@ -28,13 +28,24 @@ import {
 } from "../lib/file-id";
 import { formatDate, nextWorkingDaySlot } from "../lib/training-display";
 import { sessionFormSchema } from "../schemas";
-import type {
-  CreateSessionInput,
-  TrainingAttachment,
-  UpdateSessionInput,
+import {
+  TRAINING_RESULTS,
+  type CreateSessionInput,
+  type SessionOutcome,
+  type TrainingAttachment,
+  type TrainingResult,
+  type UpdateSessionInput,
 } from "../types";
 import { TrainingSessionStatusBadge } from "./training-badges";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { cn } from "@/shared/lib/utils";
+import {
+  AliceDraftNotice,
+  useAliceDraftPrefill,
+  useAliceDraftStore,
+  useTrainingDraft,
+} from "@/modules/ai";
+import { ALICE_DRAFT_RING, draftIds, draftNumber, draftString } from "../lib/alice-draft";
 
 export type TrainingSessionSheetMode = "create" | "view" | "edit";
 
@@ -77,6 +88,10 @@ export function TrainingSessionSheet({
   const [note, setNote] = useState("");
   const [attendees, setAttendees] = useState<string[]>([]);
   const [cancelReason, setCancelReason] = useState("");
+  // Result per attendee when completing (Pass unless changed).
+  const [outcomes, setOutcomes] = useState<Record<string, SessionOutcome>>({});
+  // Who to invite: null = every attendee (the hub's default).
+  const [inviteIds, setInviteIds] = useState<string[] | null>(null);
   const [materialsDropKey, setMaterialsDropKey] = useState(0);
   const [outputsDropKey, setOutputsDropKey] = useState(0);
 
@@ -84,7 +99,7 @@ export function TrainingSessionSheet({
     mode === "create" ? undefined : (sessionId ?? undefined)
   );
   const compsQuery = useCompetenciesQuery();
-  const peopleQuery = usePeopleQuery({ status: "Active" });
+  const peopleQuery = usePeopleQuery();
   const settingsQuery = useTrainingSettingsQuery();
   const gapsQuery = useTrainingGapsQuery();
   const createMutation = useCreateSessionMutation();
@@ -104,15 +119,44 @@ export function TrainingSessionSheet({
     () => (compsQuery.data ?? []).filter((c) => !c.archived),
     [compsQuery.data]
   );
-  const people = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data]);
+  // Everyone, for names; the attendee list shows non-leavers plus anyone already on the session.
+  const everyone = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data]);
+  const people = useMemo(
+    () => everyone.filter((p) => p.status !== "Leaver" || attendees.includes(p.id)),
+    [everyone, attendees]
+  );
+  const nameOf = (id: string) => everyone.find((p) => p.id === id)?.name ?? id;
+
+  // ALICE's drafts for this sheet (the user still saves or sends each one).
+  const formDraft = useTrainingDraft(
+    mode === "create" ? ["book_training_session"] : mode === "edit" ? ["update_training_session"] : [],
+    mode === "create" ? undefined : (sessionId ?? null)
+  );
+  const actionDraft = useTrainingDraft(
+    ["cancel_training_session", "complete_training_session", "training_invite"],
+    sessionId ?? null
+  );
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
   const providers = useMemo(
     () => settingsQuery.data?.providers ?? [],
     [settingsQuery.data?.providers]
   );
 
   useEffect(() => {
-    if (open) setTab("details");
+    if (open) setTab(actionDraft ? "actions" : "details");
+    // The draft is read when the sheet opens; clearing it later keeps the tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, sessionId]);
+
+  // Results default to Pass for each attendee, once per session load.
+  const sessionAttendees = (session?.attendees ?? []).join(",");
+  useEffect(() => {
+    if (!open || !session) return;
+    setOutcomes(Object.fromEntries(session.attendees.map((id) => [id, { result: "Pass" as TrainingResult }])));
+    setInviteIds(null);
+    setCancelReason("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, session?.id, sessionAttendees]);
 
   // Initialise the form once per opening (L18). Before, this ran on every
   // render (new draft / comps / providers arrays) and on every 20 s refetch,
@@ -160,6 +204,38 @@ export function TrainingSessionSheet({
     setNote(session.note || "");
     setAttendees(session.attendees || []);
   }, [open, initKey, mode, draft, session]);
+
+  /** ALICE's values on top of the session form (after it is initialised). */
+  function applyFormDraft(f: Record<string, unknown>) {
+    if (draftString(f, "cid")) setCid(draftString(f, "cid")!);
+    if (draftString(f, "date")) setDate(draftString(f, "date")!);
+    if (draftString(f, "time")) setTime(draftString(f, "time")!);
+    if (draftNumber(f, "duration") !== undefined) setDuration(draftNumber(f, "duration")!);
+    if (draftString(f, "location") !== undefined) setLocation(draftString(f, "location")!);
+    if (draftString(f, "trainer") !== undefined) setTrainer(draftString(f, "trainer")!);
+    if (draftString(f, "provider") !== undefined) setProvider(draftString(f, "provider")!);
+    if (draftNumber(f, "cost") !== undefined) setCost(String(draftNumber(f, "cost")));
+    if (draftString(f, "note") !== undefined) setNote(draftString(f, "note")!);
+    const a = draftIds(f, "attendees");
+    if (a) setAttendees(a);
+  }
+  const formAnchor = useAliceDraftPrefill(
+    open && (mode === "create" || (mode === "edit" && session)) ? formDraft : null,
+    applyFormDraft
+  );
+
+  /** Cancel reason, results or invite selection from ALICE, on the Actions tab. */
+  function applyActionDraft(f: Record<string, unknown>, d: { kind: string }) {
+    if (d.kind === "cancel_training_session") setCancelReason(draftString(f, "reason") ?? "");
+    if (d.kind === "complete_training_session" && f.outcomes && typeof f.outcomes === "object") {
+      setOutcomes((prev) => ({ ...prev, ...(f.outcomes as Record<string, SessionOutcome>) }));
+    }
+    if (d.kind === "training_invite") setInviteIds(draftIds(f, "personIds") ?? null);
+  }
+  const actionAnchor = useAliceDraftPrefill(
+    open && mode === "view" && session && tab === "actions" ? actionDraft : null,
+    applyActionDraft
+  );
 
   // Defaults that arrive after opening fill only fields still left blank.
   useEffect(() => {
@@ -225,7 +301,8 @@ export function TrainingSessionSheet({
       const ids = body.attendees ?? [];
       const count = ids.length;
       const withAccount = people.filter((p) => ids.includes(p.id) && p.userId).length;
-      await action.run("training.session", {
+      const draftKey = formDraft?.key;
+      const created = await action.run("training.session", {
         save: () => createMutation.mutateAsync(body as CreateSessionInput),
         record: {
           title: comps.find((c) => c.id === body.cid)?.name ?? "Session",
@@ -236,24 +313,44 @@ export function TrainingSessionSheet({
         close: () => onOpenChange(false),
         errorMessage: "Unable to save session",
       });
+      if (created.status === "saved" && draftKey) {
+        const courseName = comps.find((c) => c.id === body.cid)?.name ?? "Session";
+        markDraftSaved(draftKey, {
+          reference: `${courseName} · ${formatDate(body.date ?? "")}`,
+          href: `/training?view=sessions&session=${created.saved.id}`,
+        });
+      }
       return;
     }
-    await action.run("training.session.update", {
+    const draftKey = formDraft?.key;
+    const updated = await action.run("training.session.update", {
       save: () => updateMutation.mutateAsync(body),
       close: () => onModeChange("view"),
       errorMessage: "Unable to save session",
     });
+    if (updated.status === "saved" && draftKey && sessionId) {
+      markDraftSaved(draftKey, { reference: sessionTitle ?? "Session", href: `/training?view=sessions&session=${sessionId}` });
+    }
   }
 
   const sessionTitle = session
     ? `${comps.find((c) => c.id === session.cid)?.name ?? "Session"} on ${formatDate(session.date)}`
     : undefined;
 
+  /** The action draft of this kind, if it is the open one. */
+  const draftFor = (kind: string) => (actionDraft?.draft.kind === kind ? actionDraft : null);
+
   async function handleInvite() {
     if (!sessionId) return;
-    await action.run("training.session.invite", {
+    if (inviteIds && !inviteIds.length) {
+      notify.error("Choose who to invite");
+      return;
+    }
+    const draft = draftFor("training_invite");
+    const ids = inviteIds ?? undefined;
+    const result = await action.run("training.session.invite", {
       save: () =>
-        inviteMutation.mutateAsync({ id: sessionId }) as Promise<{
+        inviteMutation.mutateAsync({ id: sessionId, personIds: ids }) as Promise<{
           results?: { status: string }[];
         }>,
       fromSaved: (saved) => {
@@ -268,14 +365,19 @@ export function TrainingSessionSheet({
       subtitle: sessionTitle,
       errorMessage: "Unable to send invites",
     });
+    if (result.status === "saved" && draft) {
+      const names = (ids ?? session?.attendees ?? []).map(nameOf);
+      markDraftSaved(draft.key, { reference: names.join(", "), href: `/training?view=sessions&session=${sessionId}` });
+    }
   }
 
   async function handleComplete() {
     if (!sessionId) return;
     const total = session?.attendees.length ?? 0;
-    await action.run("training.session.complete", {
+    const draft = draftFor("complete_training_session");
+    const result = await action.run("training.session.complete", {
       save: () =>
-        completeMutation.mutateAsync({ id: sessionId }) as Promise<{
+        completeMutation.mutateAsync({ id: sessionId, outcomes }) as Promise<{
           records?: unknown[];
         }>,
       fromSaved: (saved) => {
@@ -289,12 +391,20 @@ export function TrainingSessionSheet({
       close: () => onOpenChange(false),
       errorMessage: "Unable to complete session",
     });
+    if (result.status === "saved" && draft) {
+      const n = result.saved?.records?.length ?? 0;
+      markDraftSaved(draft.key, {
+        reference: `${n} ${n === 1 ? "result" : "results"} for ${sessionTitle ?? "the session"}`,
+        href: `/training?view=sessions&session=${sessionId}`,
+      });
+    }
   }
 
   async function handleCancel() {
     if (!sessionId) return;
     const reason = cancelReason.trim();
-    await action.run("training.session.cancel", {
+    const draft = draftFor("cancel_training_session");
+    const result = await action.run("training.session.cancel", {
       save: () => cancelMutation.mutateAsync({ id: sessionId, reason: reason || undefined }),
       record: {
         title: comps.find((c) => c.id === session?.cid)?.name ?? "The session",
@@ -305,6 +415,9 @@ export function TrainingSessionSheet({
       close: () => onOpenChange(false),
       errorMessage: "Unable to cancel session",
     });
+    if (result.status === "saved" && draft) {
+      markDraftSaved(draft.key, { reference: sessionTitle ?? "Session", href: `/training?view=sessions&session=${sessionId}` });
+    }
   }
 
   async function handleUpload(
@@ -478,6 +591,10 @@ export function TrainingSessionSheet({
           ) : null}
 
           {mode === "create" || mode === "edit" ? (
+            <div ref={formAnchor} className="scroll-mt-4">
+            {formDraft ? (
+              <AliceDraftNotice draft={formDraft.draft} currentUpdatedAt={mode === "edit" ? session?.updatedAt : undefined} />
+            ) : null}
             <FormSection title="Session">
               <div className="grid gap-3 sm:grid-cols-2">
                 <FormField label="Course">
@@ -635,6 +752,7 @@ export function TrainingSessionSheet({
                 ) : null}
               </div>
             </FormSection>
+            </div>
           ) : null}
 
           {mode === "view" && tab === "details" && session ? (
@@ -654,11 +772,7 @@ export function TrainingSessionSheet({
               </p>
               <p>
                 <span className="text-muted-foreground">Attendees:</span>{" "}
-                {(session.attendees || [])
-                  .map(
-                    (id) => people.find((p) => p.id === id)?.name ?? id
-                  )
-                  .join(", ") || "—"}
+                {(session.attendees || []).map(nameOf).join(", ") || "—"}
               </p>
               {session.note ? (
                 <p className="text-muted-foreground">{session.note}</p>
@@ -718,7 +832,7 @@ export function TrainingSessionSheet({
                 <p className="text-sm text-muted-foreground">No attendees.</p>
               ) : (
                 (session.attendees || []).map((pid) => {
-                  const p = people.find((x) => x.id === pid);
+                  const p = everyone.find((x) => x.id === pid);
                   const r = session.rsvp?.[pid];
                   return (
                     <div
@@ -742,40 +856,115 @@ export function TrainingSessionSheet({
           session &&
           canCreate &&
           session.status === "Planned" ? (
-            <div className="space-y-4">
-              <Button
-                type="button"
-                disabled={pending}
-                onClick={() => void handleInvite()}
-              >
-                <Mail className="size-3.5" /> Send invitations
-              </Button>
-              <Button
-                type="button"
-                disabled={pending}
-                onClick={() => void handleComplete()}
-              >
-                Complete session
-              </Button>
-              <p className="text-xs text-muted-foreground">
-                Completing writes Pass records for attendees. Upload session
-                outputs under Files first if you want certificates linked.
-              </p>
-              <FormField label="Cancel reason">
-                <input
-                  className="ims-field"
-                  value={cancelReason}
-                  onChange={(e) => setCancelReason(e.target.value)}
+            <div ref={actionAnchor} className="scroll-mt-4 space-y-5">
+              {actionDraft ? (
+                <AliceDraftNotice
+                  draft={actionDraft.draft}
+                  currentUpdatedAt={session.updatedAt}
+                  compact={actionDraft.draft.kind !== "cancel_training_session"}
+                  className="mb-2"
                 />
-              </FormField>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={() => void handleCancel()}
-              >
-                <XCircle className="size-3.5" /> Cancel session
-              </Button>
+              ) : null}
+
+              <FormSection title="Invitations">
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Emails a calendar invite with accept and decline links
+                  {inviteIds ? " to the people ticked." : " to every attendee."}
+                </p>
+                {inviteIds ? (
+                  <div className="mb-3 divide-y divide-border-subtle rounded-md border border-border-subtle">
+                    {session.attendees.map((pid) => (
+                      <label key={pid} className="flex items-center gap-2 px-2.5 py-1.5 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={inviteIds.includes(pid)}
+                          disabled={pending}
+                          onChange={() =>
+                            setInviteIds((prev) =>
+                              (prev ?? []).includes(pid)
+                                ? (prev ?? []).filter((x) => x !== pid)
+                                : [...(prev ?? []), pid]
+                            )
+                          }
+                        />
+                        {nameOf(pid)}
+                      </label>
+                    ))}
+                  </div>
+                ) : null}
+                <Button
+                  type="button"
+                  variant={draftFor("training_invite") ? "default" : "outline"}
+                  disabled={pending}
+                  className={cn(draftFor("training_invite") && ALICE_DRAFT_RING)}
+                  onClick={() => void handleInvite()}
+                >
+                  <Mail className="size-3.5" /> Send invitations
+                </Button>
+              </FormSection>
+
+              <FormSection title="Complete">
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Records each attendee&apos;s result (Absent records nothing).
+                  Upload session outputs under Files first if you want
+                  certificates linked.
+                </p>
+                {session.attendees.length ? (
+                  <div className="mb-3 divide-y divide-border-subtle rounded-md border border-border-subtle">
+                    {session.attendees.map((pid) => (
+                      <div key={pid} className="flex items-center justify-between gap-3 px-2.5 py-1.5 text-sm">
+                        <span className="min-w-0 truncate">{nameOf(pid)}</span>
+                        <select
+                          className="ims-select ims-field-sm w-auto min-w-[11rem]"
+                          aria-label={`Result for ${nameOf(pid)}`}
+                          value={outcomes[pid]?.result ?? "Pass"}
+                          disabled={pending}
+                          onChange={(e) =>
+                            setOutcomes((prev) => ({
+                              ...prev,
+                              [pid]: { ...prev[pid], result: e.target.value as TrainingResult },
+                            }))
+                          }
+                        >
+                          {TRAINING_RESULTS.map((r) => (
+                            <option key={r} value={r}>
+                              {r}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                <Button
+                  type="button"
+                  variant={draftFor("complete_training_session") ? "default" : "outline"}
+                  disabled={pending}
+                  className={cn(draftFor("complete_training_session") && ALICE_DRAFT_RING)}
+                  onClick={() => void handleComplete()}
+                >
+                  Complete session
+                </Button>
+              </FormSection>
+
+              <FormSection title="Cancel">
+                <FormField label="Cancel reason">
+                  <input
+                    className="ims-field"
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                  />
+                </FormField>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  className={cn("mt-2", draftFor("cancel_training_session") && ALICE_DRAFT_RING)}
+                  onClick={() => void handleCancel()}
+                >
+                  <XCircle className="size-3.5" /> Cancel session
+                </Button>
+              </FormSection>
             </div>
           ) : null}
         </div>

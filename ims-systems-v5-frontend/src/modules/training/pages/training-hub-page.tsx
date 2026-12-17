@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
-import { Download } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Download, GraduationCap } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/shared/layout";
 import { loadPublicEnv } from "@/shared/lib/env";
 import { Button } from "@/shared/components/ui/button";
@@ -12,7 +12,9 @@ import {
 } from "@/modules/security/hooks/use-security-capabilities";
 import { cn } from "@/shared/lib/utils";
 import { downloadMatrixCsv } from "../api/training";
+import { TrainingAssignmentsPanel } from "../components/training-assignments-panel";
 import { TrainingAuditorPanel } from "../components/training-auditor-panel";
+import { TrainingInsightsPanel } from "../components/training-insights-panel";
 import { TrainingCompetenciesPanel } from "../components/training-competencies-panel";
 import { TrainingMatrixPanel } from "../components/training-matrix-panel";
 import { TrainingOverviewPanel } from "../components/training-overview-panel";
@@ -29,7 +31,12 @@ import {
 } from "../components/training-session-sheet";
 import { TrainingSessionsPanel } from "../components/training-sessions-panel";
 import { TrainingSettingsPanel } from "../components/training-settings-panel";
-import { useTrainingLogQuery, useTrainingOverviewQuery } from "../hooks/use-training";
+import {
+  useMyCoursesQuery,
+  useTrainingLogQuery,
+  useTrainingOverviewQuery,
+} from "../hooks/use-training";
+import { ME_CHANNEL } from "../api/training";
 import { formatWhen, TRAINING_VIEW_LABELS } from "../lib/training-display";
 import { TRAINING_HUB_VIEWS, type TrainingHubView } from "../types";
 import { PageLoader } from "@/shared/components/ims-loader";
@@ -131,6 +138,11 @@ export function TrainingHubPage() {
       medal: "100",
     }
   );
+  // Signed-in people linked to a training person get their own courses page.
+  const myCoursesQuery = useMyCoursesQuery(ME_CHANNEL);
+  const myOpen = (myCoursesQuery.data?.assignments ?? []).filter((a) =>
+    ["assigned", "in-progress", "failed"].includes(a.status)
+  ).length;
   const provider = loadPublicEnv().VITE_SECURITY_PROVIDER;
   const canCreate = permissionAllowed(
     "training:create",
@@ -156,6 +168,18 @@ export function TrainingHubPage() {
     return new URLSearchParams(searchParams);
   }, [searchParams]);
 
+  // `edit=1` (ALICE's edit drafts) opens the person or session straight in
+  // its edit form, then drops the flag. Courses and roles read it themselves.
+  const editFlag = searchParams.get("edit") === "1";
+  useEffect(() => {
+    if (!editFlag || (!personId && !sessionId)) return;
+    if (personId) setEditMode(true);
+    if (sessionId) setSessionEditMode(true);
+    const params = new URLSearchParams(searchParams);
+    params.delete("edit");
+    setSearchParams(params, { replace: true });
+  }, [editFlag, personId, sessionId, searchParams, setSearchParams]);
+
   function setView(next: TrainingHubView) {
     const params = new URLSearchParams(paramsBase);
     params.set("view", next);
@@ -165,6 +189,13 @@ export function TrainingHubPage() {
     params.delete("createSession");
     params.delete("cid");
     params.delete("attendees");
+    params.delete("edit");
+    params.delete("cell");
+    params.delete("course");
+    params.delete("createCourse");
+    params.delete("role");
+    params.delete("external");
+    params.delete("status");
     setEditMode(false);
     setSessionEditMode(false);
     setSearchParams(params);
@@ -250,6 +281,16 @@ export function TrainingHubPage() {
         description="People matrix, roles, sessions, self-service acknowledgements and auditor evidence."
         actions={
           <div className="flex flex-wrap gap-2">
+            {myCoursesQuery.data?.person ? (
+              <Button asChild size="sm" variant="outline">
+                <Link to="/training/my">
+                  <GraduationCap className="size-3.5" /> My training
+                  {myOpen ? (
+                    <span className="tabular-nums text-xs text-muted-foreground">{myOpen}</span>
+                  ) : null}
+                </Link>
+              </Button>
+            ) : null}
             <Button
               type="button"
               size="sm"
@@ -328,6 +369,10 @@ export function TrainingHubPage() {
       {view === "courses" ? (
         <TrainingCompetenciesPanel canEdit={canCreate} />
       ) : null}
+      {view === "assignments" ? (
+        <TrainingAssignmentsPanel canEdit={canCreate} onOpenPerson={openPerson} />
+      ) : null}
+      {view === "insights" ? <TrainingInsightsPanel onOpenPerson={openPerson} /> : null}
       {view === "roles" ? (
         <TrainingRolesPanel canEdit={canCreate} />
       ) : null}

@@ -15,7 +15,8 @@ import {
   type KpiObjectiveDocument,
 } from "./kpi-objective.model";
 
-function toDomain(doc: KpiObjectiveDocument): KpiObjective {
+/** Document → domain mapper (exported for ALICE's read-only objectives layer). */
+export function toKpiObjective(doc: KpiObjectiveDocument): KpiObjective {
   return {
     id: String(doc._id),
     organizationId: doc.organizationId,
@@ -96,7 +97,7 @@ export function createKpiObjectiveRepository() {
         updatedBy: null,
         updatedOn: null,
       });
-      return toDomain(doc);
+      return toKpiObjective(doc);
     },
 
     async findById(
@@ -104,7 +105,7 @@ export function createKpiObjectiveRepository() {
       id: string
     ): Promise<KpiObjective | null> {
       const doc = await Model.findOne({ _id: id, organizationId }).lean();
-      return doc ? toDomain(doc as KpiObjectiveDocument) : null;
+      return doc ? toKpiObjective(doc as KpiObjectiveDocument) : null;
     },
 
     async list(
@@ -158,7 +159,7 @@ export function createKpiObjectiveRepository() {
       ]);
 
       return {
-        items: docs.map((doc) => toDomain(doc as KpiObjectiveDocument)),
+        items: docs.map((doc) => toKpiObjective(doc as KpiObjectiveDocument)),
         page: query.page,
         pageSize: query.pageSize,
         total,
@@ -180,7 +181,7 @@ export function createKpiObjectiveRepository() {
       })
         .sort({ createdOn: -1 })
         .lean();
-      return docs.map((doc) => toDomain(doc as KpiObjectiveDocument));
+      return docs.map((doc) => toKpiObjective(doc as KpiObjectiveDocument));
     },
 
     async listByBusinessUnit(
@@ -194,7 +195,7 @@ export function createKpiObjectiveRepository() {
       })
         .sort({ createdOn: -1 })
         .lean();
-      return docs.map((doc) => toDomain(doc as KpiObjectiveDocument));
+      return docs.map((doc) => toKpiObjective(doc as KpiObjectiveDocument));
     },
 
     async update(
@@ -237,7 +238,7 @@ export function createKpiObjectiveRepository() {
         update,
         { returnDocument: "after" }
       ).lean();
-      return doc ? toDomain(doc as KpiObjectiveDocument) : null;
+      return doc ? toKpiObjective(doc as KpiObjectiveDocument) : null;
     },
 
     async hardDelete(organizationId: string, id: string): Promise<boolean> {

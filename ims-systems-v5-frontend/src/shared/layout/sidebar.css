@@ -1275,7 +1275,7 @@ a.ims-sb-card-line:focus-visible .ims-sb-card-go {
 /* Growth group: a tinted box with a "Growth · New" header (Growth Engine prototype). */
 .ims-sb-grp {
   margin: 8px 0 6px;
-  padding: 10px 4px 6px;
+  padding: 6px 4px;
   border-radius: 18px;
   background: linear-gradient(160deg, rgb(91 76 240 / 0.14), rgb(91 76 240 / 0.02));
   border: 1px solid rgb(91 76 240 / 0.22);
@@ -1287,7 +1287,7 @@ a.ims-sb-card-line:focus-visible .ims-sb-card-go {
   width: 100%;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 10px 6px;
+  padding: 4px 10px;
   border: 0;
   border-radius: 12px;
   background: none;
@@ -1295,9 +1295,14 @@ a.ims-sb-card-line:focus-visible .ims-sb-card-go {
   text-align: left;
   font-weight: 700;
   font-size: 0.75rem;
+  line-height: 1;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #5b4cf0;
+}
+.ims-sb-grp-title {
+  display: inline-flex;
+  align-items: center;
 }
 .ims-sb-grp-h:focus-visible {
   outline: none;
@@ -1318,15 +1323,12 @@ a.ims-sb-card-line:focus-visible .ims-sb-card-go {
   color: #fff;
   background: #5b4cf0;
   border-radius: 999px;
-  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 8px;
   font-size: 0.6875rem;
-}
-/* Closed group: tighten the box so it reads as a single row. */
-.ims-sb-grp[data-open="false"] {
-  padding-bottom: 4px;
-}
-.ims-sb-grp[data-open="false"] .ims-sb-grp-h {
-  padding-bottom: 2px;
+  line-height: 1;
 }
 .ims-sb-grp-body {
   display: grid;

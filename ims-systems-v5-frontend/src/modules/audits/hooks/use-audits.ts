@@ -174,6 +174,12 @@ export function useIdentificationMutations(auditId: string) {
         setFindingStatus(auditId, identificationId, { status: "closed", closureNote }),
       onSuccess: invalidate,
     }),
+    /** Reopen a closed finding (the closure note is kept). */
+    reopen: useMutation({
+      mutationFn: (identificationId: string) =>
+        setFindingStatus(auditId, identificationId, { status: "open" }),
+      onSuccess: invalidate,
+    }),
   };
 }
 

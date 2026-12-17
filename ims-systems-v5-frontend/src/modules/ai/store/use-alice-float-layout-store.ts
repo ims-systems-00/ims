@@ -6,6 +6,7 @@ export const ALICE_FAB_SIZE = 56;
 export const ALICE_PANEL_DEFAULT_WIDTH = 520;
 export const ALICE_PANEL_MIN_WIDTH = 360;
 export const ALICE_PANEL_MAX_WIDTH = 720;
+export const ALICE_PANEL_MIN_HEIGHT = 320;
 export const ALICE_PANEL_MARGIN = 12;
 /** Above app sidebar (50) and right-side sheets (50); body-portaled. */
 export const ALICE_FLOAT_Z_INDEX = 200;
@@ -18,9 +19,12 @@ type AliceFloatLayoutState = {
   /** Top-left of open chat panel; null = default near FAB / bottom-right. */
   panel: Point | null;
   panelWidth: number;
+  /** null = auto height (content-sized, default cap). */
+  panelHeight: number | null;
   setFab: (point: Point) => void;
   setPanel: (point: Point) => void;
   setPanelWidth: (width: number) => void;
+  setPanelHeight: (height: number) => void;
   resetLayout: () => void;
 };
 
@@ -28,6 +32,7 @@ type PersistedLayout = {
   fab: Point | null;
   panel: Point | null;
   panelWidth: number;
+  panelHeight?: number | null;
 };
 
 function readPersisted(): PersistedLayout | null {
@@ -46,6 +51,8 @@ function readPersisted(): PersistedLayout | null {
       fab: parsed.fab ?? null,
       panel: parsed.panel ?? null,
       panelWidth: parsed.panelWidth,
+      panelHeight:
+        typeof parsed.panelHeight === "number" ? parsed.panelHeight : null,
     };
   } catch {
     return null;
@@ -63,6 +70,15 @@ function writePersisted(state: PersistedLayout): void {
 
 const persisted = readPersisted();
 
+function persist(s: PersistedLayout): void {
+  writePersisted({
+    fab: s.fab,
+    panel: s.panel,
+    panelWidth: s.panelWidth,
+    panelHeight: s.panelHeight ?? null,
+  });
+}
+
 /**
  * Floating Alice FAB + panel position / width (persisted locally).
  */
@@ -71,44 +87,31 @@ export const useAliceFloatLayoutStore = create<AliceFloatLayoutState>(
     fab: persisted?.fab ?? null,
     panel: persisted?.panel ?? null,
     panelWidth: persisted?.panelWidth ?? ALICE_PANEL_DEFAULT_WIDTH,
+    panelHeight: persisted?.panelHeight ?? null,
     setFab: (fab) => {
       set({ fab });
-      const s = get();
-      writePersisted({
-        fab,
-        panel: s.panel,
-        panelWidth: s.panelWidth,
-      });
+      persist(get());
     },
     setPanel: (panel) => {
       set({ panel });
-      const s = get();
-      writePersisted({
-        fab: s.fab,
-        panel,
-        panelWidth: s.panelWidth,
-      });
+      persist(get());
     },
     setPanelWidth: (panelWidth) => {
       set({ panelWidth });
-      const s = get();
-      writePersisted({
-        fab: s.fab,
-        panel: s.panel,
-        panelWidth,
-      });
+      persist(get());
+    },
+    setPanelHeight: (panelHeight) => {
+      set({ panelHeight });
+      persist(get());
     },
     resetLayout: () => {
       set({
         fab: null,
         panel: null,
         panelWidth: ALICE_PANEL_DEFAULT_WIDTH,
+        panelHeight: null,
       });
-      writePersisted({
-        fab: null,
-        panel: null,
-        panelWidth: ALICE_PANEL_DEFAULT_WIDTH,
-      });
+      persist(get());
     },
   })
 );
@@ -154,6 +157,15 @@ export function clampPanelWidth(
     Math.max(ALICE_PANEL_MIN_WIDTH, vw - ALICE_PANEL_MARGIN * 2)
   );
   return clamp(width, ALICE_PANEL_MIN_WIDTH, max);
+}
+
+/** No fixed max: up to the full viewport height (minus margins). */
+export function clampPanelHeight(
+  height: number,
+  vh = typeof window !== "undefined" ? window.innerHeight : 800
+): number {
+  const max = Math.max(ALICE_PANEL_MIN_HEIGHT, vh - ALICE_PANEL_MARGIN * 2);
+  return clamp(height, ALICE_PANEL_MIN_HEIGHT, max);
 }
 
 export function defaultFabPosition(

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { FormField, FormSection } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
 import { AttachmentUploadButton } from "@/modules/files";
@@ -20,17 +20,25 @@ import { TASK_PRIORITIES } from "../types";
 
 type FieldErrors = Record<string, string>;
 
+export type TaskCreateDefaults = {
+  name?: string;
+  description?: string;
+  /** YYYY-MM-DD or ISO. */
+  dueDate?: string;
+  priority?: TaskPriority;
+  assigneeIds?: string[];
+};
+
 type TaskFormProps = {
   mode: "create" | "edit";
   formId: string;
   pending?: boolean;
   hideActions?: boolean;
   initialTask?: Task;
-  /** Prefill create mode (e.g. Alice list-item → task). */
-  createDefaults?: {
-    name?: string;
-    description?: string;
-  };
+  /** Prefill create mode (e.g. Alice list-item → task, or an ALICE draft). */
+  createDefaults?: TaskCreateDefaults;
+  /** Shown above the fields (e.g. what ALICE filled in). */
+  notice?: ReactNode;
   /** When false, assignment fields (priority, due, team, assignees) are read-only. */
   canEditAssignment?: boolean;
   onSubmit: (
@@ -58,6 +66,7 @@ export function TaskForm({
   hideActions = false,
   initialTask,
   createDefaults,
+  notice,
   canEditAssignment = true,
   onSubmit,
   onCancel,
@@ -71,10 +80,11 @@ export function TaskForm({
   );
   const [dueDate, setDueDate] = useState(
     toDateInputValue(initialTask?.dueDate) ||
+      toDateInputValue(createDefaults?.dueDate) ||
       toDateInputValue(new Date().toISOString())
   );
   const [priority, setPriority] = useState<TaskPriority>(
-    initialTask?.priority ?? "Medium"
+    initialTask?.priority ?? createDefaults?.priority ?? "Medium"
   );
   const [teamPriority, setTeamPriority] = useState(
     Boolean(initialTask?.teamPriority)
@@ -83,7 +93,7 @@ export function TaskForm({
     initialTask?.businessUnitId ?? ""
   );
   const [assigneeIds, setAssigneeIds] = useState<string[]>(
-    initialTask?.assignees.map((a) => a.userId) ?? []
+    initialTask?.assignees.map((a) => a.userId) ?? createDefaults?.assigneeIds ?? []
   );
   const [pendingAttachments, setPendingAttachments] = useState<
     AttachmentInput[]
@@ -181,6 +191,7 @@ export function TaskForm({
 
   return (
     <form id={formId} className="space-y-6" onSubmit={(e) => void handleSubmit(e)}>
+      {notice}
       <FormSection title="Task details">
         <FormField
           label="Task name"
@@ -399,11 +410,13 @@ export function TaskFormActions({
   submitLabel,
   pending,
   onCancel,
+  submitClassName,
 }: {
   formId: string;
   submitLabel: string;
   pending?: boolean;
   onCancel?: () => void;
+  submitClassName?: string;
 }) {
   return (
     <>
@@ -417,7 +430,7 @@ export function TaskFormActions({
           Cancel
         </Button>
       ) : null}
-      <Button type="submit" form={formId} disabled={pending}>
+      <Button type="submit" form={formId} disabled={pending} className={submitClassName}>
         {pending ? "Saving…" : submitLabel}
       </Button>
     </>

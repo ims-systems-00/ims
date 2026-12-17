@@ -25,6 +25,10 @@ const trainingSettingsSchema = new Schema(
     inviteSubject: { type: String, default: "" },
     inviteBody: { type: String, default: "" },
     organiserEmail: { type: String, default: "" },
+    /** Training Courses: nightly auto-assign (off until an admin turns it on). */
+    autoAssign: { type: Boolean, default: false },
+    /** Training Courses: days given to complete a course someone has never done. */
+    missingDueDays: { type: Number, default: 30 },
     log: { type: [logEntrySchema], default: [] },
     updatedBy: { type: String, default: null },
     updatedOn: { type: Date, default: null },

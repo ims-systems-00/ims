@@ -8,8 +8,10 @@ import {
   GENERAL_PACK,
   INVESTIGATION_GUIDE,
   SCORING_GUIDE,
-  STANDARD_GUIDES,
+  STANDARD_GUIDES as BASE_STANDARD_GUIDES,
 } from "./general";
+import { CERTIFICATION_GUIDE, KEY_RECORDS, mergeClauseGuide } from "./certification";
+import { appDefaultsFor, EQUIPMENT_APP_NOTE, EQUIPMENT_GUIDES, equipmentGuides } from "./equipment";
 import { sectorPackIdForIndustry } from "./industry-map";
 import { SECTOR_PACKS } from "./packs";
 import { GUIDANCE_UPDATED, GUIDANCE_VERSION, type GuidanceTopic, type SectorPack } from "./types";
@@ -17,6 +19,11 @@ import { GUIDANCE_UPDATED, GUIDANCE_VERSION, type GuidanceTopic, type SectorPack
 export { GUIDANCE_TOPICS, GUIDANCE_VERSION } from "./types";
 export type { GuidanceTopic, SectorPack } from "./types";
 export { sectorPackIdForIndustry } from "./industry-map";
+export { EQUIPMENT_GUIDES, equipmentGuides } from "./equipment";
+export { CERTIFICATION_GUIDE, KEY_RECORDS, CURATED_STANDARD_IDS } from "./certification";
+
+/** Curated guides with clauses 4–10 merged in (certification.ts). */
+export const STANDARD_GUIDES = BASE_STANDARD_GUIDES.map(mergeClauseGuide);
 
 export function sectorPackForIndustry(industry: string | null | undefined): SectorPack | null {
   const id = sectorPackIdForIndustry(industry);
@@ -40,7 +47,7 @@ export function sectorPromptLines(industry: string | null | undefined): string[]
   ];
 }
 
-function standardGuide(standard: string | undefined) {
+export function standardGuide(standard: string | undefined) {
   if (!standard) return null;
   const digits = standard.match(/\d{4,5}/)?.[0];
   return STANDARD_GUIDES.find((s) => (digits ? s.id.includes(digits) : s.name.toLowerCase().includes(standard.toLowerCase()))) ?? null;
@@ -107,7 +114,12 @@ export function getGuidance(input: {
       const guide = standardGuide(input.standard);
       return guide
         ? { ...base, standard: guide }
-        : { ...base, status: "not_found", available: STANDARD_GUIDES.map((s) => s.name) };
+        : {
+            ...base,
+            status: "not_found",
+            ...(input.standard ? { standard: input.standard, curated: false } : {}),
+            available: STANDARD_GUIDES.map((s) => s.name),
+          };
     }
     case "investigation":
       return { ...base, investigation: INVESTIGATION_GUIDE, clause: standardGuide("45001")?.clauses.find((c) => c.clause === "10.2") };
@@ -119,5 +131,41 @@ export function getGuidance(input: {
       };
     case "scoring":
       return { ...base, scoring: SCORING_GUIDE };
+    case "certification": {
+      const guide = standardGuide(input.standard);
+      return {
+        ...base,
+        certification: CERTIFICATION_GUIDE,
+        ...(guide
+          ? {
+              standard: guide.name,
+              keyRecords: KEY_RECORDS[guide.id] ?? [],
+              clauses: guide.clauses.map((c) => `${c.clause} ${c.title}`),
+            }
+          : input.standard
+            ? { standard: input.standard, curated: false }
+            : {}),
+      };
+    }
+    case "equipment": {
+      const guides = equipmentGuides(input.focus);
+      return {
+        ...base,
+        about: "Inspection guidance by type of equipment: the interval the law or standard expects, who counts as competent, the records an inspector asks for and what to do on a failure.",
+        appNote: EQUIPMENT_APP_NOTE,
+        ...(input.focus && guides.length === EQUIPMENT_GUIDES.length ? { focusNote: `Nothing specific matched "${input.focus}", so every equipment guide is given.` } : {}),
+        guides: guides.map((g) => ({
+          name: g.name,
+          appliesTo: g.appliesTo,
+          law: g.law,
+          interval: g.interval,
+          competentPerson: g.competentPerson,
+          records: g.records,
+          onFailure: g.onFailure,
+          appDefaults: appDefaultsFor(g),
+          ...(g.appDifference ? { appDifference: g.appDifference } : {}),
+        })),
+      };
+    }
   }
 }

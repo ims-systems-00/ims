@@ -5,7 +5,7 @@
  */
 
 export const GUIDANCE_VERSION = "2026.12-draft";
-export const GUIDANCE_UPDATED = "2026-12-12";
+export const GUIDANCE_UPDATED = "2026-12-14";
 
 export type GuidanceHazard = {
   hazard: string;
@@ -54,5 +54,7 @@ export const GUIDANCE_TOPICS = [
   "investigation",
   "controls",
   "scoring",
+  "certification",
+  "equipment",
 ] as const;
 export type GuidanceTopic = (typeof GUIDANCE_TOPICS)[number];

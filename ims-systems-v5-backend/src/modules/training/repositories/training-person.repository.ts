@@ -201,3 +201,6 @@ export function createTrainingPersonRepository() {
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+/** The document mapper, for read-only callers that build their own filter (ALICE). */
+export const toTrainingPerson = toDomain;

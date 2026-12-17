@@ -1,0 +1,120 @@
+{
+ "_note": "Constructed from each portal's documented response shape, for tests. Not real notices.",
+ "uri": "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages",
+ "version": "1.1",
+ "releases": [
+  {
+   "ocid": "ocds-h6vhtk-07aa11",
+   "id": "099001-2026",
+   "date": "2026-12-10T10:05:00Z",
+   "tag": [
+    "tender"
+   ],
+   "links": [
+    {
+     "rel": "canonical",
+     "href": "https://api.publiccontractsscotland.gov.uk/v1/Notice?id=ocds-r6ebe6-0000812345"
+    }
+   ],
+   "buyer": {
+    "id": "GB-GCC",
+    "name": "Glasgow City Council"
+   },
+   "parties": [
+    {
+     "id": "GB-GCC",
+     "name": "Glasgow City Council",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKM82"
+     }
+    }
+   ],
+   "tender": {
+    "title": "Maintenance and LOLER Inspection of Lifting Equipment",
+    "description": "NOTE: To register your interest in this notice and obtain any additional information please visit the Public Contracts Scotland Web Site.",
+    "classification": {
+     "scheme": "CPV",
+     "id": "50532000"
+    },
+    "value": {
+     "amount": 640000,
+     "currency": "GBP"
+    },
+    "tenderPeriod": {
+     "endDate": "2027-01-22T12:00:00Z"
+    }
+   }
+  },
+  {
+   "ocid": "ocds-h6vhtk-05e0ba",
+   "id": "098800-2026",
+   "date": "2026-12-11T08:00:00Z",
+   "tag": [
+    "tender"
+   ],
+   "buyer": {
+    "name": "Transport for Wales"
+   },
+   "parties": [
+    {
+     "name": "Transport for Wales",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKL"
+     }
+    }
+   ],
+   "tender": {
+    "title": "Overhead Crane Servicing, Taffs Well Depot",
+    "classification": {
+     "scheme": "CPV",
+     "id": "50532000"
+    },
+    "value": {
+     "amount": 300000,
+     "currency": "GBP"
+    },
+    "tenderPeriod": {
+     "endDate": "2027-01-29T12:00:00Z"
+    }
+   }
+  },
+  {
+   "ocid": "ocds-h6vhtk-07bb22",
+   "id": "099120-2026",
+   "date": "2026-12-12T09:00:00Z",
+   "tag": [
+    "tender"
+   ],
+   "buyer": {
+    "name": "Cardiff Council"
+   },
+   "parties": [
+    {
+     "name": "Cardiff Council",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKL22"
+     }
+    }
+   ],
+   "tender": {
+    "title": "Passenger Lift Maintenance \u2013 Lot 2 (Schools)",
+    "classification": {
+     "scheme": "CPV",
+     "id": "50750000"
+    },
+    "tenderPeriod": {
+     "endDate": "2027-02-05T12:00:00Z"
+    }
+   }
+  }
+ ]
+}

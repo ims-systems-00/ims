@@ -20,16 +20,20 @@ type InventoryAssetFormProps = {
     values: CreateInventoryAssetInput | UpdateInventoryAssetInput
   ) => Promise<void>;
   onCancel?: () => void;
+  /** ALICE's values, laid over `initial` (the form is keyed by draft). */
+  draft?: Record<string, unknown> | null;
 };
 
 export function InventoryAssetForm({
   mode,
-  initial,
+  initial: record,
   categories,
   pending,
   onSubmit,
   onCancel,
+  draft,
 }: InventoryAssetFormProps) {
+  const initial = (draft ? { ...(record ?? {}), ...draft } : record) as Partial<InventoryAsset> | null | undefined;
   const [tag, setTag] = useState(initial?.tag ?? "");
   const [name, setName] = useState(initial?.name ?? "");
   const [category, setCategory] = useState(

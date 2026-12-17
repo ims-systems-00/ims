@@ -36,6 +36,13 @@ export type TrainingFilesPort = {
     contentType?: string;
     fileSize?: number;
   }): Promise<{ url: string; storageInfo: TrainingFileMeta }>;
+  /** Server-side write (course certificates). Null when storage cannot write from the server. */
+  writeFile?(input: {
+    organizationId: string;
+    fileName: string;
+    body: Buffer;
+    contentType: string;
+  }): Promise<TrainingFileMeta | null>;
 };
 
 export class NoOpTrainingFilesAdapter implements TrainingFilesPort {
@@ -93,6 +100,21 @@ export class NoOpTrainingNotificationAdapter
     return;
   }
 }
+
+/**
+ * ALICE for course content (Training Courses, Phase 5): one model call that
+ * returns text, and reading the text of a course module's uploaded file.
+ * Wired in the app from the AI module; absent, drafting questions is refused.
+ */
+export type TrainingAiPort = {
+  generate(input: { system: string; prompt: string }): Promise<string>;
+  readFileText(input: {
+    organizationId: string;
+    bucket: string | null;
+    key: string;
+    fileName: string;
+  }): Promise<{ ok: true; text: string } | { ok: false; reason: string }>;
+};
 
 export {
   NoOpDocumentModuleLibraryAdapter as NoOpTrainingDocumentsAdapter,

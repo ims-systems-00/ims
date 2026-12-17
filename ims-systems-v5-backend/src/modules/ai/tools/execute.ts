@@ -747,6 +747,7 @@ export async function executeAliceTool(
       const args = getActivitiesArgsSchema.parse(parseArgs(rawArgs));
       const lines = await context.getActivitiesSummary({
         organizationId,
+        identity,
         module: args.module,
         id: args.id,
         limit: args.limit,

@@ -1,6 +1,7 @@
 import { StatusBadge } from "@/shared/components/status-badge";
-import { cellLabel } from "../lib/training-display";
+import { ASSIGNMENT_STATUS_LABELS, cellLabel } from "../lib/training-display";
 import type {
+  TrainingAssignmentStatus,
   TrainingCellState,
   TrainingPersonStatus,
   TrainingRequirementLevel,
@@ -71,4 +72,22 @@ export function TrainingLevelBadge({
           : "Exempt"}
     </StatusBadge>
   );
+}
+
+export function TrainingAssignmentStatusBadge({
+  status,
+}: {
+  status: TrainingAssignmentStatus;
+}) {
+  const tone =
+    status === "passed"
+      ? "success"
+      : status === "needs-support"
+        ? "destructive"
+        : status === "failed" || status === "in-progress"
+          ? "warning"
+          : status === "assigned"
+            ? "info"
+            : "neutral";
+  return <StatusBadge tone={tone}>{ASSIGNMENT_STATUS_LABELS[status]}</StatusBadge>;
 }

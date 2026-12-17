@@ -409,6 +409,7 @@ export const ACTIONS = {
     },
   },
   "inventory.stock.move": { done: "Stock movement recorded" },
+  "inventory.stock.update": { done: "{code} updated" },
   "inventory.stock.low": {
     done: "{name} is low: reorder task created",
     page: "/inventory",
@@ -579,6 +580,111 @@ export const ACTIONS = {
       ],
     },
   },
+  "training.course.publish": {
+    confirm: "Publish version {version} of {name}? Edits after this start a new draft.",
+    confirmLabel: "Publish",
+    confirmTone: "default",
+    done: "{name}: version {version} published",
+    outcome: {
+      tone: "success",
+      eyebrow: "Course published",
+      points: [
+        "Version {version} of {name} is now the live course content",
+        "{modules} to work through",
+        "{?minutes}About {minutes} in total",
+        "{?assessment}{assessment}, scored on the server: answers never reach the browser",
+        "{?previous}Version {previous} is kept, so results already earned on it keep their meaning",
+        "Further edits start a new draft; the live version doesn't change until you publish again",
+      ],
+    },
+  },
+  "training.library.adopt": {
+    confirm: "Adopt {name} and publish it on {course}? The iMS content stays locked; you can add your own modules later.",
+    confirmLabel: "Adopt and publish",
+    confirmTone: "default",
+    done: "{name} adopted",
+    outcome: {
+      tone: "success",
+      eyebrow: "Standard course adopted",
+      points: [
+        "Published as version {version} of {course}: learners take it from now on",
+        "{?created}{course} was added to your course catalogue: add it to a role to make it required",
+        "{modules}, pass mark {passMark}%",
+        "{?own}{own} of your own added after the iMS content",
+        "The iMS modules and questions are locked; edit the course to add local rules or raise the pass mark",
+        "Assign it from Assignments, or let auto-assign pick it up for the people whose role needs it",
+      ],
+    },
+  },
+  "training.library.update": {
+    confirm: "Update {name} to library version {version}? The iMS content is replaced with the new version; your own modules, questions and pass mark are kept.",
+    confirmLabel: "Update course",
+    confirmTone: "default",
+    done: "{name} updated to library version {version}",
+    outcome: {
+      tone: "success",
+      eyebrow: "Standard course updated",
+      points: [
+        "{course} now runs library version {version}",
+        "It was on library version {from}",
+        "Your own modules, questions and pass mark were kept",
+        "{?previous}Course version {previous} is kept, so results already earned on it keep their meaning",
+      ],
+    },
+  },
+  "training.assign": {
+    done: "{name} assigned to {created}",
+    outcome: {
+      tone: "raise",
+      eyebrow: "Course assigned",
+      points: [
+        "{name} assigned to {created}, due {due}",
+        "{skipped} skipped: they already have it open",
+        "{?course}It is an online course: they take it from My training, or from their self-service link",
+        "{?evidence}There is no published content yet: they complete it with a certificate or by attending a session",
+        "{notified} with an account were notified in the app",
+        "A pass writes the training record and updates the matrix",
+      ],
+    },
+  },
+  "training.assign.auto": {
+    confirm: "Assign courses now to everyone with a gap, a renewal coming up or an induction to finish? Nobody gets the same course twice.",
+    confirmLabel: "Run auto-assign",
+    confirmTone: "default",
+    done: "{created} assigned",
+    outcome: {
+      tone: "raise",
+      eyebrow: "Auto-assign ran",
+      points: [
+        "{made} assigned from the training matrix",
+        "{role} for training their role requires",
+        "{renewal} for renewals, due on the expiry date",
+        "{newStarter} for new starters, due at the end of the induction window",
+        "{?none}Nobody needed a new assignment: everyone with a gap already has one open",
+        "People with an account were told in the app when there is an online course to take",
+        "Without published content, a gap is closed by a certificate or a session",
+      ],
+    },
+  },
+  "training.assign.cancel": {
+    confirm: "Cancel {name} for {person}? It leaves their list. Records already earned are kept.",
+    confirmLabel: "Cancel assignment",
+    confirmTone: "danger",
+    done: "Assignment cancelled",
+  },
+  "training.assign.attempt": {
+    done: "{person} has another attempt",
+    outcome: {
+      tone: "notify",
+      eyebrow: "Another attempt given",
+      points: [
+        "{person} can take {name} again",
+        "Your note on the support given is kept with the assignment",
+        "If they have an account, they were told in the app",
+      ],
+    },
+  },
+  "training.assign.due": { done: "Due date changed to {due}" },
   "training.course.archive": {
     confirm: "Archive {name}? It leaves the matrix and roles; records are kept.",
     confirmLabel: "Archive course",
@@ -713,6 +819,33 @@ export const ACTIONS = {
       ],
     },
   },
+  "audit.finding.close": {
+    done: "Non-conformity closed",
+    outcome: {
+      tone: "success",
+      eyebrow: "Finding closed",
+      points: [
+        "The non-conformity on {ref} is marked Closed, signed with your name and today's date",
+        "Your closure note is kept as the evidence of the corrective action",
+        "{?completed}The incident raised from it when the audit was completed stays as it is: resolve it there",
+        "You can reopen it if the fix does not hold",
+      ],
+    },
+  },
+  "audit.finding.reopen": {
+    confirm: "Reopen this non-conformity on {ref}?",
+    confirmLabel: "Reopen",
+    done: "Non-conformity reopened",
+    outcome: {
+      tone: "progress",
+      eyebrow: "Finding reopened",
+      points: [
+        "The non-conformity on {ref} is open again",
+        "{?due}It shows as overdue again if its due date has passed",
+        "The earlier closure note is kept for the record",
+      ],
+    },
+  },
   "audit.report": {
     done: "Audit report sent to {name}",
     outcome: {
@@ -775,6 +908,61 @@ export const ACTIONS = {
       ],
     },
   },
+  // Required inputs saved together (an ALICE inputs draft); a single tick saves without a message.
+  "review.inputs": {
+    done: "{ref} now has {ready} of {total} inputs ready",
+    page: "/management-reviews",
+    metrics: REVIEW_TILES,
+  },
+  // KPIs & objectives (ISO 6.2, 9.1.1).
+  "kpi.create": {
+    done: "{ref} added",
+    page: "/kpi-objectives",
+    outcome: {
+      tone: "raise",
+      eyebrow: "Objective added",
+      points: [
+        "Added to KPI/Objectives as {ref}",
+        "{?target}Target recorded as {target}: record the current value on its card as you measure it",
+        "The Heads of Service of {unitName} were notified",
+        "Counted as a recorded objective for ISO 6.2 on the compliance strip",
+      ],
+    },
+  },
+  "kpi.update": { done: "{ref} updated" },
+  "kpi.measures": { done: "{ref} now shows {measure}" },
+  // Legal register (ISO 14001 / 45001 6.1.3, 9.1.2).
+  "legal.duty.create": {
+    done: "{name} added to the legal register",
+    page: "/compliance/legal-register",
+    outcome: {
+      tone: "raise",
+      eyebrow: "Legal duty added",
+      points: [
+        "{name} ({legislation}) is now in your legal register",
+        "It has no evidence yet: the register now shows {missing} without evidence (9.1.2)",
+        "Live compliance rechecks 6.1.3 and 9.1.2 for it",
+        "Next: link the evidence that shows it is met",
+      ],
+    },
+  },
+  "legal.duty.update": { done: "{name} updated" },
+  "legal.evidence.link": {
+    done: "Evidence linked to {name}",
+    page: "/compliance/legal-register",
+    outcome: {
+      tone: "success",
+      eyebrow: "Evidence linked",
+      once: true,
+      points: [
+        "{label} is linked to {name}",
+        "{?first}{name} now shows Linked instead of Missing",
+        "The register now shows {missing} without evidence",
+        "Live compliance rechecks 9.1.2 evaluation of compliance",
+      ],
+    },
+  },
+  "legal.interval": { done: "The legal register is now reviewed every {months} months" },
   "supplier.create": {
     done: "{title} added as {ref}",
     page: "/suppliers",
@@ -879,6 +1067,25 @@ export const ACTIONS = {
         "Document chases and evaluation reminders stop",
         "It is left out of auditor share links, and upload links can't be sent to it",
         "Its record and trail were kept",
+      ],
+    },
+  },
+  "supplier.reinstate": {
+    confirm: "Reinstate {title}? It goes back on your live supplier list as {target}, and the app's rules set its status from there.",
+    confirmLabel: "Reinstate",
+    confirmTone: "default",
+    done: "{title} reinstated as {status}",
+    page: "/suppliers",
+    outcome: {
+      tone: "success",
+      eyebrow: "Supplier reinstated",
+      points: [
+        "{title} is back on your live supplier list as {status}",
+        "{?approved}Every required document is in date and the last evaluation scored 3 or more, so the rules made it Approved",
+        "{?conditional}It stays Conditional until every required document is in date and an evaluation scores 3 or more",
+        "{?prospective}It was never approved, so it needs an evaluation scoring 3 or more",
+        "Document chases and evaluation reminders start again",
+        "Added to the supplier's trail",
       ],
     },
   },
@@ -1185,6 +1392,32 @@ export const ACTIONS = {
         "Each one is linked to {ref}, so it shows on its Tasks tab",
         "{?assignees}Assignees were notified and need to accept",
         "Due dates are on the calendar",
+      ],
+    },
+  },
+  "inventory.inspection.tasks": {
+    done: "{count} created to book inspections",
+    page: "/tasks",
+    outcome: {
+      tone: "raise",
+      eyebrow: "Inspections booked",
+      points: [
+        "{list}: added to Tasks",
+        "Each one is linked to its asset ({assets})",
+        "{?assignees}Assignees were notified and need to accept",
+        "Due dates are on the calendar",
+        "When a check is done, record the result on the asset's Checks tab",
+      ],
+    },
+  },
+  "inventory.inspection.tasks.partial": {
+    done: "{createdN} of {total} inspection tasks created",
+    outcome: {
+      tone: "raise",
+      eyebrow: "Some inspections booked",
+      points: [
+        "{list}: added to Tasks and linked to their assets",
+        "{?assignees}Assignees were notified and need to accept",
       ],
     },
   },

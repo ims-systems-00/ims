@@ -154,3 +154,6 @@ export function createInventoryStockRepository() {
     },
   };
 }
+
+/** Document → domain mapper, shared with ALICE's read-only inventory layer. */
+export { toDomain as toInventoryStockItem };

@@ -42,6 +42,7 @@ import {
 import { useAliceChatStore } from "../store/use-alice-chat-store";
 import {
   ALICE_FLOAT_Z_INDEX,
+  clampPanelHeight,
   clampPanelPosition,
   clampPanelWidth,
   initialPanelPosition,
@@ -108,10 +109,13 @@ export function AliceChatPanel() {
   } | null>(null);
   const resizeRef = useRef<{
     pointerId: number;
-    edge: "left" | "right";
+    edge: "left" | "right" | "top" | "bottom";
     startX: number;
+    startY: number;
     originX: number;
+    originY: number;
     originWidth: number;
+    originHeight: number;
   } | null>(null);
 
   const fab = useAliceFloatLayoutStore((s) => s.fab);
@@ -119,6 +123,8 @@ export function AliceChatPanel() {
   const panelWidth = useAliceFloatLayoutStore((s) => s.panelWidth);
   const setPanel = useAliceFloatLayoutStore((s) => s.setPanel);
   const setPanelWidth = useAliceFloatLayoutStore((s) => s.setPanelWidth);
+  const panelHeight = useAliceFloatLayoutStore((s) => s.panelHeight);
+  const setPanelHeight = useAliceFloatLayoutStore((s) => s.setPanelHeight);
 
   const pageContext = useMemo(
     () => buildPageContext(location.pathname, location.search),
@@ -151,6 +157,8 @@ export function AliceChatPanel() {
     typeof window !== "undefined" ? window.innerHeight * 0.72 : 600,
     608
   );
+  const resolvedHeight =
+    panelHeight == null ? null : clampPanelHeight(panelHeight);
   const resolvedPosition =
     panelPos ??
     initialPanelPosition(resolvedWidth, panelHeightCap, fab);
@@ -177,7 +185,12 @@ export function AliceChatPanel() {
     if (!open) return;
     function keepInViewport() {
       const el = panelRef.current;
-      const height = el?.offsetHeight ?? panelHeightCap;
+      const storedHeight = useAliceFloatLayoutStore.getState().panelHeight;
+      const height =
+        storedHeight == null
+          ? (el?.offsetHeight ?? panelHeightCap)
+          : clampPanelHeight(storedHeight);
+      if (storedHeight != null) setPanelHeight(height);
       const width = clampPanelWidth(
         useAliceFloatLayoutStore.getState().panelWidth
       );
@@ -194,7 +207,7 @@ export function AliceChatPanel() {
     keepInViewport();
     window.addEventListener("resize", keepInViewport);
     return () => window.removeEventListener("resize", keepInViewport);
-  }, [open, panelHeightCap, setPanel, setPanelWidth]);
+  }, [open, panelHeightCap, setPanel, setPanelWidth, setPanelHeight]);
 
   function onDragHandlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
@@ -240,7 +253,7 @@ export function AliceChatPanel() {
   }
 
   function onResizePointerDown(
-    edge: "left" | "right",
+    edge: "left" | "right" | "top" | "bottom",
     event: ReactPointerEvent<HTMLDivElement>
   ) {
     if (event.button !== 0) return;
@@ -252,8 +265,11 @@ export function AliceChatPanel() {
       pointerId: event.pointerId,
       edge,
       startX: event.clientX,
+      startY: event.clientY,
       originX: origin.x,
+      originY: origin.y,
       originWidth: resolvedWidth,
+      originHeight: height,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
     event.preventDefault();
@@ -266,6 +282,21 @@ export function AliceChatPanel() {
     const el = panelRef.current;
     const height = el?.offsetHeight ?? panelHeightCap;
     const dx = event.clientX - resize.startX;
+    const dy = event.clientY - resize.startY;
+    if (resize.edge === "top" || resize.edge === "bottom") {
+      const nextHeight = clampPanelHeight(
+        resize.originHeight + (resize.edge === "bottom" ? dy : -dy)
+      );
+      const nextY =
+        resize.edge === "top"
+          ? resize.originY - (nextHeight - resize.originHeight)
+          : resize.originY;
+      setPanelHeight(nextHeight);
+      setPanel(
+        clampPanelPosition(resize.originX, nextY, resolvedWidth, nextHeight)
+      );
+      return;
+    }
     const currentY = panelPos?.y ?? resolvedPosition.y;
     if (resize.edge === "right") {
       const nextWidth = clampPanelWidth(resize.originWidth + dx);
@@ -377,6 +408,10 @@ export function AliceChatPanel() {
           left: resolvedPosition.x,
           top: resolvedPosition.y,
           width: resolvedWidth,
+          ...(resolvedHeight != null && {
+            height: resolvedHeight,
+            maxHeight: resolvedHeight,
+          }),
           right: "auto",
           bottom: "auto",
           animation: entered
@@ -401,6 +436,22 @@ export function AliceChatPanel() {
           className="absolute inset-y-0 right-0 z-20 w-1.5 cursor-ew-resize touch-none hover:bg-primary/30"
           aria-label="Resize Alice chat width from right"
           onPointerDown={(e) => onResizePointerDown("right", e)}
+          onPointerMove={onResizePointerMove}
+          onPointerUp={onResizePointerUp}
+          onPointerCancel={onResizePointerUp}
+        />
+        <div
+          className="absolute inset-x-0 top-0 z-20 h-1.5 cursor-ns-resize touch-none hover:bg-primary/30"
+          aria-label="Resize Alice chat height from top"
+          onPointerDown={(e) => onResizePointerDown("top", e)}
+          onPointerMove={onResizePointerMove}
+          onPointerUp={onResizePointerUp}
+          onPointerCancel={onResizePointerUp}
+        />
+        <div
+          className="absolute inset-x-0 bottom-0 z-20 h-1.5 cursor-ns-resize touch-none hover:bg-primary/30"
+          aria-label="Resize Alice chat height from bottom"
+          onPointerDown={(e) => onResizePointerDown("bottom", e)}
           onPointerMove={onResizePointerMove}
           onPointerUp={onResizePointerUp}
           onPointerCancel={onResizePointerUp}

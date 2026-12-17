@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AppSheet } from "@/shared/components/app-sheet";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Button } from "@/shared/components/ui/button";
@@ -29,7 +29,7 @@ import type {
   UpdateTaskInput,
 } from "../types";
 import { TaskDetails, TaskDetailsLoading } from "./task-details";
-import { TaskForm, TaskFormActions } from "./task-form";
+import { TaskForm, TaskFormActions, type TaskCreateDefaults } from "./task-form";
 import { useSheetAction } from "@/shared/hooks/use-sheet-action";
 
 export type TaskSheetMode = "create" | "view" | "edit";
@@ -40,7 +40,8 @@ type TaskSheetProps = {
   taskId?: string | null;
   onOpenChange: (open: boolean) => void;
   onModeChange: (mode: TaskSheetMode) => void;
-  onCreated?: () => void;
+  /** Called with the saved task once it is created. */
+  onCreated?: (task: Task) => void;
   onDeleted?: () => void;
   /** Override current subject for tests / future auth wiring. */
   subjectId?: string;
@@ -48,11 +49,12 @@ type TaskSheetProps = {
   createSource?: TaskSource;
   /** Optional default business unit when creating from another module. */
   createBusinessUnitId?: string;
-  /** Prefill create form fields (e.g. Alice suggestion text). */
-  createDefaults?: {
-    name?: string;
-    description?: string;
-  };
+  /** Prefill create form fields (e.g. Alice suggestion text, or an ALICE draft). */
+  createDefaults?: TaskCreateDefaults;
+  /** Shown above the create form (e.g. what ALICE filled in). */
+  createNotice?: ReactNode;
+  /** Extra classes for the Create task button (e.g. the ALICE draft ring). */
+  createSubmitClassName?: string;
 };
 
 function isCreator(task: Task, subjectId: string): boolean {
@@ -86,8 +88,12 @@ function peopleCount(n: number): string | undefined {
 }
 
 /** "management-reviews" → "management review". */
+/** Source module types whose plain name is not the type with the "s" dropped. */
+const SOURCE_LABELS: Record<string, string> = { managementreviews: "management review" };
+
 function sourceLabel(moduleType: string | undefined): string | undefined {
   if (!moduleType) return undefined;
+  if (SOURCE_LABELS[moduleType]) return SOURCE_LABELS[moduleType];
   return moduleType.replace(/[-_]/g, " ").replace(/s$/, "");
 }
 
@@ -103,6 +109,8 @@ export function TaskSheet({
   createSource,
   createBusinessUnitId,
   createDefaults,
+  createNotice,
+  createSubmitClassName,
 }: TaskSheetProps) {
   const sessionSubjectId = useSessionSubjectId();
   const subjectId = subjectIdProp ?? sessionSubjectId ?? "";
@@ -177,7 +185,7 @@ export function TaskSheet({
       close: () => onOpenChange(false),
       errorMessage: "Unable to create task",
     });
-    if (result.status === "saved") onCreated?.();
+    if (result.status === "saved") onCreated?.(result.saved);
   }
 
   async function handleUpdate(values: CreateTaskInput | UpdateTaskInput) {
@@ -300,6 +308,7 @@ export function TaskSheet({
               submitLabel="Create task"
               pending={pending}
               onCancel={() => onOpenChange(false)}
+              submitClassName={createSubmitClassName}
             />
           ) : mode === "edit" ? (
             completed ? (
@@ -393,6 +402,7 @@ export function TaskSheet({
             pending={pending}
             hideActions
             createDefaults={createDefaults}
+            notice={createNotice}
             submitLabel="Create task"
             onSubmit={handleCreate}
           />

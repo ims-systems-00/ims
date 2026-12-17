@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileText } from "lucide-react";
 import { FileDropZone } from "@/modules/files";
@@ -12,12 +12,14 @@ import {
   useCreateRecordMutation,
   useSetExemptionMutation,
   useTrainingMatrixQuery,
+  useTrainingScoresQuery,
 } from "../hooks/use-training";
 import {
   encodeTrainingFileId,
   openTrainingEvidence,
 } from "../lib/file-id";
 import {
+  ASSIGNMENT_STATUS_LABELS,
   cellIcon,
   cellLabel,
   formatDate,
@@ -30,11 +32,15 @@ import type {
   MatrixPersonRow,
   TrainingCellState,
   TrainingCompetency,
+  TrainingScoreCell,
+  TrainingScoreMatrix,
 } from "../types";
 import { TrainingCellBadge } from "./training-badges";
 import { PageLoader } from "@/shared/components/ims-loader";
 import { celebrate } from "@/shared/celebrate";
 import { useSheetAction } from "@/shared/hooks/use-sheet-action";
+import { AliceDraftNotice, useAliceDraftStore, useTrainingDraft } from "@/modules/ai";
+import { ALICE_DRAFT_RING, draftString } from "../lib/alice-draft";
 
 type TrainingMatrixPanelProps = {
   onOpenPerson: (id: string) => void;
@@ -92,13 +98,17 @@ function MatrixCellButton({
   onOpen,
   onTip,
   celebrateId,
+  tip: tipOverride,
 }: {
   cell: MatrixCell;
   comp: TrainingCompetency;
   celebrateId?: string;
   onOpen: () => void;
   onTip: (tip: TipState | null) => void;
+  /** Replaces the hover text (the Scores view adds the assignment). */
+  tip?: string;
 }) {
+  const tipFor = tipOverride ?? tipText(comp.name, cell);
   const st = cell.st;
   const desirable = cell.req.level === "desirable";
   const left =
@@ -110,7 +120,7 @@ function MatrixCellButton({
     <button
       type="button"
       data-celebrate-id={celebrateId}
-      aria-label={tipText(comp.name, cell)}
+      aria-label={tipFor}
       className={cn(
         "training-cellb relative inline-grid size-[26px] place-items-center rounded-lg border-0 font-bold text-white transition-transform duration-100 hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
         st === "ok" && "shadow-none",
@@ -133,14 +143,14 @@ function MatrixCellButton({
       }
       onMouseEnter={(e) => {
         onTip({
-          text: tipText(comp.name, cell),
+          text: tipFor,
           x: e.clientX,
           y: e.clientY,
         });
       }}
       onMouseMove={(e) => {
         onTip({
-          text: tipText(comp.name, cell),
+          text: tipFor,
           x: e.clientX,
           y: e.clientY,
         });
@@ -161,6 +171,95 @@ function MatrixCellButton({
         </span>
       )}
     </button>
+  );
+}
+
+/** Scores view: the score on the record, or the status faded; a dashed ring = open assignment. */
+function ScoreCellView({
+  cell,
+  score,
+  comp,
+  onOpen,
+  onTip,
+}: {
+  cell: MatrixCell;
+  score: TrainingScoreCell | undefined;
+  comp: TrainingCompetency;
+  onOpen: () => void;
+  onTip: (tip: TipState | null) => void;
+}) {
+  const a = score?.assignment ?? null;
+  const value = score?.score ?? null;
+  const passed = value != null && value >= (score?.passMark ?? 0);
+  const text = [
+    value != null
+      ? `${comp.name}: scored ${value}%${score?.passMark != null ? ` (pass mark ${score.passMark}%)` : ""}`
+      : tipText(comp.name, cell),
+    a
+      ? `${ASSIGNMENT_STATUS_LABELS[a.status]}, due ${formatDate(a.due)}${
+          a.attemptsUsed ? ` · ${a.attemptsUsed} attempt${a.attemptsUsed === 1 ? "" : "s"}${a.lastScore != null ? `, last ${a.lastScore}%` : ""}` : ""
+        }`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const tipHandlers = {
+    onMouseEnter: (e: React.MouseEvent) => onTip({ text, x: e.clientX, y: e.clientY }),
+    onMouseMove: (e: React.MouseEvent) => onTip({ text, x: e.clientX, y: e.clientY }),
+    onMouseLeave: () => onTip(null),
+  };
+  return (
+    <span
+      className={cn(
+        "inline-grid rounded-[10px] p-[2px]",
+        a && "outline-dashed outline-[1.5px] -outline-offset-1 outline-primary/70"
+      )}
+    >
+      {value != null ? (
+        <button
+          type="button"
+          aria-label={text}
+          className={cn(
+            "inline-grid size-[26px] place-items-center rounded-lg text-[10px] font-bold tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+            passed ? "bg-[#E3F3EA] text-[#17784C]" : "bg-[#FCEFD9] text-[#9A6412]"
+          )}
+          {...tipHandlers}
+          onClick={() => {
+            onTip(null);
+            onOpen();
+          }}
+        >
+          {value}
+        </button>
+      ) : (
+        <span className="inline-grid opacity-40">
+          <MatrixCellButton cell={cell} comp={comp} onOpen={onOpen} onTip={onTip} tip={text} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+function ScoreLegend() {
+  return (
+    <>
+      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="inline-grid size-[18px] place-items-center rounded-md bg-[#E3F3EA] text-[8px] font-bold text-[#17784C]">90</span>
+        Passed with a score
+      </span>
+      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="inline-grid size-[18px] place-items-center rounded-md bg-[#FCEFD9] text-[8px] font-bold text-[#9A6412]">60</span>
+        Below the pass mark
+      </span>
+      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="inline-grid size-[20px] rounded-md outline-dashed outline-[1.5px] -outline-offset-1 outline-primary/70" />
+        Course assigned
+      </span>
+      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="inline-grid size-[18px] rounded-md bg-[#1B8F5A] opacity-40" />
+        No score (status shown faded)
+      </span>
+    </>
   );
 }
 
@@ -224,10 +323,22 @@ export function TrainingMatrixPanel({
   const [tip, setTip] = useState<TipState | null>(null);
   const [siteFilter, setSiteFilter] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // ALICE's exemption draft opens on its cell (`?cell=<personId>:<courseId>`).
+  const exemptDraft = useTrainingDraft(["training_exemption"]);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+  const cellParam = searchParams.get("cell");
   // ?gaps=1 (e.g. from the Relyable panel) opens on people with gaps.
   const [gapsOnly, setGapsOnly] = useState(() => searchParams.get("gaps") === "1");
   const [hl, setHl] = useState<{ row?: string; col?: string }>({});
+  // Training Courses: a Scores view, offered once any cell has a score or an assigned course.
+  const [mode, setMode] = useState<"status" | "scores">("status");
+  const [failedOnly, setFailedOnly] = useState(false);
+  const scoresQuery = useTrainingScoresQuery();
+  const scores: TrainingScoreMatrix | undefined = scoresQuery.data;
+  const hasScores = Boolean(scores?.people.some((p) => Object.keys(p.cells).length > 0));
+  const showScores = mode === "scores" && hasScores && Boolean(scores);
+  const scoreRow = (personId: string) => scores?.people.find((p) => p.personId === personId);
 
   const data = matrixQuery.data;
   const comps = useMemo(
@@ -263,8 +374,13 @@ export function TrainingMatrixPanel({
           r.summary.grace > 0
       );
     }
+    if (showScores && failedOnly) {
+      list = list.filter((r) => (scoreRow(r.person.id)?.failed ?? 0) > 0);
+    }
     return list;
-  }, [data, siteFilter, roleFilter, gapsOnly]);
+    // scoreRow reads `scores`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, siteFilter, roleFilter, gapsOnly, showScores, failedOnly, scores]);
 
   const colStats = useMemo(() => {
     return comps.map((c) => {
@@ -282,6 +398,25 @@ export function TrainingMatrixPanel({
       return { holders, needers, pct };
     });
   }, [comps, rows]);
+
+  useEffect(() => {
+    if (!cellParam || !data) return;
+    const [pid, cid] = cellParam.split(":");
+    const row = data.people.find((r) => r.person.id === pid);
+    const found = row && cid ? cellFor(row, cid) : undefined;
+    if (row && cid && found) {
+      openCell(row, cid, found);
+      const d = exemptDraft?.draft;
+      if (d && d.record?.id === pid && d.fields.cid === cid) setNaReason(draftString(d.fields, "reason") ?? "");
+    } else {
+      notify.error("That person or course is not on the matrix");
+    }
+    const params = new URLSearchParams(searchParams);
+    params.delete("cell");
+    setSearchParams(params, { replace: true });
+    // Runs once per cell link, when the matrix has loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cellParam, data]);
 
   function cellFor(
     row: MatrixPersonRow,
@@ -366,7 +501,7 @@ export function TrainingMatrixPanel({
       return;
     }
     const target = pick;
-    await action.run("training.exempt", {
+    const result = await action.run("training.exempt", {
       save: () =>
         setExempt.mutateAsync({
           id: target.personId,
@@ -381,6 +516,21 @@ export function TrainingMatrixPanel({
       },
       errorMessage: "Unable to mark N/A",
     });
+    const draft = draftForPick(target);
+    if (result.status === "saved" && draft) {
+      markDraftSaved(draft.key, {
+        reference: `${target.cell.req.comp.name} for ${target.personName}`,
+        href: `/training?view=people&person=${target.personId}`,
+      });
+    }
+  }
+
+  /** ALICE's exemption draft for this cell, if it is the open one. */
+  function draftForPick(p: CellPick | null) {
+    const d = exemptDraft;
+    if (!d || !p || d.draft.record?.id !== p.personId) return null;
+    const cid = String(d.draft.fields.cid ?? "");
+    return cid === p.cid || cid === p.cell.req.comp.id ? d : null;
   }
 
   async function restore() {
@@ -391,6 +541,13 @@ export function TrainingMatrixPanel({
         cid: pick.cid,
       });
       notify.success("Requirement restored");
+      const draft = draftForPick(pick);
+      if (draft) {
+        markDraftSaved(draft.key, {
+          reference: `${pick.cell.req.comp.name} for ${pick.personName}`,
+          href: `/training?view=people&person=${pick.personId}`,
+        });
+      }
       setPick(null);
     } catch (error) {
       notify.fromError(error, "Unable to restore");
@@ -423,6 +580,7 @@ export function TrainingMatrixPanel({
 
   const pending =
     createRecord.isPending || setExempt.isPending || clearExempt.isPending;
+  const pickDraft = draftForPick(pick);
 
   return (
     <div className="space-y-4">
@@ -437,6 +595,28 @@ export function TrainingMatrixPanel({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {hasScores ? (
+            <div
+              className="inline-flex h-9 rounded-md border border-border-subtle bg-card p-0.5"
+              role="group"
+              aria-label="Matrix view"
+            >
+              {(["status", "scores"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mode === m}
+                  onClick={() => setMode(m)}
+                  className={cn(
+                    "rounded px-3 text-sm transition-colors",
+                    mode === m ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {m === "status" ? "Status" : "Scores"}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <select
             className="ims-select ims-field h-9 w-auto min-w-[8rem] text-sm"
             value={siteFilter}
@@ -471,13 +651,27 @@ export function TrainingMatrixPanel({
             />
             Gaps only
           </label>
+          {showScores ? (
+            <label className="inline-flex h-9 items-center gap-2 rounded-md border border-border-subtle bg-card px-3 text-sm">
+              <input
+                type="checkbox"
+                checked={failedOnly}
+                onChange={(e) => setFailedOnly(e.target.checked)}
+              />
+              Failed attempts only
+            </label>
+          ) : null}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border-subtle bg-card px-4 py-2.5">
-        {LEGEND.map((item) => (
-          <LegendChip key={item.st} st={item.st} label={item.label} />
-        ))}
+        {showScores ? (
+          <ScoreLegend />
+        ) : (
+          LEGEND.map((item) => (
+            <LegendChip key={item.st} st={item.st} label={item.label} />
+          ))
+        )}
       </div>
 
       <div className="training-matrixbox max-h-[72vh] overflow-auto rounded-xl border border-border-subtle bg-card">
@@ -543,6 +737,13 @@ export function TrainingMatrixPanel({
                   Compliance
                 </span>
               </th>
+              {showScores ? (
+                <th className="sticky top-0 z-20 w-[104px] min-w-[104px] border-b border-border-subtle bg-card px-2 pb-2.5 text-left align-bottom">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Avg score
+                  </span>
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -623,7 +824,15 @@ export function TrainingMatrixPanel({
                           setHl({ row: row.person.id, col: c.id })
                         }
                       >
-                        {cell ? (
+                        {cell && showScores ? (
+                          <ScoreCellView
+                            cell={cell}
+                            score={scoreRow(row.person.id)?.cells[c.id]}
+                            comp={c}
+                            onOpen={() => openCell(row, c.id, cell)}
+                            onTip={setTip}
+                          />
+                        ) : cell ? (
                           <MatrixCellButton
                             cell={cell}
                             comp={c}
@@ -672,10 +881,53 @@ export function TrainingMatrixPanel({
                       </small>
                     </div>
                   </td>
+                  {showScores ? (
+                    <td className="border-b border-border-subtle px-2 py-1.5 text-left">
+                      {(() => {
+                        const sr = scoreRow(row.person.id);
+                        return sr?.avgScore != null ? (
+                          <div className="grid gap-0.5">
+                            <b className="text-sm font-semibold tabular-nums">{sr.avgScore}%</b>
+                            <small className="text-[11px] text-muted-foreground">
+                              {sr.scored} scored
+                              {sr.failed ? ` · ${sr.failed} failed` : ""}
+                            </small>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-muted-foreground">
+                            {sr?.failed ? `${sr.failed} failed` : "—"}
+                          </span>
+                        );
+                      })()}
+                    </td>
+                  ) : null}
                 </tr>
               );
             })}
           </tbody>
+          {showScores ? (
+            <tfoot>
+              <tr>
+                <td className="sticky bottom-0 left-0 z-20 border-r border-t border-border-subtle bg-card px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Course average
+                </td>
+                {comps.map((c) => {
+                  const avg = scores?.courses.find((x) => x.cid === c.id);
+                  return (
+                    <td
+                      key={c.id}
+                      className="sticky bottom-0 z-10 w-10 min-w-10 max-w-10 border-t border-border-subtle bg-card py-2 text-center text-[11px] font-semibold tabular-nums"
+                      title={avg?.scored ? `${c.name}: average ${avg.avgScore}% over ${avg.scored} scored` : `${c.name}: no scores yet`}
+                    >
+                      {avg?.avgScore != null ? avg.avgScore : <span className="text-muted-foreground">·</span>}
+                    </td>
+                  );
+                })}
+                <td className="sticky bottom-0 border-t border-border-subtle bg-card" />
+                <td className="sticky bottom-0 border-t border-border-subtle bg-card" />
+              </tr>
+            </tfoot>
+          ) : null}
         </table>
       </div>
 
@@ -718,6 +970,9 @@ export function TrainingMatrixPanel({
                       ? ` · ${pick.cell.rec.provider}`
                       : ""}
                     {pick.cell.rec.ref ? ` · ${pick.cell.rec.ref}` : ""}
+                    {pick.cell.rec.score != null
+                      ? ` · scored ${pick.cell.rec.score}%${pick.cell.rec.passMark != null ? ` (pass mark ${pick.cell.rec.passMark}%)` : ""}`
+                      : ""}
                   </span>
                   {pick.cell.rec.fileId ? (
                     <Button
@@ -740,7 +995,20 @@ export function TrainingMatrixPanel({
               ) : null}
             </div>
 
-            {canEdit && pick.cell.st !== "na" ? (
+            {pickDraft ? <AliceDraftNotice draft={pickDraft.draft} compact hideClear /> : null}
+
+            {canEdit && pick.cell.st !== "na" && pickDraft ? (
+              <FormField label="Mark N/A — reason">
+                <input
+                  className="ims-field"
+                  value={naReason}
+                  placeholder="e.g. Does not operate this equipment"
+                  onChange={(e) => setNaReason(e.target.value)}
+                />
+              </FormField>
+            ) : null}
+
+            {canEdit && pick.cell.st !== "na" && !pickDraft ? (
               <>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <FormField label="Date">
@@ -825,17 +1093,20 @@ export function TrainingMatrixPanel({
               </Button>
               {canEdit && pick.cell.st !== "na" ? (
                 <>
+                  {pickDraft ? null : (
+                    <Button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => void saveRecord()}
+                    >
+                      Record result
+                    </Button>
+                  )}
                   <Button
                     type="button"
+                    variant={pickDraft ? "default" : "outline"}
                     disabled={pending}
-                    onClick={() => void saveRecord()}
-                  >
-                    Record result
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={pending}
+                    className={cn(pickDraft && ALICE_DRAFT_RING)}
                     onClick={() => void markNa()}
                   >
                     Mark N/A
@@ -846,6 +1117,7 @@ export function TrainingMatrixPanel({
                 <Button
                   type="button"
                   disabled={pending}
+                  className={cn(pickDraft && ALICE_DRAFT_RING)}
                   onClick={() => void restore()}
                 >
                   Restore requirement

@@ -133,6 +133,22 @@ export type TrainingSnapshot = {
   }>;
   /** R2: entered results that nobody else has verified yet. */
   awaitingVerification?: number;
+  /** Training Courses: people who used every attempt on a course without passing. */
+  needsSupport?: number;
+  /**
+   * Training Courses: "mandatory assessments passed with a score". Only when a
+   * mandatory course has a scored assessment. `unscored` counts in-date
+   * records with no score or one below the pass mark (missing and expired are
+   * already in `gaps`).
+   */
+  assessments?: {
+    need: number;
+    met: number;
+    /** % met, rounded. */
+    value: number;
+    unscored: number;
+    examples: Array<{ personName: string; competencyName: string; why: "no-score" | "below-pass-mark" }>;
+  };
 };
 
 export type InventoryCheckSnapshot = {

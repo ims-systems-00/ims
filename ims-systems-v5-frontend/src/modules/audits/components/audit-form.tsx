@@ -25,10 +25,24 @@ type AuditFormProps = {
   /** Fixed type for Internal/External list pages. */
   fixedType: AuditType;
   initialAudit?: Audit;
+  /** Values ALICE drafted (create only); they win over the defaults. */
+  draft?: AuditDraftValues;
   onSubmit: (values: CreateAuditInput | UpdateAuditInput) => Promise<void> | void;
   onCancel?: () => void;
   submitLabel: string;
 };
+
+/** The API-shaped fields of an ALICE schedule_audit draft. */
+export type AuditDraftValues = Partial<{
+  title: string;
+  focusArea: string;
+  auditorId: string;
+  businessUnitId: string;
+  complianceBodyId: string;
+  startDate: string;
+  time: string;
+  interval: AuditInterval;
+}>;
 
 function toDateInputValue(value?: string): string {
   if (!value) return "";
@@ -52,25 +66,26 @@ export function AuditForm({
   hideActions = false,
   fixedType,
   initialAudit,
+  draft,
   onSubmit,
   onCancel,
   submitLabel,
 }: AuditFormProps) {
-  const [title, setTitle] = useState(initialAudit?.title ?? "");
-  const [focusArea, setFocusArea] = useState(initialAudit?.focusArea ?? "");
-  const [auditorId, setAuditorId] = useState(initialAudit?.auditorId ?? "");
+  const [title, setTitle] = useState(draft?.title ?? initialAudit?.title ?? "");
+  const [focusArea, setFocusArea] = useState(draft?.focusArea ?? initialAudit?.focusArea ?? "");
+  const [auditorId, setAuditorId] = useState(draft?.auditorId ?? initialAudit?.auditorId ?? "");
   const [businessUnitId, setBusinessUnitId] = useState(
-    initialAudit?.businessUnitId ?? ""
+    draft?.businessUnitId ?? initialAudit?.businessUnitId ?? ""
   );
   const [complianceBodyId, setComplianceBodyId] = useState(
-    initialAudit?.complianceBodyId ?? ""
+    draft?.complianceBodyId ?? initialAudit?.complianceBodyId ?? ""
   );
   const [startDate, setStartDate] = useState(
-    toDateInputValue(initialAudit?.startDate)
+    draft?.startDate ? draft.startDate.slice(0, 10) : toDateInputValue(initialAudit?.startDate)
   );
-  const [time, setTime] = useState(initialAudit?.time ?? "");
+  const [time, setTime] = useState(draft?.time ?? initialAudit?.time ?? "");
   const [interval, setInterval] = useState<AuditInterval>(
-    initialAudit?.interval ?? "Yearly"
+    draft?.interval ?? initialAudit?.interval ?? "Yearly"
   );
   const [comment, setComment] = useState(initialAudit?.comment ?? "");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});

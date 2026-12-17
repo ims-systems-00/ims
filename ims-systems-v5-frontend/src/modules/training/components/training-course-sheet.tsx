@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSheetAction } from "@/shared/hooks/use-sheet-action";
-import { Archive, Loader2, Pencil } from "lucide-react";
+import { Archive, BookOpen, Loader2, Pencil } from "lucide-react";
 import { AppSheet } from "@/shared/components/app-sheet";
 import { FormField, FormSection } from "@/shared/components/form-field";
 import { Button } from "@/shared/components/ui/button";
@@ -13,8 +13,11 @@ import {
 } from "../hooks/use-training";
 import { formatInterval } from "../lib/training-display";
 import { competencyFormSchema } from "../schemas";
-import { TRAINING_EVIDENCE_TYPES } from "../types";
+import { TRAINING_EVIDENCE_TYPES, type TrainingCourseSummary } from "../types";
+import { plural } from "../lib/course-editor";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { AliceDraftNotice, useAliceDraftStore, useTrainingDraft } from "@/modules/ai";
+import { draftIds, draftNumber, draftString } from "../lib/alice-draft";
 
 export type TrainingCourseSheetMode = "create" | "view" | "edit";
 
@@ -25,6 +28,9 @@ type TrainingCourseSheetProps = {
   onOpenChange: (open: boolean) => void;
   onModeChange: (mode: TrainingCourseSheetMode) => void;
   canEdit?: boolean;
+  /** Course content (modules and assessment), when the panel offers it. */
+  contentSummary?: TrainingCourseSummary;
+  onOpenContent?: (courseId: string) => void;
 };
 
 export function TrainingCourseSheet({
@@ -34,6 +40,8 @@ export function TrainingCourseSheet({
   onOpenChange,
   onModeChange,
   canEdit = true,
+  contentSummary,
+  onOpenContent,
 }: TrainingCourseSheetProps) {
   const [name, setName] = useState("");
   const [months, setMonths] = useState(12);
@@ -52,6 +60,26 @@ export function TrainingCourseSheet({
   const all = compsQuery.data ?? [];
   const course = all.find((c) => c.id === courseId) ?? null;
   const action = useSheetAction();
+  const draft = useTrainingDraft(
+    mode === "create" ? ["create_training_course"] : mode === "edit" ? ["update_training_course"] : [],
+    mode === "create" ? undefined : (courseId ?? null)
+  );
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+
+  /** ALICE's values on top of the course form. */
+  function applyDraft(f: Record<string, unknown>) {
+    if (draftString(f, "name") !== undefined) setName(draftString(f, "name")!);
+    if (draftNumber(f, "months") !== undefined) setMonths(draftNumber(f, "months")!);
+    const ev = draftString(f, "evidence");
+    if (ev && (TRAINING_EVIDENCE_TYPES as readonly string[]).includes(ev)) {
+      setEvidence(ev as (typeof TRAINING_EVIDENCE_TYPES)[number]);
+    }
+    if (draftString(f, "basis") !== undefined) setBasis(draftString(f, "basis")!);
+    if (draftString(f, "description") !== undefined) setDescription(draftString(f, "description")!);
+    if (draftString(f, "provider") !== undefined) setProvider(draftString(f, "provider")!);
+    const covers = draftIds(f, "covers");
+    if (covers) setCovers(covers.join(", "));
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -63,6 +91,7 @@ export function TrainingCourseSheet({
       setDescription("");
       setProvider("");
       setCovers("");
+      if (draft) applyDraft(draft.draft.fields);
       return;
     }
     if (!course) return;
@@ -73,7 +102,10 @@ export function TrainingCourseSheet({
     setDescription(course.description ?? "");
     setProvider(course.provider ?? "");
     setCovers((course.covers || []).join(", "));
-  }, [open, mode, course]);
+    // A refetch must not wipe what ALICE drafted.
+    if (draft) applyDraft(draft.draft.fields);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, mode, course, draft?.key]);
 
   async function handleSave() {
     const parsed = competencyFormSchema.safeParse({
@@ -102,8 +134,9 @@ export function TrainingCourseSheet({
       provider: parsed.data.provider || undefined,
       covers: coversList,
     };
+    const draftKey = draft?.key;
     if (mode === "create") {
-      await action.run("training.course.create", {
+      const result = await action.run("training.course.create", {
         save: () => createMutation.mutateAsync(body),
         record: {
           name: body.name,
@@ -116,12 +149,16 @@ export function TrainingCourseSheet({
         close: () => onOpenChange(false),
         errorMessage: "Unable to save course",
       });
+      if (result.status === "saved" && draftKey) {
+        markDraftSaved(draftKey, { reference: body.name, href: "/training?view=courses" });
+      }
       return;
     }
     try {
       if (courseId) {
         await updateMutation.mutateAsync({ id: courseId, body });
         notify.success("Course updated");
+        if (draftKey) markDraftSaved(draftKey, { reference: body.name, href: "/training?view=courses" });
         onModeChange("view");
       }
     } catch (error) {
@@ -245,11 +282,19 @@ export function TrainingCourseSheet({
               <p className="text-sm">{(course.covers || []).join(", ")}</p>
             </FormSection>
           ) : null}
+          {onOpenContent && !course.archived ? (
+            <CourseContentSection
+              summary={contentSummary}
+              canEdit={canEdit}
+              onOpen={() => onOpenContent(course.id)}
+            />
+          ) : null}
         </div>
       ) : null}
 
       {editing ? (
         <div className="space-y-4">
+          {draft ? <AliceDraftNotice draft={draft.draft} currentUpdatedAt={course?.updatedAt} /> : null}
           <FormSection title="Details">
             <div className="grid gap-3 sm:grid-cols-2">
               <FormField label="Name">
@@ -325,5 +370,48 @@ export function TrainingCourseSheet({
         </div>
       ) : null}
     </AppSheet>
+  );
+}
+
+/** The course's content in one line, and the way into the content editor. */
+function CourseContentSection({
+  summary,
+  canEdit,
+  onOpen,
+}: {
+  summary?: TrainingCourseSummary;
+  canEdit: boolean;
+  onOpen: () => void;
+}) {
+  const p = summary?.published;
+  return (
+    <FormSection title="Course content">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border-subtle px-4 py-3">
+        <BookOpen className="size-4 shrink-0 text-muted-foreground" />
+        <p className="min-w-0 flex-1 text-sm">
+          {p ? (
+            <>
+              <span className="font-medium">Version {p.version}</span>{" "}
+              <span className="text-muted-foreground">
+                · {plural(p.modules, "module")}
+                {p.questions
+                  ? ` · ${plural(p.questions, "question")}, pass mark ${p.passMark}%`
+                  : " · no assessment"}
+                {summary?.hasDraft ? " · a draft is waiting" : ""}
+              </span>
+            </>
+          ) : (
+            <span className="text-muted-foreground">
+              {summary?.hasDraft
+                ? "A draft is saved but not published yet."
+                : "No modules or assessment yet. Add what people read and the questions that show they understood it."}
+            </span>
+          )}
+        </p>
+        <Button type="button" size="sm" variant="outline" onClick={onOpen}>
+          {canEdit ? (summary ? "Edit content" : "Add content") : "View content"}
+        </Button>
+      </div>
+    </FormSection>
   );
 }

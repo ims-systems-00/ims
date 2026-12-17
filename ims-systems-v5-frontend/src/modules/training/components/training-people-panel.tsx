@@ -17,6 +17,9 @@ import { externalPersonFormSchema } from "../schemas";
 import { TRAINING_PERSON_STATUSES } from "../types";
 import { TrainingPersonStatusBadge } from "./training-badges";
 import { PageLoader } from "@/shared/components/ims-loader";
+import { useSearchParams } from "react-router-dom";
+import { AliceDraftNotice, useAliceDraftStore, useTrainingDraft } from "@/modules/ai";
+import { draftString } from "../lib/alice-draft";
 
 type TrainingPeoplePanelProps = {
   onOpenPerson: (id: string) => void;
@@ -38,6 +41,23 @@ export function TrainingPeoplePanel({
   const [extName, setExtName] = useState("");
   const [extEmail, setExtEmail] = useState("");
   const [extCompany, setExtCompany] = useState("");
+  // ALICE's external attendee draft opens the dialog prefilled (`?external=1`).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const externalDraft = useTrainingDraft(["external_attendee"]);
+  const markDraftSaved = useAliceDraftStore((s) => s.markSaved);
+  const externalParam = searchParams.get("external") === "1";
+  useEffect(() => {
+    if (!externalParam) return;
+    const f = externalDraft?.draft.fields ?? {};
+    setExtName(draftString(f, "name") ?? "");
+    setExtEmail(draftString(f, "email") ?? "");
+    setExtCompany(draftString(f, "company") ?? "");
+    setExternalOpen(true);
+    const params = new URLSearchParams(searchParams);
+    params.delete("external");
+    setSearchParams(params, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalParam]);
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -80,7 +100,8 @@ export function TrainingPeoplePanel({
       notify.error(parsed.error.issues[0]?.message ?? "Invalid form");
       return;
     }
-    await action.run("training.person.external", {
+    const draftKey = externalDraft?.key;
+    const result = await action.run("training.person.external", {
       save: () =>
         addExternal.mutateAsync({
           name: parsed.data.name,
@@ -101,6 +122,9 @@ export function TrainingPeoplePanel({
       afterOutcome: (person) => onOpenPerson(person.id),
       errorMessage: "Unable to add external person",
     });
+    if (result.status === "saved" && draftKey) {
+      markDraftSaved(draftKey, { reference: result.saved.name, href: `/training?view=people&person=${result.saved.id}` });
+    }
   }
 
   return (
@@ -223,6 +247,7 @@ export function TrainingPeoplePanel({
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
           <div className="w-full max-w-md space-y-4 rounded-xl border border-border-subtle bg-card p-5 shadow-lg">
             <h3 className="text-sm font-semibold">Add external attendee</h3>
+            {externalDraft ? <AliceDraftNotice draft={externalDraft.draft} compact hideClear /> : null}
             <FormField label="Name">
               <input
                 className="ims-field"

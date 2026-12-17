@@ -33,11 +33,12 @@ import { createInventorySettingsRepository } from "../../inventory/repositories/
 import { getIncidentModel } from "../../incidents/repositories/incident.model";
 import { getKpiObjectiveModel } from "../../kpi-objectives/repositories/kpi-objective.model";
 import { getManagementReviewModel } from "../../management-reviews/repositories/management-review.model";
-import { mergeReviewInputs } from "../../management-reviews/types";
+import { MANAGEMENT_REVIEWS_SOURCE_MODULE, mergeReviewInputs } from "../../management-reviews/types";
 import { getRiskModel } from "../../risks/repositories/risk.model";
 import { getOfiModel } from "../../ofi/repositories/ofi.model";
 import { getTaskModel } from "../../tasks/repositories/task.model";
 import {
+  assessmentCheck,
   isTrainingSetUp,
   activePeople,
   findRole,
@@ -52,6 +53,8 @@ import { createTrainingRoleRepository } from "../../training/repositories/traini
 import { createTrainingSessionRepository } from "../../training/repositories/training-session.repository";
 import { createTrainingSettingsRepository } from "../../training/repositories/training-settings.repository";
 import type { TrainingModel } from "../../training/types";
+import { getTrainingAssignmentModel } from "../../training/repositories/training-assignment.model";
+import { loadAssessedCourses } from "../../training/repositories/training-content.repository";
 import { PATTERN_WINDOW_DAYS } from "../lib/clause-rules";
 import { daysUntil, formatDay, isoDay } from "../lib/dates";
 import type { SnapshotCollectorPort } from "../ports";
@@ -181,6 +184,12 @@ export function trainingSnapshotFromModel(
     };
   });
 
+  const check = M.assessed ? assessmentCheck(M, now) : null;
+  const unscored = (check?.gaps ?? []).filter(
+    (g): g is typeof g & { why: "no-score" | "below-pass-mark" } =>
+      g.why === "no-score" || g.why === "below-pass-mark"
+  );
+
   return {
     tracked: true,
     peopleCount: people.length,
@@ -192,14 +201,35 @@ export function trainingSnapshotFromModel(
     awaitingVerification: (M.records || []).filter(
       (r) => needsVerification(r) && !r.toVerify
     ).length,
+    ...(check && check.need && check.value != null
+      ? {
+          assessments: {
+            need: check.need,
+            met: check.met,
+            value: check.value,
+            unscored: unscored.length,
+            examples: unscored.slice(0, 5).map((g) => ({
+              personName: g.person,
+              competencyName: g.course,
+              why: g.why,
+            })),
+          },
+        }
+      : {}),
   };
 }
 
 export function createTrainingSnapshotCollector(): SnapshotCollectorPort {
   return {
     async collect(organizationId, today) {
-      const model = await loadTrainingModel(organizationId);
-      return { training: trainingSnapshotFromModel(model, today) };
+      const [model, needsSupport, assessed] = await Promise.all([
+        loadTrainingModel(organizationId),
+        getTrainingAssignmentModel().countDocuments({ organizationId, status: "needs-support" }),
+        loadAssessedCourses(organizationId),
+      ]);
+      return {
+        training: { ...trainingSnapshotFromModel({ ...model, assessed }, today), needsSupport },
+      };
     },
   };
 }
@@ -494,10 +524,42 @@ type ReviewLean = {
   inputs?: Array<{ key: string; ready?: boolean; note?: string }>;
 };
 
+/** A task linked to a review (the review sheet's "Linked tasks"). */
+export type ReviewTaskLean = {
+  _id: unknown;
+  name?: string;
+  reference?: string;
+  dueDate?: Date | null;
+  status?: string;
+  source?: { moduleType?: string; moduleId?: string } | null;
+};
+
+/**
+ * Actions from previous reviews: tasks linked to a held (completed) review,
+ * soonest due first. A review keeps no action list of its own; its actions
+ * are these tasks.
+ */
+export function reviewActionsFromTasks(
+  docs: ReviewLean[],
+  tasks: ReviewTaskLean[]
+): ReviewsSnapshot["actions"] {
+  const held = new Set(docs.filter((d) => d.completed?.status).map((d) => String(d._id)));
+  return tasks
+    .filter((t) => t.source?.moduleId && held.has(String(t.source.moduleId)))
+    .map((t) => ({
+      id: String(t._id),
+      title: t.name || t.reference || "Review action",
+      due: dayOf(t.dueDate),
+      open: t.status !== "Complete",
+    }))
+    .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+}
+
 /** Pure: review docs → snapshot slice (exported for tests). */
 export function reviewsSnapshotFromDocs(
   docs: ReviewLean[],
-  today: string
+  today: string,
+  tasks: ReviewTaskLean[] = []
 ): ReviewsSnapshot {
   // Held on the day it was completed, when recorded (L22).
   const completed = docs
@@ -527,7 +589,7 @@ export function reviewsSnapshotFromDocs(
     scheduled: next ? { id: String(next.d._id), date: next.day } : null,
     inputsTracked: inputs.length > 0,
     inputs: inputs.map((i) => ({ key: i.key, label: i.label, ready: i.ready })),
-    actions: [],
+    actions: reviewActionsFromTasks(docs, tasks),
     overdue,
   };
 }
@@ -535,7 +597,7 @@ export function reviewsSnapshotFromDocs(
 export function createReviewsSnapshotCollector(): SnapshotCollectorPort {
   return {
     async collect(organizationId, today) {
-      const [docs, objectives] = await Promise.all([
+      const [docs, objectives, tasks] = await Promise.all([
         getManagementReviewModel()
           .find(
             { organizationId, deletedAt: null },
@@ -544,9 +606,18 @@ export function createReviewsSnapshotCollector(): SnapshotCollectorPort {
           .lean()
           .exec() as unknown as Promise<ReviewLean[]>,
         getKpiObjectiveModel().countDocuments({ organizationId }).exec(),
+        // Previous review actions are tasks linked to a review.
+        getTaskModel()
+          .find(
+            { organizationId, deletedAt: null, "source.moduleType": MANAGEMENT_REVIEWS_SOURCE_MODULE },
+            { name: 1, reference: 1, dueDate: 1, status: 1, source: 1 }
+          )
+          .limit(2_000)
+          .lean()
+          .exec() as unknown as Promise<ReviewTaskLean[]>,
       ]);
       return {
-        reviews: reviewsSnapshotFromDocs(docs, today),
+        reviews: reviewsSnapshotFromDocs(docs, today, tasks),
         objectives: { tracked: true, count: objectives },
       };
     },

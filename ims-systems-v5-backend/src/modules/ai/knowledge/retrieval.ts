@@ -12,11 +12,15 @@ import type { Authorizer, SecurityIdentity } from "../../../security";
 import { listVisibleRepositoryIds } from "../../document-management";
 import { fuseDocumentRanks } from "../lib/document-hybrid";
 import { getAuditModel } from "../../audits/repositories/audit.model";
+import { getOfiModel } from "../../ofi/repositories/ofi.model";
 import { getIncidentModel } from "../../incidents/repositories/incident.model";
 import { getRiskModel } from "../../risks/repositories/risk.model";
+import { getManagementReviewModel } from "../../management-reviews/repositories/management-review.model";
 import {
   resolveRegisterScope,
+  withPrivacyScope,
   withScope,
+  type RegisterScope,
   type RegisterScopePort,
 } from "../registers/scope";
 import { getIndexVersion } from "./indexer";
@@ -44,7 +48,15 @@ const UNIT_SCOPED_RECORDS = {
   risks: getRiskModel,
   incidents: getIncidentModel,
   audits: getAuditModel,
+  ofi: getOfiModel,
+  // Privacy-scoped: a Business unit review's agenda and minutes stay in its unit.
+  "management-reviews": getManagementReviewModel,
 } as const;
+
+/** The module's own visibility rule for one record module. */
+function scopedFilter(module: string, filter: Record<string, unknown>, scope: RegisterScope): Record<string, unknown> {
+  return module === "management-reviews" ? withPrivacyScope(filter, scope, "reviews") : withScope(filter, scope);
+}
 
 export type SearchOptions = {
   query: string;
@@ -190,7 +202,8 @@ export function createDocumentRetrieval(deps: {
         (
           await Model.distinct(
             "_id",
-            withScope(
+            scopedFilter(
+              module,
               { organizationId, _id: { $in: [...new Set(sources.map((x) => x.sourceRecordId))] } },
               unitScope
             )

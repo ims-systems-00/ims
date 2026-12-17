@@ -1,0 +1,113 @@
+{
+ "_note": "Constructed from each portal's documented response shape, for tests. Not real notices.",
+ "uri": "https://api.sell2wales.gov.wales/v1/Notices",
+ "version": "1.1",
+ "releases": [
+  {
+   "ocid": "ocds-h6vhtk-05e0ba",
+   "id": "NOV561766",
+   "date": "2026-12-11T08:10:00Z",
+   "tag": [
+    "tender"
+   ],
+   "buyer": {
+    "name": "Transport for Wales"
+   },
+   "parties": [
+    {
+     "name": "Transport for Wales",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKL"
+     }
+    }
+   ],
+   "tender": {
+    "title": "Overhead Crane Servicing, Taffs Well Depot",
+    "classification": {
+     "scheme": "CPV",
+     "id": "50532000"
+    },
+    "tenderPeriod": {
+     "endDate": "2027-01-29T12:00:00Z"
+    },
+    "documents": [
+     {
+      "title": "Notice",
+      "url": "https://www.sell2wales.gov.wales/search/search_switch.aspx?ID=117149"
+     }
+    ]
+   }
+  },
+  {
+   "ocid": "ocds-kuma6s-152515",
+   "id": "JUN520388",
+   "date": "2026-12-12T11:00:00Z",
+   "tag": [
+    "tender"
+   ],
+   "buyer": {
+    "name": "Strata Florida Trust Ltd"
+   },
+   "parties": [
+    {
+     "name": "Strata Florida Trust Ltd",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKL14"
+     }
+    }
+   ],
+   "tender": {
+    "title": "Lifting Platform Installation",
+    "classification": {
+     "scheme": "CPV",
+     "id": "42416000"
+    },
+    "value": {
+     "amount": 66120,
+     "currency": "GBP"
+    },
+    "tenderPeriod": {
+     "endDate": "2027-01-15T12:00:00Z"
+    }
+   }
+  },
+  {
+   "ocid": "ocds-kuma6s-152600",
+   "id": "DEC530001",
+   "date": "2026-12-12T12:00:00Z",
+   "tag": [
+    "tender"
+   ],
+   "buyer": {
+    "name": "CARDIFF COUNCIL"
+   },
+   "parties": [
+    {
+     "name": "CARDIFF COUNCIL",
+     "roles": [
+      "buyer"
+     ],
+     "address": {
+      "region": "UKL22"
+     }
+    }
+   ],
+   "tender": {
+    "title": "Passenger lift maintenance - Lot 2 (schools)",
+    "classification": {
+     "scheme": "CPV",
+     "id": "50750000"
+    },
+    "tenderPeriod": {
+     "endDate": "2027-02-05T17:00:00Z"
+    }
+   }
+  }
+ ]
+}

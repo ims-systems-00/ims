@@ -240,7 +240,7 @@ describe("ALICE chat over risks and incidents", () => {
     const second = scriptedGpt([() => say("Sam Okafor owns it.")]);
     await ask(second.gpt, "Who owns it?", { threadId: done.threadId });
     const system = second.seen[0]!.messages[0]!.content ?? "";
-    expect(system).toContain("Risks and incidents discussed earlier");
+    expect(system).toContain("Records discussed earlier in this conversation");
     expect(system).toContain("RK-014");
   });
 });

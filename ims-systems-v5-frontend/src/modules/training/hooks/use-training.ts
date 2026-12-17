@@ -8,6 +8,11 @@ import {
   clearExemption,
   completeSession,
   createCompetency,
+  discardCourseDraft,
+  getCourseContent,
+  listCourseSummaries,
+  publishCourse,
+  saveCourseDraft,
   createPerson,
   createRecord,
   createRole,
@@ -44,9 +49,26 @@ import {
   updateTrainingSettings,
   verifyRecord,
   type SessionAttachmentInput,
+  assignCourse,
+  completeCourse,
+  getMyCourses,
+  listAssignments,
+  runAutoAssign,
+  startCourseAttempt,
+  submitCourseAttempt,
+  updateAssignment,
+  type LearnerChannel,
+  getAssessmentCheck,
+  getCourseInsights,
+  getTrainingScores,
+  getTrainingLibrary,
+  adoptLibraryCourse,
+  updateLibraryCourse,
+  draftCourseQuestions,
 } from "../api/training";
 import type {
   CreateCompetencyInput,
+  SaveCourseDraftInput,
   CreateExternalPersonInput,
   CreatePersonInput,
   CreateRecordInput,
@@ -60,6 +82,11 @@ import type {
   UpdateRoleInput,
   UpdateSessionInput,
   UpdateTrainingSettingsInput,
+  AssignCourseInput,
+  ListAssignmentsParams,
+  UpdateAssignmentInput,
+  AdoptLibraryInput,
+  DraftQuestionsInput,
 } from "../types";
 
 export const trainingKeys = {
@@ -73,7 +100,18 @@ export const trainingKeys = {
   settings: () => [...trainingKeys.all, "settings"] as const,
   log: () => [...trainingKeys.all, "log"] as const,
   competencies: () => [...trainingKeys.all, "competencies"] as const,
+  courses: () => [...trainingKeys.all, "courses"] as const,
+  courseContent: (cid: string) =>
+    [...trainingKeys.all, "course-content", cid] as const,
   roles: () => [...trainingKeys.all, "roles"] as const,
+  assignments: (params?: ListAssignmentsParams) =>
+    [...trainingKeys.all, "assignments", params ?? {}] as const,
+  scores: () => [...trainingKeys.all, "scores"] as const,
+  insights: (cid: string) => [...trainingKeys.all, "insights", cid] as const,
+  assessmentCheck: () => [...trainingKeys.all, "assessment-check"] as const,
+  library: () => [...trainingKeys.all, "library"] as const,
+  myCourses: (channel: string) =>
+    [...trainingKeys.all, "my-courses", channel] as const,
   people: (params?: ListPeopleParams) =>
     [...trainingKeys.all, "people", params ?? {}] as const,
   person: (id: string) => [...trainingKeys.all, "person", id] as const,
@@ -518,5 +556,194 @@ export function usePublicRsvpMutation(token: string) {
         queryKey: trainingKeys.publicRsvp(token),
       });
     },
+  });
+}
+
+// --- Course content (Training Courses) ---
+
+export function useCourseSummariesQuery() {
+  return useQuery({
+    queryKey: trainingKeys.courses(),
+    queryFn: listCourseSummaries,
+  });
+}
+
+export function useCourseContentQuery(cid: string | null | undefined) {
+  return useQuery({
+    queryKey: trainingKeys.courseContent(cid ?? ""),
+    queryFn: () => getCourseContent(cid!),
+    enabled: Boolean(cid),
+  });
+}
+
+export function useSaveCourseDraftMutation(cid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SaveCourseDraftInput) => saveCourseDraft(cid, body),
+    onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: trainingKeys.courseContent(cid) });
+      void queryClient.invalidateQueries({ queryKey: trainingKeys.courses() });
+    },
+  });
+}
+
+export function useDiscardCourseDraftMutation(cid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => discardCourseDraft(cid),
+    onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: trainingKeys.courseContent(cid) });
+      void queryClient.invalidateQueries({ queryKey: trainingKeys.courses() });
+    },
+  });
+}
+
+export function usePublishCourseMutation(cid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => publishCourse(cid),
+    onSuccess: async () => invalidateHub(queryClient),
+  });
+}
+
+/* ------------------------- Assignments (Training Courses) ------------------------- */
+
+export function useAssignmentsQuery(params: ListAssignmentsParams = {}) {
+  return useQuery({
+    queryKey: trainingKeys.assignments(params),
+    queryFn: () => listAssignments(params),
+    refetchInterval: HUB_REFETCH_MS,
+  });
+}
+
+export function useAssignCourseMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AssignCourseInput) => assignCourse(body),
+    onSuccess: () => invalidateHub(queryClient),
+  });
+}
+
+export function useRunAutoAssignMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => runAutoAssign(),
+    onSuccess: () => invalidateHub(queryClient),
+  });
+}
+
+export function useUpdateAssignmentMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateAssignmentInput }) =>
+      updateAssignment(id, body),
+    onSuccess: () => invalidateHub(queryClient),
+  });
+}
+
+function channelKey(channel: LearnerChannel): string {
+  return channel.kind === "me" ? "me" : `t:${channel.token}`;
+}
+
+/** The learner's own courses: signed in (`me`) or through the self-service link. */
+export function useMyCoursesQuery(channel: LearnerChannel | null) {
+  return useQuery({
+    queryKey: trainingKeys.myCourses(channel ? channelKey(channel) : "none"),
+    queryFn: () => getMyCourses(channel!),
+    enabled: Boolean(channel),
+  });
+}
+
+function useInvalidateLearner(channel: LearnerChannel) {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: trainingKeys.myCourses(channelKey(channel)) });
+    if (channel.kind === "token") {
+      void queryClient.invalidateQueries({ queryKey: trainingKeys.publicSelf(channel.token) });
+    }
+  };
+}
+
+export function useStartAttemptMutation(channel: LearnerChannel) {
+  const invalidate = useInvalidateLearner(channel);
+  return useMutation({
+    mutationFn: (assignmentId: string) => startCourseAttempt(channel, assignmentId),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSubmitAttemptMutation(channel: LearnerChannel) {
+  const invalidate = useInvalidateLearner(channel);
+  return useMutation({
+    mutationFn: ({ attemptId, answers }: { attemptId: string; answers: Record<string, number | null> }) =>
+      submitCourseAttempt(channel, attemptId, answers),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCompleteCourseMutation(channel: LearnerChannel) {
+  const invalidate = useInvalidateLearner(channel);
+  return useMutation({
+    mutationFn: (assignmentId: string) => completeCourse(channel, assignmentId),
+    onSuccess: invalidate,
+  });
+}
+
+/* ------------------------- Scores, insights, 7.2 check ------------------------- */
+
+export function useTrainingScoresQuery(enabled = true) {
+  return useQuery({
+    queryKey: trainingKeys.scores(),
+    queryFn: () => getTrainingScores(),
+    refetchInterval: HUB_REFETCH_MS,
+    enabled,
+  });
+}
+
+export function useCourseInsightsQuery(cid: string | null | undefined) {
+  return useQuery({
+    queryKey: trainingKeys.insights(cid ?? ""),
+    queryFn: () => getCourseInsights(cid!),
+    enabled: Boolean(cid),
+  });
+}
+
+export function useAssessmentCheckQuery() {
+  return useQuery({
+    queryKey: trainingKeys.assessmentCheck(),
+    queryFn: () => getAssessmentCheck(),
+  });
+}
+
+/* ------------------------- Standard library (Training Courses) ------------------------- */
+
+export function useTrainingLibraryQuery(enabled = true) {
+  return useQuery({
+    queryKey: trainingKeys.library(),
+    queryFn: getTrainingLibrary,
+    enabled,
+  });
+}
+
+export function useAdoptLibraryCourseMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, body }: { key: string; body: AdoptLibraryInput }) => adoptLibraryCourse(key, body),
+    onSuccess: async () => invalidateHub(queryClient),
+  });
+}
+
+export function useUpdateLibraryCourseMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) => updateLibraryCourse(key),
+    onSuccess: async () => invalidateHub(queryClient),
+  });
+}
+
+/** ALICE drafts questions for the editor. Nothing is saved, so nothing to refresh. */
+export function useDraftCourseQuestionsMutation(cid: string) {
+  return useMutation({
+    mutationFn: (body: DraftQuestionsInput) => draftCourseQuestions(cid, body),
   });
 }

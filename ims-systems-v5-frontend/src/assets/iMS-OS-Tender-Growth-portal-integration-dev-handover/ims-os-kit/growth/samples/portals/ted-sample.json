@@ -1,0 +1,80 @@
+{
+ "_note": "Constructed from each portal's documented response shape, for tests. Not real notices.",
+ "notices": [
+  {
+   "publication-number": "012345-2027",
+   "notice-title": {
+    "eng": "Inspection and maintenance of lifting equipment",
+    "gle": "Ini\u00fachadh"
+   },
+   "buyer-name": {
+    "eng": [
+     "Dublin City Council"
+    ]
+   },
+   "buyer-country": [
+    "IRL"
+   ],
+   "buyer-city": {
+    "eng": [
+     "Dublin"
+    ]
+   },
+   "publication-date": "2027-01-05+01:00",
+   "deadline-receipt-tender-date-lot": [
+    "2027-02-10+01:00"
+   ],
+   "classification-cpv": [
+    "50532000",
+    "42400000"
+   ],
+   "place-of-performance": [
+    "IE061"
+   ],
+   "notice-type": "cn-standard",
+   "contract-nature": [
+    "services"
+   ],
+   "description-proc": {
+    "eng": "Framework for LOLER thorough examination of lifting equipment."
+   },
+   "procedure-identifier": "8a1f2c3d-0000-4000-8000-000000000001",
+   "estimated-value-proc": "850000",
+   "links": {
+    "pdf": {
+     "ENG": "https://ted.europa.eu/en/notice/012345-2027/pdf"
+    },
+    "xml": {
+     "MUL": "https://ted.europa.eu/en/notice/012345-2027/xml"
+    },
+    "html": {
+     "ENG": "https://ted.europa.eu/en/notice/-/detail/012345-2027"
+    }
+   }
+  },
+  {
+   "publication-number": "012399-2027",
+   "notice-title": {
+    "fra": "Attribution: entretien des ascenseurs"
+   },
+   "buyer-name": {
+    "fra": [
+     "Ville de Lyon"
+    ]
+   },
+   "buyer-country": [
+    "FRA"
+   ],
+   "publication-date": "2027-01-05+01:00",
+   "classification-cpv": [
+    "50750000"
+   ],
+   "notice-type": "can-standard",
+   "total-value": "1200000",
+   "total-value-cur": "EUR",
+   "links": {}
+  }
+ ],
+ "totalNoticeCount": 2,
+ "iterationNextToken": "tok-1"
+}
