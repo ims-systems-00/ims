@@ -793,6 +793,16 @@ export function isTaskAsk(message: string, pageHint?: string): boolean {
 }
 
 /**
+ * "Create a task for Tom…", "nudge Tom", "add a task from RK-014": a change ask
+ * with no TSK- reference goes straight to the model, which drafts or refuses.
+ * (With a reference the task is read first, so the draft starts from it.)
+ */
+export function isTaskChangeAsk(message: string, pageHint?: string): boolean {
+  const text = message.trim();
+  return isTaskAsk(text, pageHint) && TASK_CHANGE_ASK.test(text) && !TASK_REF.test(text);
+}
+
+/**
  * Clear task asks that always need the same tool first. The chat service
  * keeps them only for users who can read tasks. A TSK- reference is read with
  * get_task (also before a change, so the draft starts from the task); other

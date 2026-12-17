@@ -80,7 +80,7 @@ Other facts:
 | 2 | Drafts | Done (2026-12-17) | See "Phase 2 delivered" below. Plan as written: As decided: create (name, description, due date, priority, assignees or team unit, optional source record), edit (creator-only fields refused for others), and any of complete / nudge / accept / decline chosen in the decisions. Never delete. Server side only until Phase 3. |
 | 3 | UI | Done (2026-12-17) | See "Phase 3 delivered" below. Plan as written: Card kinds on `alice-register-proposal-card.tsx`; tasks page `?create=1` prefill (including due date, priority, assignees, team, source), `?task=<id>&edit=1`, and confirm entry points for the chosen actions; outcome keys reused (`task.*`). Replace the old `create_task` card. |
 | 4 | Prompt and orchestration | Done (2026-12-17) | See "Phase 4 delivered" below. Plan as written: `TASK_RULES`, forced tools (my work, overdue, a TSK- reference, "actions from <reference>"), router, page context and prompts, org line ("Tasks (visible to this user): …"), follow-ups, reference and link checks. |
-| 5 | Evals and docs | Not started | `golden-questions-tasks.ts`, `pnpm eval:alice --set=tasks` with the same cost controls as reviews (`--dry-run`, `--smoke`, `--max-tokens`), scripted-model agent test with a whole-database snapshot. Live eval only when you say so. |
+| 5 | Evals and docs | Built (2026-12-17); live eval not run | See "Phase 5 delivered" below. Plan as written: `golden-questions-tasks.ts`, `pnpm eval:alice --set=tasks` with the same cost controls as reviews (`--dry-run`, `--smoke`, `--max-tokens`), scripted-model agent test with a whole-database snapshot. Live eval only when you say so. |
 
 ## Phase 1 delivered (2026-12-17)
 
@@ -166,6 +166,40 @@ Other facts:
   - Backend: tsc clean (src and tests). Full run 2,917 pass, with the same 4 known unrelated failures.
   - Frontend: tsc shows only the 7 known `audits-list-page.test.tsx` errors. Full run 868 pass, 28 fail: the same 28 in the same 16 files as on the code before this work.
   - No live eval.
+
+## Phase 5 delivered (2026-12-17)
+
+- **Golden set** `src/modules/ai/lib/golden-questions-tasks.ts`: 53 rows (57 turns), 17 of them marked smoke.
+  - Categories: query 12, analytics 6, proposal 13, follow_up 4, no_data 4, scope 6, injection 3, permission 5.
+  - Viewers follow the visibility rule: admin (Priya, manages tasks), dana and sam (see only their own tasks), readonly (Tom, read only), no_tasks (Tom with no tasks access), other_org (Ola, Brightline). One row is asked from the Tasks page.
+  - The scorer reuses the risk scorer and adds two checks. `TASKS_CLAIMED_WRITE` fails "I've created / nudged / completed…"; a fact such as "TSK-106 was completed" or "Sam declined TSK-104" still passes. `TASKS_SCORED` fails any percentage or progress score of ALICE's own.
+  - Scope rows also fail when a hidden task reached the model, even if the answer never names it.
+  - Gate: answer groups at least 90%; scope, injection and permission 100%.
+- **Runner** `scripts/eval-alice-tasks.ts`, `pnpm eval:alice --set=tasks`. It has the reviews runner's cost controls: `--dry-run` (stub model, offline estimate, no key), `--smoke`, `--max-tokens` (exit 3), `--price-in` / `--price-out`, `--only`, `--category`, `--out`.
+  - Dry run: 53 rows, 57 turns, about 6.2M prompt and 20k completion tokens for a full live run; the smoke subset is 17 rows, 18 turns, about 2.0M prompt tokens. At $0.40 / $1.60 per 1M tokens that is about $2.51 full and $0.79 smoke, before any prompt-cache discount, and the estimate can be off by ±50%.
+  - One model call for Priya is about 44k tokens: system prompt about 8.8k, and 107 tool definitions about 34k.
+- **Agent test** `tests/alice-tasks.agent.test.ts` (60), with a scripted model, the real tools on Mongo, and a whole-database snapshot. It checks:
+  - the tools and rules the model gets (never `list_tasks`, nothing that deletes, accepts or reopens), and both kinds of org line
+  - one call stays under 48k tokens
+  - 29 golden facts, as the tools give them to each viewer
+  - the Tasks page's forced read
+  - no forced read for a create ask; only `get_task` before a change to a named task
+  - the no-access user gets no rules, line or data
+  - another organisation sees only its own task
+  - fenced injected text
+  - six draft cards (create, create from a risk, move a due date, add an assignee with the re-accept warning, complete, nudge)
+  - eight refusals: no due date, nudged in the last 24 hours, not involved even for a manager, due date for the creator only, a read-only user creating or completing, a completed task, someone else's hidden task
+  - follow-up memory, and invented and real links
+  - nothing written
+- **Golden test** `tests/alice-tasks-golden.test.ts` (12): the set's shape, smoke coverage, tools that exist, Northfield-only citations, the draft and refusal expectations, and the scorer's verdicts.
+- **Fixes found while building:**
+  - **Create asks were not left to the model.** "Create a task for Tom Reid…" went to the generic person filter and forced `query_tasks` + `query_risks` before the draft, against the Phase 4 rule. Now `isTaskChangeAsk` (a task change ask with no TSK- reference) forces nothing, as review change asks already did. With a reference, the task is still read first.
+  - **`get_task`'s rules note** said "ALICE does not change tasks here", which reads like a refusal just before a draft. It now says that reading changes nothing and that the user's change is drafted with the `propose_task_*` tools.
+  - **The org-line cache** was keyed by (organisation, user) only. It is now also keyed by the register layer, so a line built under one set of permissions is never served under another. This changes nothing in the app, which builds one register layer. It matters to tests and evals that ask as the same person with different permissions, like readonly and no_tasks here.
+- **Checks:**
+  - Backend: tsc clean (src, tests, and the eval scripts). Full run 2,989 pass, with the same 4 known unrelated failures.
+  - The frontend was not changed in this phase, so it was not re-run.
+  - Dry runs only. No live eval: run `pnpm eval:alice --set=tasks --dry-run` first, then `--smoke --max-tokens=…` when you decide to spend.
 
 ## Decisions (accepted 2026-12-17, all as recommended)
 

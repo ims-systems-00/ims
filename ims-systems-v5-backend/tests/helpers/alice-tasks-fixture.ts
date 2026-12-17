@@ -130,6 +130,14 @@ export const tasksAuthorizer = {
   },
 } as unknown as Authorizer;
 
+/** As `tasksAuthorizer`, but Tom has no tasks access at all (the golden set's no_tasks viewer). */
+export const noTasksAuthorizer = {
+  allow: async (q: { identity: { subjectId?: string }; action: string; resourceType: string }) =>
+    q.resourceType === "tasks" && q.identity.subjectId === USER_TOM
+      ? false
+      : (tasksAuthorizer as unknown as { allow: (x: typeof q) => Promise<boolean> }).allow(q),
+} as unknown as Authorizer;
+
 type Acceptance = "Pending" | "Accepted" | "Declined";
 
 type TaskSeed = {

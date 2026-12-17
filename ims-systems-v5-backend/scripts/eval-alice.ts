@@ -8,6 +8,7 @@
  *   pnpm eval:alice --set=training
  *   pnpm eval:alice --set=legal
  *   pnpm eval:alice --set=reviews   (also --dry-run, --smoke, --max-tokens, --price-in/--price-out)
+ *   pnpm eval:alice --set=tasks     (the same cost controls)
  * Other flags (--only, --category, --out) pass through to the set.
  */
 const set = process.argv.find((a) => a.startsWith("--set="))?.slice(6) ?? "documents";
@@ -20,6 +21,7 @@ const runners: Record<string, () => Promise<unknown>> = {
   training: () => import("./eval-alice-training"),
   legal: () => import("./eval-alice-legal"),
   reviews: () => import("./eval-alice-reviews"),
+  tasks: () => import("./eval-alice-tasks"),
 };
 const run = runners[set];
 if (!run) {

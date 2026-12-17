@@ -38,6 +38,7 @@ import {
   emptyRetryTool,
   resolveForcedTool,
   isReviewChangeAsk,
+  isTaskChangeAsk,
   resolveRegisterForcedTool,
   type ForcedAliceTool,
 } from "../lib/forced-tools";
@@ -734,9 +735,10 @@ export function createAiChatService(deps: AiChatServiceDeps) {
       const canReadInventory = inventory ? await inventory.canRead(actor).catch(() => false) : false;
       const surfaceHint =
         (input.surfaceMode ?? "general") === "page" ? input.pageContext?.moduleHint : undefined;
-      // A review / objective change ask is drafted or refused by the model: no read first.
+      // A review / objective change ask, or a task change ask with no TSK- reference,
+      // is drafted or refused by the model: no read first.
       let forced =
-        registers && isReviewChangeAsk(message, surfaceHint)
+        registers && (isReviewChangeAsk(message, surfaceHint) || isTaskChangeAsk(message, surfaceHint))
           ? null
           : (registers ? resolveRegisterForcedTool(message, surfaceHint) : null) ?? resolveForcedTool(message, intent);
       // A tag-shaped word is read as an asset only when that asset exists

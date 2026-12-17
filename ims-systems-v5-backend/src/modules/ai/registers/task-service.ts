@@ -623,7 +623,8 @@ export function createAliceTasks(deps: { registers: AliceRegisters }) {
         },
         rulesNote:
           "Only the creator can change the assignees, team, priority or due date, and only the creator can delete the " +
-          "task. The creator or an assignee completes it; a completed task is locked. ALICE does not change tasks here.",
+          "task. The creator or an assignee completes it; a completed task is locked. Reading changes nothing: a change " +
+          "the user asks for is drafted with propose_task_update / propose_task_complete / propose_task_nudge and confirmed on the page.",
         scopeNote: TASK_SCOPE_NOTE,
         note: TASK_TEXT_NOTE,
       },

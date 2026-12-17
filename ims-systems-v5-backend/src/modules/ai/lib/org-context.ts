@@ -21,6 +21,18 @@ import { trainingFor } from "../tools/training-tools";
 
 const TTL_MS = 10 * 60 * 1000;
 const cache = new Map<string, { at: number; text: string }>();
+/**
+ * One id per register layer (the app builds one; tests and evals build one
+ * per permission set), so a line built under one set of permissions is never
+ * served under another.
+ */
+const registerIds = new WeakMap<AliceRegisters, number>();
+let nextRegistersId = 1;
+const registersKey = (r: AliceRegisters) => {
+  let id = registerIds.get(r);
+  if (id === undefined) registerIds.set(r, (id = nextRegistersId++));
+  return `:r${id}`;
+};
 
 function sizeBand(n: number | null | undefined): string | null {
   if (!n || n < 1) return null;
@@ -37,7 +49,7 @@ export async function buildOrgContextBlock(input: {
   /** Risk + incident query layer: adds sector guidance and a register snapshot. */
   registers?: AliceRegisters | null;
 }): Promise<string> {
-  const key = `${input.organizationId}:${input.identity.subjectId}${input.registers ? ":r" : ""}`;
+  const key = `${input.organizationId}:${input.identity.subjectId}${input.registers ? registersKey(input.registers) : ""}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.text;
 
