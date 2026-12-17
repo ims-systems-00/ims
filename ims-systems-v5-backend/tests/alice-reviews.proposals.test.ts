@@ -2,7 +2,8 @@
  * ALICE drafts for management reviews and KPIs & objectives, on real Mongo
  * (synthetic fixture), through the real chat executor.
  *
- * - Not offered to the model yet (Phase 3 adds the card kinds), but they run.
+ * - Offered to the model since Phase 3 (the card kinds exist); none completes,
+ *   deletes or touches files.
  * - Each draft is checked as the real save would be: the module permission
  *   (reviews: `create` for every change, as the service checks; tasks
  *   `create` for an action; objectives `create` / `update` and creator only),
