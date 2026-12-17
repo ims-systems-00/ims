@@ -56,8 +56,8 @@ const TASKS_PAGE: Partial<StreamChatInput> = {
 };
 /**
  * One model call's size, ~4 characters per token. Most of it is the tool
- * list every turn carries; this guards against the eval quietly getting
- * dearer (see the dry run in scripts/eval-alice-tasks.ts).
+ * list every turn carries; this guards against chat quietly getting
+ * dearer for every message.
  */
 const CALL_TOKEN_BUDGET = 48_000;
 

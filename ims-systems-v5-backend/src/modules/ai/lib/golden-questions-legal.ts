@@ -5,8 +5,8 @@
  *
  * Facts come from tests/helpers/alice-legal-fixture.ts (Northfield
  * Components on top of the training, supplier, inventory and risk fixtures;
- * Brightline Software as the other organisation). Run with
- * `pnpm eval:alice --set=legal`.
+ * Brightline Software as the other organisation). Used only by the
+ * free scripted-model tests: never run it against a paid model (see CLAUDE.md).
  *
  * Duties have no reference codes: citations are checked by name. ALICE only
  * reports what the register holds: no compliance verdicts, no "this law does

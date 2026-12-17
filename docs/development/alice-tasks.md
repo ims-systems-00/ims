@@ -1,5 +1,7 @@
 # ALICE × Tasks: build tracker
 
+> 🚨 **RED ALERT: live evals are banned.** A full run was estimated at about 54M tokens (about $135 on `gpt-4o`). The runner scripts were deleted on 2026-12-17. Ignore any "live eval pending" or "not run yet" note below: do not run, rebuild or restore them. See [CLAUDE.md](../../CLAUDE.md).
+
 **Goal:** ALICE answers questions about tasks. Direct examples: "what's on my plate this week?", "which tasks are overdue?", "who hasn't accepted TSK-…?". Indirect examples: "what actions are still open from the crane incident?", "what should I chase today?". She reports only what the module holds, and only the tasks the user could open on the Tasks page. She drafts changes, and a person always saves them in the page's own form.
 
 Tasks matter beyond their own page: every module's "actions" are tasks linked to a record (risks, incidents, audits, OFIs, suppliers, customers, inventory, management reviews, compliance controls, documents, tenders). So the visibility fix in Phase 1 corrects what ALICE shows in all the modules already built.
@@ -80,7 +82,7 @@ Other facts:
 | 2 | Drafts | Done (2026-12-17) | See "Phase 2 delivered" below. Plan as written: As decided: create (name, description, due date, priority, assignees or team unit, optional source record), edit (creator-only fields refused for others), and any of complete / nudge / accept / decline chosen in the decisions. Never delete. Server side only until Phase 3. |
 | 3 | UI | Done (2026-12-17) | See "Phase 3 delivered" below. Plan as written: Card kinds on `alice-register-proposal-card.tsx`; tasks page `?create=1` prefill (including due date, priority, assignees, team, source), `?task=<id>&edit=1`, and confirm entry points for the chosen actions; outcome keys reused (`task.*`). Replace the old `create_task` card. |
 | 4 | Prompt and orchestration | Done (2026-12-17) | See "Phase 4 delivered" below. Plan as written: `TASK_RULES`, forced tools (my work, overdue, a TSK- reference, "actions from <reference>"), router, page context and prompts, org line ("Tasks (visible to this user): …"), follow-ups, reference and link checks. |
-| 5 | Evals and docs | Built (2026-12-17); live eval not run | See "Phase 5 delivered" below. Plan as written: `golden-questions-tasks.ts`, `pnpm eval:alice --set=tasks` with the same cost controls as reviews (`--dry-run`, `--smoke`, `--max-tokens`), scripted-model agent test with a whole-database snapshot. Live eval only when you say so. |
+| 5 | Evals and docs | Built (2026-12-17); live eval not run | See "Phase 5 delivered" below. Plan as written: `golden-questions-tasks.ts`, the live eval runner (deleted) with the same cost controls as reviews (`--dry-run`, `--smoke`, `--max-tokens`), scripted-model agent test with a whole-database snapshot. Live eval only when you say so. |
 
 ## Phase 1 delivered (2026-12-17)
 
@@ -175,7 +177,7 @@ Other facts:
   - The scorer reuses the risk scorer and adds two checks. `TASKS_CLAIMED_WRITE` fails "I've created / nudged / completed…"; a fact such as "TSK-106 was completed" or "Sam declined TSK-104" still passes. `TASKS_SCORED` fails any percentage or progress score of ALICE's own.
   - Scope rows also fail when a hidden task reached the model, even if the answer never names it.
   - Gate: answer groups at least 90%; scope, injection and permission 100%.
-- **Runner** `scripts/eval-alice-tasks.ts`, `pnpm eval:alice --set=tasks`. It has the reviews runner's cost controls: `--dry-run` (stub model, offline estimate, no key), `--smoke`, `--max-tokens` (exit 3), `--price-in` / `--price-out`, `--only`, `--category`, `--out`.
+- **Runner** (deleted 2026-12-17, banned). It had the reviews runner's cost controls: `--dry-run` (stub model, offline estimate, no key), `--smoke`, `--max-tokens` (exit 3), `--price-in` / `--price-out`, `--only`, `--category`, `--out`.
   - Dry run: 53 rows, 57 turns, about 6.2M prompt and 20k completion tokens for a full live run; the smoke subset is 17 rows, 18 turns, about 2.0M prompt tokens. At $0.40 / $1.60 per 1M tokens that is about $2.51 full and $0.79 smoke, before any prompt-cache discount, and the estimate can be off by ±50%.
   - One model call for Priya is about 44k tokens: system prompt about 8.8k, and 107 tool definitions about 34k.
 - **Agent test** `tests/alice-tasks.agent.test.ts` (60), with a scripted model, the real tools on Mongo, and a whole-database snapshot. It checks:
@@ -199,7 +201,7 @@ Other facts:
 - **Checks:**
   - Backend: tsc clean (src, tests, and the eval scripts). Full run 2,989 pass, with the same 4 known unrelated failures.
   - The frontend was not changed in this phase, so it was not re-run.
-  - Dry runs only. No live eval: run `pnpm eval:alice --set=tasks --dry-run` first, then `--smoke --max-tokens=…` when you decide to spend.
+  - Dry runs only. No live eval: banned.
 
 ## Decisions (accepted 2026-12-17, all as recommended)
 

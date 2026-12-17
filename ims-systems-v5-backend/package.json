@@ -24,8 +24,6 @@
     "backfill:openfga-memberships": "tsx scripts/backfill-openfga-memberships.ts",
     "backfill:relyable": "tsx scripts/backfill-relyable.ts",
     "fix:risk-scores": "tsx scripts/fix-risk-scores.ts",
-    "eval:alice": "tsx scripts/eval-alice.ts",
-    "eval:alice-docs": "tsx scripts/eval-alice-docs.ts",
     "alice:index-backfill": "tsx scripts/alice-index-backfill.ts",
     "backfill:document-evidence": "tsx scripts/backfill-document-evidence.ts",
     "fix:org-logos": "tsx scripts/fix-org-logos.ts",

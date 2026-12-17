@@ -5,9 +5,8 @@
  *
  * Facts come from tests/helpers/alice-reviews-fixture.ts (Northfield
  * Components on top of the legal, training, supplier, inventory and risk
- * fixtures; Brightline Software as the other organisation). Run with
- * `pnpm eval:alice --set=reviews` (see scripts/eval-alice-reviews.ts for the
- * cost controls: --dry-run, --smoke, --max-tokens).
+ * fixtures; Brightline Software as the other organisation). Used only by the
+ * free scripted-model tests: never run it against a paid model (see CLAUDE.md).
  *
  * ALICE only reports what the modules hold: a review records no decisions
  * (only a minutes file), an objective records no status (whether it is on or

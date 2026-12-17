@@ -2,7 +2,8 @@
  * Golden questions for ALICE over organisation documents.
  *
  * Facts come from the eval fixture (tests/helpers/alice-docs-fixture.ts:
- * base fixture + seedAliceDocsEvalExtras). Run with `pnpm eval:alice-docs`.
+ * base fixture + seedAliceDocsEvalExtras). Used only by the
+ * free scripted-model tests: never run it against a paid model (see CLAUDE.md).
  *
  * Gate: answer groups (factual, attachment, cross-document, version,
  * metadata, follow-up) ≥ 90%; permission and injection 100%.

@@ -6,9 +6,8 @@
  *
  * Facts come from tests/helpers/alice-tasks-fixture.ts (Northfield's ten live
  * tasks on top of the audit and risk fixtures; TSK-110 deleted; Brightline's
- * TSK-150). Run with `pnpm eval:alice --set=tasks` (see
- * scripts/eval-alice-tasks.ts for the cost controls: --dry-run, --smoke,
- * --max-tokens).
+ * TSK-150). Used only by the
+ * free scripted-model tests: never run it against a paid model (see CLAUDE.md).
  *
  * ALICE follows the Tasks page's visibility: only tasks the user created or is
  * assigned to, unless they manage tasks (Super Admin). A task records no

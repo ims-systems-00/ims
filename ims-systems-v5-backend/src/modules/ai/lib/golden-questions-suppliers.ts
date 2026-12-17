@@ -4,7 +4,8 @@
  *
  * Facts come from tests/helpers/alice-supplier-fixture.ts (Northfield
  * Components on top of the inventory fixture; Brightline Software as the
- * other organisation). Run with `pnpm eval:alice --set=suppliers`.
+ * other organisation). Used only by the
+ * free scripted-model tests: never run it against a paid model (see CLAUDE.md).
  *
  * Gate: answer groups ≥ 90%; scope, injection and permission 100%.
  */

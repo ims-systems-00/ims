@@ -5,7 +5,8 @@
  * Facts come from tests/helpers/alice-training-fixture.ts, with its online
  * courses (seedAliceTrainingFixture, then seedAliceTrainingCourses) (Northfield
  * Components on top of the supplier and inventory fixtures; Brightline
- * Software as the other organisation). Run with `pnpm eval:alice --set=training`.
+ * Software as the other organisation). Used only by the
+ * free scripted-model tests: never run it against a paid model (see CLAUDE.md).
  *
  * Training has no reference codes: citations are checked by name.
  *

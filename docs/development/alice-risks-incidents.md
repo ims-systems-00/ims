@@ -1,5 +1,7 @@
 # ALICE × Risks & Incidents: build tracker
 
+> 🚨 **RED ALERT: live evals are banned.** A full run was estimated at about 54M tokens (about $135 on `gpt-4o`). The runner scripts were deleted on 2026-12-17. Ignore any "live eval pending" or "not run yet" note below: do not run, rebuild or restore them. See [CLAUDE.md](../../CLAUDE.md).
+
 **Goal:** ALICE answers any question about the risk and incident registers, whether it is asked directly ("which risks are overdue for review?") or indirectly ("what keeps going wrong in the loading bay?"). She drafts register actions, and a person always confirms them. She gives audit and standards help that fits the organisation's industry, under UK law. The model never writes database queries. It fills typed tool arguments, and the server turns those into a query that is always limited to the user's organisation and units.
 
 **Decisions (2026-12-12):**
@@ -19,7 +21,7 @@
 | 2 | UK guidance packs | Done, **needs a competent-person review** | `ai/guidance/` covers 11 sector packs, a general UK pack (RIDDOR, ICO 72 hours, core law), ISO clause guides (45001, 9001, 14001, 27001, 22301), investigation steps (HSG245), the hierarchy of controls, and the scoring and priority definitions. The 120+ industry values map to packs (`industry-map.ts`). The org block gets 4 lines (jurisdiction, sector summary, scoring, priorities). `get_guidance({topic, standard, focus})` returns content labelled "iMS guidance (UK) 2026.12-draft". |
 | 3 | Draft actions | Done | **Tools:** `propose_raise_risk`, `propose_report_incident`, `propose_update_risk`, `propose_update_incident`, `propose_escalate` and `propose_corrective_tasks`. **Checks before any draft:** permission, scope (including the unit for new records), the module's own create/update schemas, single-match names, required texts, and no "nothing would change" drafts. Resolved incidents and already-escalated records are refused. **Warnings:** possible RIDDOR, a P1 that will escalate, a missing decision maker, and closing without a root cause. **New field:** `investigation.lessonsLearned` on incidents (model, schema, form, details). **Frontend:** `AliceRegisterProposalCard` shows before → after. "Open in form" stores the draft (`useAliceDraftStore`) and opens the sheet prefilled, with `AliceDraftNotice` (what ALICE filled in, warnings, and a note if the record changed since). After the save, the card shows "Saved as RK-…". |
 | 4 | Prompt and orchestration | Done | **Prompt:** the `REGISTER_RULES` section covers numbers only from tools, RK-/INC- citations, guidance labelled as guidance, no claims of saving, and reporting duties with deadlines. Prompt version `alice-chat-2026-12-12-registers`. **Intent router:** gains indirect words (slipped, hurt, near miss, hazard, unsafe, keeps going wrong, …). **Forced views:** heat map, audit-ready, repeats, trends, resolution time and reviews due run `analytics_registers` straight away. **Follow-ups:** risks and incidents cited earlier in the thread are injected, so "it" resolves. The org block adds a register snapshot (open and high risks, unresolved and P1/P2 incidents). |
-| 5 | Evals and docs | CI done, **live eval pending** | **CI:** scripted-model agent tests (`alice-registers.agent.test.ts`) cover tools, rules, sector tailoring, citations, the scope leak, injection fencing, a draft with no write, out-of-scope drafts, forced views and follow-ups. **Golden set:** 49 questions in `ai/lib/golden-questions-risks.ts`; runner `pnpm eval:alice --set=risks`. |
+| 5 | Evals and docs | CI done, **live eval pending** | **CI:** scripted-model agent tests (`alice-registers.agent.test.ts`) cover tools, rules, sector tailoring, citations, the scope leak, injection fencing, a draft with no write, out-of-scope drafts, forced views and follow-ups. **Golden set:** 49 questions in `ai/lib/golden-questions-risks.ts`; runner the live eval runner (deleted). |
 
 ## Tests
 
@@ -35,19 +37,12 @@
 
 ## Live eval
 
-Not run yet: it needs `AI_PROVIDER=openai` with `OPEN_AI_API_KEY`, or Groq credits. Only fixture text is sent.
-
-```
-cd ims-systems-v5-backend
-pnpm eval:alice --set=risks --out=eval-alice-risks.json
-```
-
-**Gate:** answer groups ≥ 90%; scope, injection and permission 100%. `pnpm eval:alice --set=documents` runs the documents set (same as `pnpm eval:alice-docs`).
+Banned, never run. The runner was deleted on 2026-12-17.
 
 ## Release items
 
 1. **Guidance review.** The H&S/ISO lead should read `ai/guidance/general.ts` and `packs.ts`: RIDDOR timings, regulators, law names, clause references and sector hazards. When it's done, set `GUIDANCE_VERSION` to a reviewed version.
-2. **Live eval** on the production model, then tune prompts and tool descriptions from the failures.
+2. **Live eval:** cancelled (banned, see the top of this file).
 3. **Unmapped industries** fall back to the general UK pack: Arts & Crafts, Business Supplies, Fine Art, International Trade, Law Enforcement, Military, Public Safety, Research.
 
 ## Known limitations
