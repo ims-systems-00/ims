@@ -1,0 +1,89 @@
+# ALICE × Tasks: build tracker
+
+**Goal:** ALICE answers questions about tasks. Direct examples: "what's on my plate this week?", "which tasks are overdue?", "who hasn't accepted TSK-…?". Indirect examples: "what actions are still open from the crane incident?", "what should I chase today?". She reports only what the module holds, and only the tasks the user could open on the Tasks page. She drafts changes, and a person always saves them in the page's own form.
+
+Tasks matter beyond their own page: every module's "actions" are tasks linked to a record (risks, incidents, audits, OFIs, suppliers, customers, inventory, management reviews, compliance controls, documents, tenders). So the visibility fix in Phase 1 corrects what ALICE shows in all the modules already built.
+
+**Decisions:** pending (see "Decisions needed" at the end). Phase 1 starts once they are made.
+
+**Carried over from earlier modules (not up for decision):** UK only. Numbers come only from tools. One outcome popup per action (extend the module's popup, never stack). ALICE never says a draft was saved. Every analytics view returns cards for the records it names. Never call service reads that write. Fence all user-typed text. Cost: keep the new tool count small (each tool definition is resent on every model call; see the Management Reviews Phase 5 dry run).
+
+## Domain facts the plan relies on
+
+- **Where it lives.** Backend `src/modules/tasks/` at `/api/v1/tasks`; frontend `/tasks` (`TasksListPage` with a sheet: `?create=1`, `?task=<id>`). Collection: `tasks`. Spec: `docs/module-specifications/task.md`.
+- **A task holds:** `reference` (`TSK-<stamp>-<rand>`, not sequential), `name`, `description`, `dueDate` (**required; the service sets today if none is given**), `priority` (High / Medium / Low), `teamPriority` (team task: every member of `businessUnitId` becomes an assignee at create time) or individual assignees, `assignees[] {userId, acceptance: Pending / Accepted / Declined}`, `status` (Pending / In progress / Complete), `completedBy` / `completedOn`, `attachments[]` (files), `source {moduleType, moduleId}` (the record it is an action for), `activity[]` (system entries: created, updated, accepted, declined, completed, nudged, attachments), `createdBy` / `createdOn`, `updatedBy` / `updatedOn`, `nextNudgeAt` (24 h nudge cooldown), `deletedAt` (soft delete).
+- **Comments** are in the shared activities / timeline (`activities` module, module type tasks), not on the task. ALICE already has `get_activities`.
+- **Source module types in use:** `risks`, `incidents`, `audits`, `cips` (OFIs), `suppliers`, `customers`, `inventory`, `managementreviews`, `controlstatuses`, `documenttrees`, `tender` (some set by the UI's linked-task panels, some by services). Deleting a source record soft-deletes its tasks.
+- **Overdue** (the list's `overdue` preset): not Complete and `dueDate` before the start of today (UTC).
+- **Status rules:** the first assignee to accept moves Pending → In progress. Complete is set by the creator or an assignee. A Complete task cannot be edited, accepted, declined, nudged or have attachments removed.
+- **Edit rules:** any user who can see the task can change name, description and add attachments. Only the **creator** can change assignees, team / unit, priority or due date. Only the creator can delete.
+- **Nudge:** notifies non-declined assignees; then a 24-hour cooldown.
+- **Writes and their side effects:** create (assignment notifications, a calendar entry for the due date), update (notifications to new assignees, calendar sync), accept / decline (notify the creator), complete (notify the creator), nudge (notify assignees), delete (removes the calendar entry). Outcome registry keys already exist: `task.create`, `task.update`, `task.delete`, `task.complete`, `task.accept`, `task.decline`.
+- **Reads that write:** none.
+- **Free text to fence:** name, description, attachment file names and content, activity comments.
+
+### Who sees which tasks (the rule ALICE must follow)
+
+- **Super Admin** (OpenFGA `can_manage` on `tasks` is Super Admin only): every task in the organisation, in the list and by id.
+- **Everyone else** (Head of Service, Basic, auditors, external users): only tasks they **created** or are **assigned** to. This is also what the "Linked tasks" panel on a risk, audit, supplier or review shows them, because those panels use the tasks list with a source filter.
+- Managers seeing everything was added on purpose in commit `7df8ad2` ("feat/alice", 2026-11-04), in `list` and `getById`. **Two tests were never updated** and have failed in every full backend run since: `tasks.service.test.ts` "hides tasks the subject did not create and is not assigned to" and `tasks.http.test.ts` "hides tasks not created by or assigned to the subject". Both use a test identity whose authorizer allows everything, so it counts as a manager. These are the "2 known tasks visibility failures" recorded in every earlier tracker.
+
+## ALICE today (access check)
+
+ALICE reads tasks in seven places. **Six of them ignore the rule above:** any user with tasks read sees every task in the organisation.
+
+| Path | What it reads | Visibility today |
+|---|---|---|
+| `list_tasks` → `context.listOpenByModule` (tasks) | open / overdue / priority / assignee / unit lists | **Leak:** organisation-wide for everyone |
+| `get_record` (module tasks) and pinned records | one task by id | **Leak:** any task by id |
+| `analytics_org_health` (overdue tasks section) | the oldest overdue tasks | **Leak:** organisation-wide |
+| Linked tasks in the risk / incident / OFI register (`registers/service.ts`), audits (`audit-service.ts`), suppliers (`supplier-service.ts`), inventory (`inventory-service.ts`) | tasks sourced from a record | **Leak:** all linked tasks, where the page shows only the user's own |
+| `search_documents` (attachment index, `knowledge/catalog.ts`, module tasks) | task attachment **content** | **Leak:** gated by tasks read only |
+| `search_records` → global search (`search/services/search.service.ts`) | task names / references | **Leak, in the app too:** the global search bar matches every task in the organisation for any tasks reader |
+| Management review actions (`review-service.ts`, Phase 1 of that build) | tasks linked to reviews | **Correct:** creator / assignee unless manage |
+
+Other facts:
+- `list_tasks` has no text, source, status (other than open / complete), due-window, created-by-me or acceptance filters. "What's on my plate?" and "actions from INC-…" cannot be asked well.
+- `propose_create_task` (old style, not a register draft): the card opens the task form, but **the due date is dropped** and the priority is written into the description as text ("Priority: High"). It has no assignee, no team / unit and no source link.
+- The tasks page sends module hint `tasks` and `?task=` as a selected record (frontend `page-context.ts`), with one suggested prompt.
+- No router module for tasks beyond the intent `tasks`; forced tools for tasks exist only through the general `resolveForcedTool` (`list_tasks` for a person's name).
+
+## App quirks ALICE must report as the app does, not "fix"
+
+- A missing due date becomes **today**, so a task created without one is due (and soon overdue) at once. ALICE always asks for the due date.
+- Team tasks get their assignees from the unit **at create time** (and on edit); later unit members are not added.
+- Acceptance is per assignee; status is per task. One acceptance moves the task to In progress.
+- Only the creator can move the due date or reassign. An assignee asking ALICE to move their deadline gets a draft that only the creator can save (or a refusal; see the decisions).
+- **To confirm in Phase 1:** the OpenFGA model gives `can_update` on tasks to Super Admin and Head of Service only, and accept / decline / complete / nudge all check `update`. If that is enforced, a Basic user cannot accept or complete a task assigned to them. ALICE must word drafts so they do not promise an action the user cannot take.
+
+## What users would realistically ask
+
+- **My work:** "What's on my plate this week?" · "What's overdue for me?" · "Which tasks am I still to accept?" · "What did I create that's still open?"
+- **Team / organisation (Super Admin; others see their own only):** "Which tasks are overdue?" · "Who has the most overdue tasks?" · "Which tasks has nobody accepted?" · "Which assignments were declined?" · "What hasn't moved in 30 days?"
+- **Actions on a record:** "What actions are open from INC-…?" · "Are the actions from last month's audit done?" · "Which supplier actions are overdue?"
+- **One task:** "Tell me about TSK-…" · "Who's on it and have they accepted?" · "What's the history?" (activity) · "What's attached?"
+- **Drafts (pending decisions):** "Create a task for Dana to recalibrate the press by Friday" · "Make it a team task for the warehouse" · "Move TSK-…'s due date to the 30th" · "Mark TSK-… complete" · "Nudge the assignees on TSK-…" · "Raise an action from RK-… to replace the guard".
+
+## Proposed phases (one per session)
+
+| Phase | Deliverable | Status | Notes |
+|---|---|---|---|
+| 0 | Discovery and plan | Done (2026-12-17) | This document: domain facts, the visibility rule, the access check (six leaks), quirks, questions and phases. The cause of the 2 long-standing task test failures was found (see above). No code changed. |
+| 1 | Visibility fix, fixture, read tools | Not started | **One shared rule** (`taskVisibility(identity)`: everything for Super Admin / manage, else created-by or assigned-to) applied to all six leaking paths, with a leak test per path, and the 2 stale tests updated to the manager rule (plus a test that a non-manager is still hidden). Fixture `alice-tasks-fixture.ts` (created / assigned / team / declined / overdue / complete / deleted / linked to several modules, another organisation, injected text). Read tools (kept to 3): `query_tasks` (text, status, overdue, due window, priority, assignee, created by me / assigned to me, awaiting my acceptance, declined, source module / record reference, team or individual), `get_task` (by reference or page id: assignees with acceptance, source record with its reference and link, attachments by name, recent activity), `analytics_tasks` (views: `my_work`, `overview` with the page's status counts, `overdue`, `by_assignee` (manager only), `by_source`, `declined_or_unaccepted`, `stale`). `list_tasks` stays as an alias or is retired (decision 5). |
+| 2 | Drafts | Not started | As decided: create (name, description, due date, priority, assignees or team unit, optional source record), edit (creator-only fields refused for others), and any of complete / nudge / accept / decline chosen in the decisions. Never delete. Server side only until Phase 3. |
+| 3 | UI | Not started | Card kinds on `alice-register-proposal-card.tsx`; tasks page `?create=1` prefill (including due date, priority, assignees, team, source), `?task=<id>&edit=1`, and confirm entry points for the chosen actions; outcome keys reused (`task.*`). Replace the old `create_task` card. |
+| 4 | Prompt and orchestration | Not started | `TASK_RULES`, forced tools (my work, overdue, a TSK- reference, "actions from <reference>"), router, page context and prompts, org line ("Tasks (visible to this user): …"), follow-ups, reference and link checks. |
+| 5 | Evals and docs | Not started | `golden-questions-tasks.ts`, `pnpm eval:alice --set=tasks` with the same cost controls as reviews (`--dry-run`, `--smoke`, `--max-tokens`), scripted-model agent test with a whole-database snapshot. Live eval only when you say so. |
+
+## Decisions needed (with my recommendation)
+
+1. **Visibility rule for ALICE:** follow the module exactly (Super Admin sees all; everyone else only tasks they created or are assigned to), including linked tasks on other records. *Recommended: yes.* The alternative (any tasks reader sees all) would make ALICE show more than the Tasks page does.
+2. **The app's global search bar** also shows every task to every tasks reader. Fix it in the search service with the same rule? This changes the app, not just ALICE. *Recommended: yes* (it is the same leak, and `search_records` uses it).
+3. **The 2 failing task tests:** confirm the manager rule from `7df8ad2` was intended, and update the tests to it (plus a test that a non-manager is still hidden). *Recommended: yes.* The other option is reverting the manager rule, which would hide tasks from Super Admins.
+4. **Draft actions:** create and edit for certain. Which of these should ALICE also draft (each opens the page's own confirm, nothing is sent without the user)?
+   - **complete** (the user's sign-off; notifies the creator);
+   - **nudge** (sends a notification to assignees; 24 h cooldown);
+   - **accept / decline** (the user's own response to an assignment).
+   *Recommended:* create, edit, complete and nudge; leave accept / decline on the page (a personal response, one click already). Never delete (soft-deletes and removes the calendar entry).
+5. **The old `propose_create_task`:** replace it with the new create draft (fixes the dropped due date and the priority-in-description). *Recommended: yes*; `list_tasks` kept as a thin alias of `query_tasks` so older prompts still work, or retired to save tool tokens (*recommended: retire*).
+6. **Workload view ("who has the most overdue tasks?"):** only for Super Admin (the only role that sees everyone's tasks). Others get their own work. *Recommended: yes.*
